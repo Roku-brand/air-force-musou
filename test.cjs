@@ -1,0 +1,47 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const {Sortie,sub,len,clamp,aimAngle,wrap}=vm.runInNewContext(
+  fs.readFileSync(__dirname+'/src/sortie.js','utf8')+'\n;({Sortie,sub,len,clamp,aimAngle,wrap})'
+);
+const idle={x:0,y:0,fine:0,thrust:0,fire:false};
+const dt=1/120;
+
+// Fly each route through the ordinary steering and weapon inputs.
+for(let level=0;level<3;level++){
+  const g=new Sortie(level);
+  let target;
+  while(!g.result&&g.time<65){
+    const p=g.player;
+    if(!target?.hp){
+      target=g.boss||g.entities.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
+    }
+    const x=clamp(wrap(aimAngle(p,target)-p.yaw)*4,-1,1);
+    const y=clamp((target.y-p.y)/Math.max(320,len(sub(target,p)))*1.7,-1,1);
+    const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
+    g.step(dt,{...idle,x,y,fire});
+  }
+  assert.equal(g.result,'win');
+  if(!level)assert.equal(g.kills,6);
+  else {
+    assert.equal(g.boss.hp,0);
+    assert.ok(g.kills<g.entities.length);
+  }
+  assert.ok(g.best>=2);
+  const time=g.time;
+  g.step(dt,idle);
+  assert.equal(g.time,time);
+  console.log('Mission',level+1,'passed',g.kills,'kills in',time.toFixed(1),'s');
+}
+const loss=new Sortie(2);
+for(let i=0;i<120*45;i++)loss.step(dt,idle);
+assert.equal(loss.result,'loss');
+assert.equal(loss.player.hp,0);
+const ammo=new Sortie(0);
+ammo.player.yaw=Math.PI;
+while(ammo.player.ammo&&ammo.time<15)ammo.step(dt,{...idle,fire:true});
+assert.equal(ammo.player.ammo,0);
+for(let i=0;i<360;i++)ammo.step(dt,idle);
+assert.equal(ammo.player.ammo,1);
+console.log('Defeat and ammo regeneration passed');

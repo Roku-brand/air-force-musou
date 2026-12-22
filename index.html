@@ -1,162 +1,49 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>空軍無双</title>
-  <link rel="stylesheet" href="./styles.css">
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#07131f">
+<title>空軍無双 | SKY DOMINION</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="flight.css">
 </head>
 <body>
-  <div class="app-shell">
-    <canvas id="game-canvas" aria-label="3D空戦シミュレーション"></canvas>
-    <canvas id="three-layer" aria-hidden="true"></canvas>
-
-    <div class="hud hidden" id="hud">
-      <div class="hud-top">
-        <div class="status-strip hud-block">
-          <div class="status-item status-item-mission">
-            <span class="label">任務名</span>
-            <strong class="status-value" id="mission-name">-</strong>
-          </div>
-          <div class="status-item">
-            <span class="label">耐久</span>
-            <strong class="status-value" id="health-text">3 / 3</strong>
-          </div>
-          <div class="status-item">
-            <span class="label">ミサイル</span>
-            <strong class="status-value" id="ammo-text">20 / 20</strong>
-          </div>
-        </div>
-        <div class="hud-block hud-block-right instrument-panel">
-          <div class="label">計器</div>
-          <div class="telemetry-row"><span>速度</span><strong id="speed-text">0</strong></div>
-          <div class="telemetry-row"><span>高度</span><strong id="altitude-text">0</strong></div>
-        </div>
-      </div>
-
-      <div class="hud-center">
-        <div class="crosshair">
-          <span class="crosshair-ring"></span>
-          <span class="crosshair-dot"></span>
-        </div>
-        <div class="hit-flash" id="hit-flash"></div>
-      </div>
-
-      <div class="hud-bottom">
-        <div class="radar-panel">
-          <div class="radar-title">戦術レーダー</div>
-          <canvas id="radar-canvas" width="180" height="180"></canvas>
-        </div>
-
-        <div class="telemetry-panel">
-          <div class="telemetry-row"><span>敵影</span><strong id="hostiles-text">0</strong></div>
-          <div class="telemetry-row"><span>進行</span><strong id="stage-text">1 / 3</strong></div>
-        </div>
-      </div>
-
-      <div class="touch-controls" id="touch-controls" aria-hidden="true">
-        <div class="touch-stick" id="touch-stick-flight">
-          <div class="touch-stick-label">操縦</div>
-          <div class="touch-stick-knob"></div>
-        </div>
-
-        <div class="touch-action-cluster">
-          <button class="touch-button touch-button-speed" data-key="ShiftLeft">速度</button>
-          <button class="touch-button touch-button-fire" data-fire="true">射撃</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="overlay overlay-visible" id="menu-overlay">
-      <div class="panel hero-panel top-page-panel">
-        <div class="eyebrow">三次元 空戦シミュレーション</div>
-        <h1>空軍無双</h1>
-        <p class="lead">ステージ選択で即出撃。設定・カスタマイズはタブで切り替えます。</p>
-
-        <div class="menu-tab-row">
-          <button class="menu-tab-button menu-tab-active" data-menu-tab="stage" type="button">ステージ選択</button>
-          <button class="menu-tab-button" data-menu-tab="settings" type="button">設定</button>
-          <button class="menu-tab-button" data-menu-tab="customize" type="button">カスタマイズ</button>
-        </div>
-
-        <section class="menu-section" id="menu-tab-stage">
-          <div class="stage-cards" id="stage-cards"></div>
-          <p class="menu-note">※ ステージカードを選択すると、そのまま戦闘画面へ遷移します。</p>
-        </section>
-
-        <section class="menu-section hidden" id="menu-tab-settings">
-          <div class="setting-grid">
-            <label class="menu-field">
-              <span>操作モード</span>
-              <select id="control-mode-select">
-                <option value="standard">スタンダード（矢印キー）</option>
-                <option value="wasd">WASD（WASD + Q/E）</option>
-              </select>
-            </label>
-            <label class="menu-field checkbox-field">
-              <input type="checkbox" id="invert-y-toggle">
-              <span>上下操作を反転する</span>
-            </label>
-            <label class="menu-field">
-              <span>サウンド音量</span>
-              <input type="range" id="volume-range" min="0" max="100" step="5" value="60">
-            </label>
-          </div>
-          <div class="controls-grid compact-controls-grid">
-            <div><span>↑ ↓ ← →</span>操縦（機体の進行）</div>
-            <div><span>WASD + Q/E</span>WASD操作モード時</div>
-            <div><span>Shift</span>速度（長押しで加速）</div>
-            <div><span>Space</span>射撃</div>
-            <div><span>R / Esc</span>再出撃 / メニュー</div>
-          </div>
-          <p class="menu-note" id="control-summary">現在の操作: スタンダード（矢印キー） / 反転なし / 音量60%</p>
-        </section>
-
-        <section class="menu-section hidden" id="menu-tab-customize">
-          <div class="setting-grid">
-            <label class="menu-field">
-              <span>機体カラー</span>
-              <select id="aircraft-color-select">
-                <option value="standard">標準迷彩</option>
-                <option value="navy">ネイビー</option>
-                <option value="sunset">サンセット</option>
-              </select>
-            </label>
-            <label class="menu-field">
-              <span>フレーム</span>
-              <select id="aircraft-frame-select">
-                <option value="balanced">バランス型</option>
-                <option value="light">軽量型（機動）</option>
-                <option value="heavy">重装型（耐久）</option>
-              </select>
-            </label>
-          </div>
-          <p class="menu-note" id="customize-summary">バランス型: 耐久3 / ミサイル20 / 最高速320</p>
-        </section>
-      </div>
-    </div>
-
-    <div class="orientation-lock" id="orientation-lock">スマホは横画面でプレイしてください</div>
-
-    <div class="overlay" id="message-overlay">
-      <div class="panel message-panel">
-        <div class="eyebrow" id="message-eyebrow">状況更新</div>
-        <h2 id="message-title">出撃準備完了</h2>
-        <p id="message-body">-</p>
-        <div class="button-row">
-          <button class="action-button" id="message-primary">続行</button>
-          <button class="ghost-button" id="message-secondary">ステージ選択</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <script src="./src/config.js"></script>
-  <script src="https://unpkg.com/three@0.149.0/build/three.min.js"></script>
-  <script src="./src/math.js"></script>
-  <script src="./src/entities.js"></script>
-  <script src="./src/render.js"></script>
-  <script src="./src/game.js"></script>
+<canvas id="sky" aria-label="戦闘空域"></canvas>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m-6 0 6-6"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10q3 0 4 5l1 6q-1 6-6-1H8q-5 7-6 1l1-6q1-5 4-5Z"/><path d="M5 10h5M7.5 7.5v5m8-2h.1m2.3-2.1h.1"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8"/></symbol>
+</defs></svg>
+<main id="menu">
+<div id="art" aria-hidden="true">
+<img src="art/coast.png" alt="" class="active" fetchpriority="high">
+<img src="art/harbor.png" alt="">
+<img src="art/summit.png" alt="">
+</div>
+<header>
+<div class="unit"><svg viewBox="0 0 72 40" aria-hidden="true"><path d="M0 3h25l11 12L47 3h25l-7 7H50L36 26 22 10H7zm11 11h10l15 17 15-17h10L36 40zM31 2h10l-5 8z"/></svg>第07飛行隊</div>
+<nav><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
+</header>
+<div class="brand"><h1>空軍無双</h1><div><i></i>SKY DOMINION<i></i></div></div>
+<section id="select">
+<div class="section-title"><b>作戦選択</b><small>MISSION SELECT</small></div>
+<div class="deck"><div id="missions"></div>
+<div class="launch"><div class="target"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v6m0 10v6"/></svg><span id="objective"></span></div>
+<button class="primary" id="go">出撃する<svg><use href="#arrow"/></svg></button></div></div>
+</section>
+</main>
+<div id="flight" hidden>
+<button id="pause" aria-label="一時停止">Ⅱ</button>
+<div id="touch"><div id="stick"><i></i></div><button id="fire">発射</button></div>
+</div>
+<dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
+<script src="src/sortie.js"></script>
+<script src="src/landscape.js"></script>
+<script src="src/aircraft.js"></script>
+<script src="src/view.js"></script>
+<script src="src/flight.js"></script>
 </body>
 </html>
