@@ -1,0 +1,123 @@
+'use strict';
+// The simulation, Three.js and the fallback renderer share the same height samples.
+function rand(seed){
+  return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+}
+const field=Float32Array.from({length:256*256},rand(7319));
+const sample=(x,z)=>field[(x&255)+((z&255)<<8)];
+const lerp=(a,b,v)=>a+(b-a)*v;
+const curve=a=>a*a*(3-2*a);
+function noise(x,z){
+  const i=Math.floor(x),j=Math.floor(z),u=curve(x-i),v=curve(z-j);
+  return lerp(lerp(sample(i,j),sample(i+1,j),u),lerp(sample(i,j+1),sample(i+1,j+1),u),v);
+}
+const landscapes=[];
+function landscape(level,entities){
+  if(landscapes[level])return landscapes[level];
+  const tiles=[],rng=rand(313+level);
+  function island(x,z,w,d,h,seed,base=false,fort=false){
+    const steps=fort?168:base?42:w>300?82:54;
+    const heights=new Float32Array((steps+1)**2);
+    const width=w*2.7,depth=d*2.7;
+    for(let i=0;i<heights.length;i++){
+      const xx=(i%(steps+1)/steps-.5)*width,zz=(Math.floor(i/(steps+1))/steps-.5)*depth;
+      const a=xx/w,b=zz/d;
+      const warped=hypot(a+.22*(noise(b*4,seed)-.5),b+.39*(noise(a*3,seed+1)-.5));
+      let ridges=0;
+      for(let s=1;s<48;s*=2){
+        const n=noise(a*s*2+seed,b*s*2+seed*1.47);
+        ridges+=(1-abs(2*n-1)-.43)/s;
+      }
+      let y=(.82-warped)*h*(.86+noise(seed+a*3,b*3)*.38)+ridges*h*.36;
+      if(base)y=lerp(h-3,y,curve(clamp((warped-.33)/.38,0,1)));
+      else if(y<0)y*=1.6;
+      if(warped>1.05)y=min(y,-(warped-1.05)*93);
+      if(fort){
+        // A fortified 203 m hill, a level airstrip and a sheltered bay to the east.
+        const px=x+xx,pz=z+zz;
+        y=min(180,y*.83+ridges*32);
+        const strip=max(abs(px+815)-185,abs(pz-2510)-622);
+        y=lerp(9,y,curve(clamp(strip/145,0,1)));
+        const bay=max(530-px,pz-3060);
+        y=lerp(-18,y,curve(clamp(bay/180,0,1)));
+        for(const e of entities){
+          if(e.type!=='sam'&&e.type!=='hq')continue;
+          const dist=hypot(px-e.x,pz-e.z);
+          y=lerp(e.y-3,y,curve(clamp((dist-(e.primary?155:58))/190,0,1)));
+        }
+      }
+      heights[i]=max(-18,y);
+    }
+    // Interpolate across the same diagonal as Three.PlaneGeometry.
+    const at=(px,pz)=>{
+      const u=((px-x)/width+.5)*steps,v=((pz-z)/depth+.5)*steps;
+      if(u<0||u>=steps||v<0||v>=steps)return 0;
+      const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j;
+      const a=i+j*(steps+1),b=a+steps+1;
+      return s+t<1?heights[a]*(1-s-t)+heights[a+1]*s+heights[b]*t:
+        heights[b+1]*(s+t-1)+heights[b]*(1-s)+heights[a+1]*(1-t);
+    };
+    tiles.push({x,z,w,width,depth,h,steps,heights,seed,base,fort,at});
+  }
+  const high=level===2;
+  for(let i=0;i<(level>=3?15:28);i++){
+    const side=i%2?1:-1,z=-2200+i*393+rng()*290;
+    const axis=high?-.575*z:level===1?.59*z:0;
+    const w=(high?480:145)+rng()*360;
+    const x=axis+side*(w+(level>=3?2200:360)+rng()*1230);
+    island(x,z,w,w*(.66+rng()),w*(high?.65:.115+rng()*.143),rng()*80);
+  }
+  if(level===4){
+    island(0,2690,1680,1460,247,68,false,true);
+    island(1580,3240,610,440,103,77);
+    island(1550,1290,330,459,112,17);
+  }else if(level!==3){
+    island(-370,515,247,420,104,48);
+    island(454,867,289,390,108,30);
+    island(-539,1200,300,394,121,54);
+    for(const e of entities){
+      if(e.type==='sam')island(e.x,e.z,149,178,e.y,7+e.z*.038,true);
+      if(e.type==='hq')island(e.x,e.z,420,380,e.y,88,true);
+    }
+  }
+  const heightAt=(x,z)=>{
+    let surface=0;
+    for(const tile of tiles)surface=max(surface,tile.at(x,z));
+    return surface;
+  };
+  return landscapes[level]={tiles,heightAt};
+}
+
+// Fixed scenery in world metres. The port in the fortress map is a smaller copy.
+function portLayout(level){
+  const rng=rand(332);
+  const blocks=Array.from({length:26},(_,i)=>({x:i*110,z:3660+rng()*228,h:rng()*61+24}));
+  return {blocks,scale:level===4?.46:1,x:level===4?600:0,z:level===4?1250:0};
+}
+function scenery(level){
+  const boxes=[];
+  const box=(x,z,w,d,y)=>boxes.push({x,z,rx:w/2,rz:d/2,y});
+  if(level===1||level===4){
+    const {blocks,scale:s,x,z}=portLayout(level);
+    box(x+1250*s,z+3780*s,3150*s,560*s,8.5*s);
+    blocks.forEach((b,i)=>{
+      const px=x+b.x*s;
+      box(px,z+b.z*s,98*s,113*s,b.h*s);
+      box(px,z+3570*s,84*s,8*s,32*s);
+      if(i%4===0){
+        box(px,z+3540*s,21*s,12*s,134*s);
+        box(px,z+3510*s,8*s,247*s,103*s);
+      }
+    });
+  }
+  if(level===4){
+    box(-815,2510,310,1170,10);
+    for(let i=0;i<6;i++)box(-923,2110+i*151,68,95,39);
+    box(-916,3010,35,35,77);
+    for(const side of [-1,1]){
+      box(-60+side*105,2720,8,148,210);
+      for(const z of [2651,2789])box(-60+side*101,z,27,28,220);
+    }
+  }
+  return boxes;
+}

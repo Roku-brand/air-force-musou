@@ -3,32 +3,31 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const {Sortie,sub,len,clamp,aimAngle,wrap}=vm.runInNewContext(
-  fs.readFileSync(__dirname+'/src/sortie.js','utf8')+'\n;({Sortie,sub,len,clamp,aimAngle,wrap})'
+  ['terrain','sortie'].map(name=>fs.readFileSync(__dirname+'/src/'+name+'.js','utf8')).join('\n')+'\n;({Sortie,sub,len,clamp,aimAngle,wrap})'
 );
 const idle={x:0,y:0,fine:0,thrust:0,fire:false};
 const dt=1/120;
 
 // Fly each route through the ordinary steering and weapon inputs.
-for(let level=0;level<3;level++){
+for(let level=0;level<5;level++){
   const g=new Sortie(level);
   let target;
-  while(!g.result&&g.time<65){
+  while(!g.result&&g.time<100){
     const p=g.player;
     if(!target?.hp){
-      target=g.boss||g.entities.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
+      target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
     }
     const x=clamp(wrap(aimAngle(p,target)-p.yaw)*4,-1,1);
-    const y=clamp((target.y-p.y)/Math.max(320,len(sub(target,p)))*1.7,-1,1);
+    const y=clamp((Math.max(level===3?265:150,target.y+75)-p.y)/Math.max(320,len(sub(target,p)))*1.7,-1,1);
     const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
     g.step(dt,{...idle,x,y,fire});
   }
   assert.equal(g.result,'win');
-  if(!level)assert.equal(g.kills,6);
-  else {
-    assert.equal(g.boss.hp,0);
-    assert.ok(g.kills<g.entities.length);
-  }
-  assert.ok(g.best>=2);
+  assert.ok(g.objectives.every(e=>e.hp===0));
+  assert.ok(g.kills>0&&g.best>=2);
+  if(level===0)assert.equal(g.kills+g.assists,6);
+  if(level===3)assert.ok(g.carrier.hp>0&&g.assists>0);
+  if(level===4)assert.equal(g.objectives.length,4);
   const time=g.time;
   g.step(dt,idle);
   assert.equal(g.time,time);
@@ -50,22 +49,67 @@ const gun=new Sortie(0);
 for(let i=0;i<380;i++)gun.step(dt,{...idle,gun:true});
 assert.equal(gun.player.ammo,20);
 assert.ok(gun.kills>0&&gun.hot);
-assert.equal(gun.trails.length,0);
+assert.equal(gun.shots.filter(s=>s.kind==='fox').length,0);
 const before=gun.heat;
 gun.step(dt,{...idle,gun:true,fire:true});
 assert.ok(gun.heat<before&&gun.player.ammo===19);
 for(let i=0;i<240;i++)gun.step(dt,idle);
 assert.ok(!gun.hot&&gun.heat===0);
+const run=(game,n,input={})=>{
+  for(let i=0;i<n;i++)game.step(dt,{...idle,...input});
+};
+const handling=new Sortie(0);
+assert.equal(handling.player.speed,112);
+run(handling,12,{x:1});
+assert.ok(handling.player.yaw>0&&handling.player.yaw<.024);
+run(handling,100,{x:1,thrust:1});
+assert.ok(handling.player.speed>150&&handling.player.speed<205);
+assert.ok(handling.turn>.69&&handling.turn<.78);
+run(handling,200,{thrust:-1});
+assert.ok(handling.player.speed<100&&handling.player.speed>70);
+run(handling,400);
+assert.ok(Math.abs(handling.player.speed-112)<5);
+assert.ok(Math.abs(handling.turn)<.001);
+console.log('Progressive controls and throttle return passed');
+
 const dive=new Sortie(0);
-for(let i=0;i<540;i++)dive.step(dt,{...idle,y:-1,thrust:1});
-assert.equal(dive.player.y,28);
-assert.equal(dive.player.speed,350);
-assert.ok(Math.abs(dive.player.pitch)<.01&&dive.boost>.95);
-console.log('Cannon, cooldown, boost and dive recovery passed');
+run(dive,195,{y:-1,thrust:1});
+assert.ok(dive.warning>0&&!dive.result);
+run(dive,300,{y:-1,thrust:1});
+assert.equal(dive.result,'loss');
+assert.equal(dive.reason,'海面に衝突');
 const ridge=new Sortie(0);
-ridge.heightAt=(x,z)=>z>=50?238:0;
-ridge.step(dt,{...idle,y:-1});
-assert.ok(ridge.player.y>238);
-for(let i=0;i<120;i++)ridge.step(dt,{...idle,y:-1});
-assert.ok(ridge.player.y>=266);
-console.log('Terrain clearance passed');
+Object.assign(ridge.player,{x:-370,y:37,z:160});
+run(ridge,480);
+assert.equal(ridge.reason,'地面に衝突');
+const bank=new Sortie(0);
+Object.assign(bank.player,{y:5,roll:.8});
+run(bank,1);
+assert.equal(bank.reason,'海面に衝突');
+const ship=new Sortie(3);
+Object.assign(ship.player,{x:-80,y:19,z:367});
+run(ship,1);
+assert.equal(ship.reason,'艦船に衝突');
+const fort=new Sortie(4);
+assert.equal(fort.heightAt(-60,2720),203);
+Object.assign(fort.player,{x:-923,y:21,z:2110});
+run(fort,1);
+assert.equal(fort.reason,'施設に衝突');
+console.log('Sea, terrain, wingtip, ship, airfield and warning passed');
+
+const fleet=new Sortie(3);
+run(fleet,120*8);
+assert.ok(fleet.shots.some(s=>s.kind==='naval'&&s.ally));
+assert.ok(fleet.shots.some(s=>s.kind==='naval'&&!s.ally));
+assert.ok(!fleet.acquire()?.ally);
+run(fleet,120*14);
+assert.ok(fleet.ships.some(s=>s.ally&&s.hp<s.maxHp));
+assert.ok(fleet.ships.some(s=>!s.ally&&s.hp<s.maxHp));
+fleet.carrier.hp=0;
+run(fleet,1);
+assert.equal(fleet.reason,'味方空母が沈没');
+const siege=new Sortie(4);
+siege.boss.hp=0;
+run(siege,1);
+assert.ok(!siege.result);
+console.log('Fleet combat, defense failure and fortress objectives passed');

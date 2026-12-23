@@ -1,10 +1,11 @@
 'use strict';
+for(const event of ['selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
 const $=id=>document.getElementById(id);
 const menu=$('menu'),flight=$('flight'),panel=$('panel');
 let selected=0,mode='menu',game,mouse=false,muted=false;
 const touch=matchMedia('(any-pointer:coarse)').matches;
 const keys=new Set();
-let steerX=0,steerY=0,firing=false,gunning=false,boosting=false;
+let steerX=0,steerY=0,firing=false,gunning=false,boosting=false,braking=false;
 let tapMissile=false,tapGun=false;
 let audio,volume,motor;
 const samples={};
@@ -27,7 +28,7 @@ function effect(name,amount,pitch=1){
   clip.currentTime=0;playClip(clip);
 }
 function updateAudio(){
-  const speed=(game.player.speed-95)/255;
+  const speed=(game.player.speed-rules.slow)/(rules.fast-rules.slow);
   engine.playbackRate=.82+speed*.55+game.boost*.13;
   engine.volume=.52+speed*.28;
   if(!muted&&game.kick>0&&!game.hot){
@@ -77,7 +78,7 @@ function sound(id,combo=1){
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
 }
 function resetInput(){
-  keys.clear();steerX=steerY=0;firing=gunning=boosting=false;
+  keys.clear();steerX=steerY=0;firing=gunning=boosting=braking=false;
   tapMissile=tapGun=false;
   $('stick').firstElementChild.style.transform='';
 }
@@ -142,11 +143,11 @@ function help(){
   transition('help');
   show('FLIGHT MANUAL','操作方法',
     row('上昇・下降','W / S ・ ↑ / ↓')+row('左旋回・右旋回','A / D ・ ← / →')+
-    row('向きの微調整','Q / E')+row('加速・減速','Shift / Ctrl')+
+    row('向きの微調整','Q / E')+row('加速・減速','Shift / Z または Ctrl')+
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
     row('機関銃','F / 右クリック')+
     row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
-    '<p>左パッドで操縦し、右側のボタンで攻撃・加速。ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
+    '<p>左パッドで操縦し、右側のボタンで攻撃・加減速。加減速を離すと巡航に戻ります。水色は味方、金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['閉じる',home]]);
 }
 function pause(){
@@ -188,10 +189,10 @@ function toggleAudio(){
 }
 function report(){
   transition('result');
-  const win=game.result==='win',next=win&&selected<2;
+  const win=game.result==='win',next=win&&selected<missions.length-1;
   if(win)sound('win');
-  show(win?'MISSION COMPLETE':'MISSION FAILED',win?(selected===2?'全作戦完了':'任務成功'):'機体喪失',
-    row('作戦',missions[selected][0])+row('撃破数',game.kills+' / '+game.entities.length)+
+  show(win?'MISSION COMPLETE':'MISSION FAILED',win?(selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
+    row('作戦',missions[selected][0])+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
     row('最大連撃',game.best)+row('作戦時間',game.time.toFixed(1)+' 秒'),
     [...(next?[['次の作戦へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected)],['作戦選択へ',home]]);
 }
@@ -250,6 +251,7 @@ function control(id,move,release){
 control('fire',()=>firing=true,()=>firing=false);
 control('gun',()=>gunning=true,()=>gunning=false);
 control('boost',()=>boosting=true,()=>boosting=false);
+control('brake',()=>braking=true,()=>braking=false);
 control('stick',e=>{
   const box=$('stick').getBoundingClientRect(),r=box.width*.5;
   const x=(e.clientX-box.x-r)/r,y=(e.clientY-box.y-r)/r;
@@ -263,7 +265,7 @@ function controls(){
     x:clamp(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+steerX,-1,1),
     y:clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+steerY,-1,1),
     fine:down('KeyE')-down('KeyQ'),
-    thrust:(boosting?1:down('ShiftLeft','ShiftRight'))-down('ControlLeft','ControlRight'),
+    thrust:(boosting?1:down('ShiftLeft','ShiftRight'))-(braking?1:down('KeyZ','ControlLeft','ControlRight')),
     fire:!!(down('Space')||firing||tapMissile),
     gun:!!(down('KeyF')||gunning||tapGun)
   };

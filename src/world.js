@@ -59,30 +59,37 @@ function initWorld(el){
   const drawTerrain=seaAndLand(T,root);
   own.scale.x=.9;
   root.add(own);
-  let level=-1,units=[],stage,harbor;
+  let level=-1,units=[],stage,harbor,airfield;
   function prepare(g){
     if(level===g.level)return;
     if(stage)root.remove(stage);
     level=g.level;
     stage=new T.Group();root.add(stage);
-    if(level===1){
+    if(g.ships.length){
       templates.carrier??=models.vessel(true);
       templates.ship??=models.vessel(false);
+    }
+    if(level===1||level===4){
+      const {x,z,scale}=portLayout(level);
       harbor??=models.harbor();
+      harbor.position.set(x,0,z);harbor.scale.setScalar(scale);
       stage.add(harbor);
     }
     templates.sam??=models.base(false);
-    if(level===2)templates.hq??=models.base(true);
-    units=g.entities.map(e=>{
+    if(level===4){
+      airfield??=models.airfield();stage.add(airfield);
+    }
+    if(level===2||level===4)templates.hq??=models.base(true);
+    units=g.units.map(e=>{
       const key=e.type==='ship'&&e.primary?'carrier':e.type;
-      const copy=templates[key].clone();
+      const copy=(key==='jet'&&e.ally?own:templates[key]).clone();
       copy.traverse(m=>{m.castShadow=false;m.receiveShadow=false});
-      if(e.type==='jet')copy.scale.setScalar(1.53);
+      if(e.type==='jet')copy.scale.setScalar(e.ally?1.08:1.4);
       stage.add(copy);return copy;
     });
-    sun.color.setHex([0xffd398,0xfff5e5,0xffb8a3][level]);
-    sun.intensity=[3.5,3.17,2.75][level];
-    scene.fog.color.setHex([0xb79793,0x95ccea,0x9483a6][level]);
+    sun.color.setHex([0xffd398,0xfff5e5,0xffb8a3][g.sky]);
+    sun.intensity=[3.5,3.17,2.75][g.sky];
+    scene.fog.color.setHex([0xb79793,0x95ccea,0x9483a6][g.sky]);
   }
   const matrix=new T.Matrix4(),light=new T.Vector3();
   function rotate(obj,basis){
@@ -103,18 +110,19 @@ function initWorld(el){
     const projection=camera3D.projectionMatrix;
     projection.elements[8]=1-2*cam.cx/width;projection.elements[9]=2*cam.cy/height-1;
     camera3D.projectionMatrixInverse.copy(projection).invert();
+    own.visible=p.hp>0;
     own.position.set(p.x,p.y,p.z);rotate(own,axes(p.yaw,p.pitch,p.roll));
-    light.copy(forward(level===0?.48:-.68,level===1?.98:.36));
+    light.copy(forward(g.sky===0?.48:-.68,g.sky===1?.98:.36));
     sun.target.position.set(p.x,p.y,-p.z);
     sun.position.set(p.x+light.x*55,p.y+light.y*55,-p.z-light.z*55);
     drawTerrain(g,light);
-    g.entities.forEach((e,i)=>{
+    g.units.forEach((e,i)=>{
       const obj=units[i];
       obj.visible=!!e.hp;
       if(!obj.visible)return;
       const ship=e.type==='ship';
       obj.position.set(e.x,ship?0:e.y,e.z);
-      rotate(obj,ship?axes(-.96,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,0,e.bank||0));
+      rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,0,e.bank||0));
     });
     renderer.render(scene,camera3D);
     return true;
@@ -122,7 +130,7 @@ function initWorld(el){
   frame.renderer=renderer;
   frame.dispose=()=>{
     const geometries=new Set(),materials=new Set(),maps=new Set();
-    for(const object of [scene,...Object.values(templates),harbor])object?.traverse(m=>{
+    for(const object of [scene,...Object.values(templates),harbor,airfield])object?.traverse(m=>{
       if(m.geometry)geometries.add(m.geometry);
       if(m.material)materials.add(m.material);
       if(m.material?.map)maps.add(m.material.map);

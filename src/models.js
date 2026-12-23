@@ -356,11 +356,11 @@ function vessel(flagship){
   }
   const alloyRed=alloy(0x832e1b);
   function harbor(){
-    const a=new Assembly(),rng=rand(332);
+    const a=new Assembly(),{blocks}=portLayout(1);
     const concrete=alloy(0x626874,.1,.78),rust=alloy(0xc3582a),trim=alloy(0x38627f);
     a.block(concrete,1250,0,3780,3150,17,560);
     for(let j=0;j<26;j++){
-      const x=j*110,z=3660+rng()*228,h=rng()*61+24;
+      const {x,z,h}=blocks[j];
       a.block(concrete,x,h/2,z,98,h,113);
       for(let y=15;y<h-2;y+=7)a.block(glass,x,y,z-56.7,91,3,1);
       if(j%4===0){
@@ -378,5 +378,42 @@ function vessel(flagship){
     }
     return a.finish();
   }
-  return {jet,vessel,base,harbor};
+  function airfield(){
+    const a=new Assembly(),tarmac=alloy(0x444952,.06,.81),concrete=alloy(0x96948b,.12,.85);
+    const stripe=alloy(0xecebd5),lights=unlit(0xfff4b6);
+    a.block(concrete,-815,8,2510,310,4,1170);
+    a.block(tarmac,-750,10,2510,86,1,1130);
+    for(const side of [-1,1]){
+      a.block(stripe,-750+side*38,10.65,2510,1.6,.25,1125);
+      for(let j=0;j<45;j++)a.block(lights,-750+side*41,11,1960+j*25,1.45,1,2);
+      for(let j=-4;j<=4;j++)a.block(stripe,-750+j*7,10.65,2510+side*528,4,.28,39);
+      for(let j=1;j<4;j++)a.block(stripe,-750+side*22,10.65,1980+82*j,7,.28,31);
+    }
+    for(let j=0;j<25;j++)a.block(stripe,-750,10.65,2030+j*40,2,.28,19);
+    for(let i=0;i<6;i++){
+      const z=2110+i*151;
+      a.block(steel,-923,23,z,68,27,95);
+      a.block(pale,-923,37,z,72,5,99,.81);
+      a.block(iron,-888,21,z,2,22,78);
+      for(let j=-3;j<=3;j++)a.block(coal,-886,21,z+j*10,1,22,1);
+      a.block(gold,-843,10.3,z,84,.3,1.3);
+    }
+    a.block(concrete,-916,34,3010,20,50,20,.76);
+    a.block(pale,-916,57,3010,27,9,27,1.25);
+    a.block(glass,-916,65,3010,32,9,32,1.09);
+    a.block(pale,-916,71,3010,37,3,37);
+    a.ball(pale,-916,74,3010,5,5,5);
+    // Paired concrete revetments along the summit and observation posts.
+    for(const side of [-1,1]){
+      a.block(concrete,-60+side*105,205,2720,8,10,148);
+      for(const z of [2651,2789]){
+        const x=-60+side*101;
+        a.block(coal,x,210,z,27,14,28,.86);
+        a.block(concrete,x,218,z,26,4,27);
+        a.tube(iron,[x,214,z],[x+side*12,218,z-24],1.6,1.12);
+      }
+    }
+    return a.finish();
+  }
+  return {jet,vessel,base,harbor,airfield};
 }

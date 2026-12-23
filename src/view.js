@@ -28,9 +28,10 @@ function camera(g){
   const p=g.player,orbit=g.orbit;
   const yaw=orbit?orbit.yaw:g.camYaw,pitch=orbit?orbit.pitch:g.camPitch,roll=orbit?0:g.camRoll;
   const basis=axes(yaw,pitch,roll),[r,u,f]=basis;
-  const thrust=(p.speed-95)/255;
+  const thrust=(p.speed-rules.slow)/(rules.fast-rules.slow);
   const shake=(g.kick*.95+g.boost*.39+max(0,g.flash)*6);
   const eye=orbit?worldPoint(p,basis,0,0,-orbit.distance):worldPoint(p,basis,-p.roll*2.1,12.9+g.boost-abs(p.roll)*2.5,-38.5-g.boost*5);
+  eye.y=max(eye.y,g.heightAt(eye.x,eye.z)+2.5);
   const zoom=orbit?min(width*.88,height*1.53):min(width*.91,height*1.16)*(1.05-thrust*.19-g.boost*.09);
   const cx=orbit?width/2:width/2+sin(g.time*89)*shake,cy=orbit?height*.505:height*.345+cos(g.time*78)*shake;
   function project(pt){
@@ -40,22 +41,14 @@ function camera(g){
   }
   return {zoom,cx,cy,project,eye,basis,yaw,pitch,roll};
 }
-function terrain(level){
-  const rnd=rand(31),land=[];
-  for(let i=0;i<105;i++){
-    const side=i%2?1:-1;
-    const z=rnd()*8500-2900;
-    const axis=level===2?-z*.575:level===1?z*.59:0;
-    const x=axis+side*((level===2?950:1950)+rnd()*5000);
-    const size=100+rnd()*(level===2?500:320);
-    land.push({x,y:0,z,size,tall:size*(level===2?.66:.17),type:'land'});
-  }
-  if(level===1)for(let x=-500;x<=2600;x+=86)land.push({x,y:0,z:3560+rnd()*150,type:'port',size:38,tall:22+rnd()*68});
+function terrain(g){
+  const land=g.terrain.tiles.map(tile=>({type:'land',x:tile.x,y:0,z:tile.z,size:tile.w,tile}));
+  for(const b of g.boxes)land.push({type:'port',...b,tall:b.y,y:0});
   return land;
 }
 function horizonView(g,cam){
   const c=skyCtx,{cx,cy,zoom}=cam,w=width,h=height;
-  const pal=palettes[g.level];
+  const pal=palettes[g.sky];
   const horizon=zoom*Math.tan(cam.pitch);
   const span=hypot(w,h)*1.35;
   c.save();c.translate(cx,cy);c.rotate(-cam.roll);
@@ -64,8 +57,8 @@ function horizonView(g,cam){
   c.fillStyle=gradient(c,0,horizon,0,horizon+h*.7,pal[5],pal[6]);
   c.fillRect(-span,horizon,2*span,2*span);
   const sw=max(w*1.82,h*3.52)*(1-g.boost*.1),sh=sw/3;
-  const offset=(-wrap(cam.yaw)/PI-(g.level===0?.115:0))*sw;
-  const bg=skies[g.level];
+  const offset=(-wrap(cam.yaw)/PI-(g.sky===0?.115:0))*sw;
+  const bg=skies[g.sky];
   for(let i=-2;bg.naturalWidth&&i<=2;i++){
     const x=offset+i*sw;
     if(abs(x)>sw*.5+span*.55)continue;
@@ -89,9 +82,9 @@ function fallbackScene(g,cam){
     const q=project(water);
     if(q.z>30&&q.y<h&&q.x>=0&&q.x<w)c.fillRect(q.x,q.y,12*q.s,clamp(q.s,.6,3));
   }
-  g.land??=terrain(g.level);
+  g.land??=terrain(g);
   const list=[];
-  for(const e of [...g.land,...g.entities]){
+  for(const e of [...g.land,...g.units]){
     const q=project(e);
     if(q.z>8&&q.z<6200&&q.x>-q.s*650&&q.x<w+q.s*650)list.push({e,q});
   }
@@ -99,11 +92,6 @@ function fallbackScene(g,cam){
   for(const {e,q} of list){
     c.save();c.translate(q.x,q.y);c.rotate(-g.camRoll);c.scale(q.s,q.s);
     c.globalAlpha=clamp(1-max(0,q.z-1400)/5500,.15,1);
-    const island=(r,t)=>{
-      polygon(c,[[-r,t],[-r*.68,t*.4],[-r*.54,t*.51],[-r*.23,-t*.2],[0,-t*.32],[r*.22,t*.14],[r*.59,t*.31],[r,t]],g.level===2?'#41415b':'#30554e');
-      polygon(c,[[0,-t*.32],[-r*.35,t],[r,t],[r*.59,t*.31],[r*.22,t*.14]],g.level===2?'#736485':'#56715c');
-      polygon(c,[[-r,t],[r,t],[0,t+r*.13]],'#263f4b');
-    };
     const box=(x,y,w,h,color)=>{
       c.fillStyle=color;c.fillRect(x,y,w,h);
       c.fillStyle='#192d41aa';c.fillRect(x+w*.72,y,w*.28,h);
@@ -114,20 +102,14 @@ function fallbackScene(g,cam){
       drawIsland(g,cam,e,q);
       continue;
     }else if(e.type==='port'){
-      box(-54,-9,110,11,'#526478');
-      box(-35,-e.tall,70,e.tall,'#627586');
-      for(let y=18;y<e.tall-8;y+=12)box(-30,-y,39,4,'#29374b');
-      if(e.tall>78){
-        box(42,-154,7,149,'#a04932');box(-56,-145,122,6,'#ce784a');
-        polygon(c,[[-54,-144],[46,-166],[65,-145]],null,'#413844',2);
-        box(-43,-139,2,44,'#182130');
-      }
+      box(-e.rx,-e.tall,e.rx*2,e.tall,e.tall<12?'#515e65':'#788592');
+      if(e.tall>30)box(-e.rx,-e.tall+4,e.rx*2,4,'#29374b');
     }else if(e.type==='jet'){
       if(e.hp){
         c.rotate(sin(e.yaw-p.yaw)*.57);
         c.scale(1,.5);
         polygon(c,[[-32,5],[-7,-4],[-4,-20],[0,-26],[5,-17],[7,-4],[32,5],[29,9],[7,6],[10,14],[-10,14],[-7,6],[-29,9]],'#344659','#142233',2);
-        polygon(c,[[-11,3],[-15,-13],[-9,-13],[0,6],[9,-13],[15,-13],[11,3]],'#d04b33');
+        polygon(c,[[-11,3],[-15,-13],[-9,-13],[0,6],[9,-13],[15,-13],[11,3]],e.ally?'#4ec8fe':'#d04b33');
         glow(c,0,10,8,'#ffeea9','#ff470000');
       }
     }else if(e.type==='ship'){
@@ -151,7 +133,7 @@ function fallbackScene(g,cam){
         glow(c,-6,-75,5,'#fff','#ff4a29','#ff000000');
       }
     }else{
-      island(e.primary?230:102,e.y);
+
       if(e.hp&&e.primary){
         box(-85,-38,164,55,'#526074');box(-36,-68,74,37,'#818595');
         box(-46,-62,89,9,'#243042');box(-16,-9,34,27,'#273243');
@@ -215,7 +197,7 @@ function scene(g,cam){
     const tracer=s.kind==='cannon';
     const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?-31:-14));
     if(q.z<=10||a.z<=5)continue;
-    c.strokeStyle=tracer?'#fff9a3':s.kind==='fox'?'#ffffdb':'#ff5a29';
+    c.strokeStyle=tracer?'#fff9a3':s.ally?'#77eaff':s.kind==='fox'?'#ffffdb':'#ff5a29';
     c.lineWidth=tracer?1.8:clamp(q.s*2,2,8);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
     if(tracer)continue;
     glow(c,q.x,q.y,clamp(7*q.s,6,32),'#fff','#ff7e21aa','#ff761300');
@@ -229,8 +211,8 @@ function scene(g,cam){
   }
   c.globalAlpha=1;
   const sc=min(w/1510,h/1580);
-  if(!webgl)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,(p.speed-95)/255,g.time);
-  flightEffects(g,cam,webgl);
+  if(!webgl&&p.hp)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,(p.speed-rules.slow)/(rules.fast-rules.slow),g.time);
+  if(p.hp)flightEffects(g,cam,webgl);
   if(!p.hp)glow(c,cx,cy+zoom*.28,h*.32,'#fffbc1','#ff6800cc','#ff320000');
   if(g.flash>0){
     const edge=c.createRadialGradient(cx,cy,h*.22,cx,cy,w*.67);
@@ -240,7 +222,7 @@ function scene(g,cam){
 }
 function instruments(g,cam,touch,mouse){
   const c=ctx,p=g.player,w=width,h=height,{cx,cy,project}=cam;
-  const small=h<550||w<600,unit=small?11:14;
+  const small=h<550||w<600,unit=small?11:14,compact=touch&&w>520;
   const ink='#edfff6',lime='#67ffb7',red='#ff694f',gold='#ffd362';
   c.save();
   c.shadowColor='#031019';c.shadowBlur=3;c.shadowOffsetY=1;
@@ -251,22 +233,34 @@ function instruments(g,cam,touch,mouse){
   function ring(x,y,r,color){
     c.beginPath();c.arc(x,y,r,0,PI*2);c.strokeStyle=color;c.stroke();
   }
-  const radarR=small?34:64,rx=touch?radarR+12:w-radarR-27,ry=touch?radarR+58:h-radarR-25;
+  const radarR=small?clamp(h*.128,40,49):84,rx=touch?radarR+12:w-radarR-27,ry=touch?radarR+58:h-radarR-25;
   c.fillStyle='#031d2b99';c.lineWidth=1;
   ring(rx,ry,radarR,ink);c.fill();ring(rx,ry,radarR*.52,'#c5ffeb75');
   polygon(c,[[rx,ry],[rx-radarR*.63,ry-radarR*.76],[rx+radarR*.63,ry-radarR*.76]],'#5ce7d524');
   polygon(c,[[rx,ry-6],[rx+4,ry+4],[rx,ry+2],[rx-4,ry+4]],lime);
   const live=g.entities.filter(e=>e.hp);
-  const next=g.boss||live.reduce((a,b)=>len(sub(a,p))<len(sub(b,p))?a:b,live[0]);
+  const remaining=g.objectives.filter(e=>e.hp);
+  const next=remaining.reduce((a,b)=>len(sub(a,p))<len(sub(b,p))?a:b,remaining[0]);
+  const blue='#62e2ff';
   function marker(e,threat=false){
     const d=sub(e,p),range=len(d),angle=aimAngle(p,e)-p.yaw;
-    const r=min(.91,range/2200)*radarR;
-    const color=threat?red:e===g.target?lime:e.primary?gold:'#ff967b';
+    const r=max(.095,min(.91,range/(g.level>=3?3500:2300)))*radarR;
+    const color=e.ally?blue:threat?red:e===g.target?lime:e.primary||e.required?gold:'#ff967b';
     const a=rx+sin(angle)*r,b=ry-cos(angle)*r;
-    c.fillStyle=color;c.fillRect(a-2.5,b-2.5,5,5);
-    if(e.primary||threat)ring(a,b,6,color);
+    c.fillStyle=color;
+    if(e.ally)polygon(c,[[a,b-4],[a+4,b+3],[a-4,b+3]],blue);
+    else c.fillRect(a-2.5,b-2.5,5,5);
+    if(e.primary||e.required||threat)ring(a,b,6,color);
     const q=project(e);
     const x=q.x,y=q.y;
+    if(e.ally){
+      if(q.z>28&&x>15&&x<w-15&&y>70&&y<h-45){
+        const top=y-clamp(q.s*(e.type==='ship'?54:5),10,64);
+        polygon(c,[[x-6,top-5],[x,top],[x+6,top-5]],null,blue,2);
+        if(e.primary||range<370)label(e.name,x,top-10,blue,unit-1);
+      }
+      return;
+    }
     c.lineWidth=1.8;
     if(q.z>0&&x>26&&x<w-26&&y>46&&y<h-46){
       const l=e===g.target?18:e.primary?12:7;
@@ -291,9 +285,10 @@ function instruments(g,cam,touch,mouse){
       if(!threat)label(Math.round(range)+' m',px,py+23,color);
     }
   }
+  g.allies.filter(e=>e.hp).forEach(e=>marker(e));
   live.filter(e=>e!==g.target).forEach(e=>marker(e));
   if(g.target)marker(g.target);
-  const missiles=g.shots.filter(s=>s.kind==='sam'&&len(sub(p,s.pos))<1050);
+  const missiles=g.shots.filter(s=>s.kind==='sam'&&s.target===p&&len(sub(p,s.pos))<1050);
   for(const s of missiles)marker(s.pos,true);
   const ret=project(add(p,forward(p.yaw,p.pitch),1200));
   ring(ret.x,ret.y,13,ink);
@@ -302,16 +297,26 @@ function instruments(g,cam,touch,mouse){
   const left=16;
   label('0'+(g.level+1)+'   '+missions[g.level][0],left,24,gold,unit+2,'left');
   label(g.boss?missions[g.level][1]:'残り '+live.length+' 目標',left,43,ink,unit,'left');
-  if(w>610){
+  if(g.carrier)label('味方空母  '+Math.ceil(100*g.carrier.hp/g.carrier.maxHp)+'%',touch?cx:left,touch?58:64,blue,unit,touch?'center':'left');
+  if(g.level===4&&!touch)label('残り '+remaining.length+' 目標',left,64,gold,unit,'left');
+  if(compact){
+    const margin=min(169,w*.22);
+    label('SPD  '+Math.round(p.speed*3.6)+' km/h',margin,103);
+    label('ALT  '+Math.round(p.y)+' m',w-margin,103);
+    if(g.clearance<100)label('対地  '+Math.round(g.clearance)+' m',w-margin,121,g.warning>0?red:gold);
+  }else if(w>610){
     label('HDG   '+String(Math.round((p.yaw*180/PI%360+360)%360)).padStart(3,'0')+'°',cx,26);
-    label('SPD  '+Math.round(p.speed*3.6)+' km/h',cx-w*.29,cy,ink,unit);
-    label('ALT  '+Math.round(p.y)+' m',cx+w*.29,cy,ink,unit);
+    label('SPD  '+Math.round(p.speed*3.6)+' km/h',cx-w*.29,h*.19,ink,unit);
+    label('ALT  '+Math.round(p.y)+' m',cx+w*.29,h*.19,ink,unit);
+    if(g.clearance<100)label('対地  '+Math.round(g.clearance)+' m',cx+w*.29,h*.19+22,g.warning>0?red:gold,unit);
+  }else{
+    label('ALT '+Math.round(p.y)+' m',cx,23);
   }
-  if(g.result)label(g.result==='win'?'作戦目標達成':'機体喪失',cx,h*.22,gold,unit+8);
+  if(g.result)label(g.result==='win'?'作戦目標達成':(g.reason||'機体喪失'),cx,h*.22,gold,unit+8);
+  else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,h*.26,'#ff663e',unit+7);
   else if(missiles.length)label('⚠  ミサイル接近',cx,h*.21,red,unit+5);
   else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,h*.22,gold,unit+8);
   else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     SHIFT  加速',cx,h*.21);
-  const compact=touch&&w>520;
   const sx=compact?w-161:w<520?cx:108,sy=compact?74:touch?h-160:h-16;
   c.save();
   if(compact){
@@ -331,27 +336,26 @@ function instruments(g,cam,touch,mouse){
 function drawIsland(g,cam,e,q){
   const c=ctx,high=g.level===2;
   if(!e.mesh){
-    const random=rand(Math.floor(e.x*125));
-    const n=12;
-    const bands=[1,.79,.41,.09,0].map((radius,j)=>Array.from({length:n},(_,i)=>{
-      const angle=i*2*PI/n;
-      const r=e.size*radius*(.82+.26*random());
-      return vec(e.x+cos(angle)*r+e.size*j*.04,e.tall*[0,.22,.57,.93,1][j]*(.9+.19*random()),e.z+sin(angle)*r);
+    const {width,depth,at}=e.tile;
+    const n=e.tile.fort?38:12;
+    const points=Array.from({length:n+1},(_,i)=>Array.from({length:n+1},(_,j)=>{
+      const x=e.x+(i/n-.5)*width,z=e.z+(j/n-.5)*depth;
+      return vec(x,at(x,z),z);
     }));
     const faces=[];
-    for(let j=0;j<4;j++)for(let i=0;i<n;i++){
-      const k=(i+1)%n;
-      const a=bands[j],b=bands[j+1];
-      for(const pts of [[a[i],a[k],b[k]],[a[i],b[i],b[k]]]){
-        const l=clamp(.47+cos(i*PI/6)*.27+random()*.21,0,1);
-        const color=high?(j>=2&&e.tall>240?[178,170,191]:[105,103,142]):j===0?[165,151,111]:[72,124,96];
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const a=points[i],b=points[i+1];
+      for(const pts of [[a[j],a[j+1],b[j]],[b[j],a[j+1],b[j+1]]]){
+        if(pts.every(p=>p.y===0))continue;
+        const l=clamp(.72+(pts[1].y-pts[0].y)*.006,.45,1.2);
+        const color=high?(pts[0].y>190?[178,170,191]:[105,103,142]):pts[0].y<6?[165,151,111]:[72,124,96];
         faces.push({pts,color:'rgb('+color.map(v=>Math.round(v*l)).join(',')+')'});
       }
     }
     e.mesh=faces;
   }
-  if(q.z<e.size*.7)return;
-  c.save();c.globalAlpha=clamp(1-max(0,q.z-1900)/5200,.13,1)*clamp((q.z-e.size*.7)/280,0,1);
+  if(q.z<-e.size)return;
+  c.save();c.globalAlpha=clamp(1-max(0,q.z-1900)/5200,.13,1);
   const faces=e.mesh.map(f=>{
     const pts=f.pts.map(cam.project);
     return {pts,color:f.color,z:pts[0].z+pts[1].z+pts[2].z};
@@ -396,7 +400,7 @@ function flightEffects(g,cam,webgl){
     glow(c,muzzle.x,muzzle.y,clamp(muzzle.s*1.42,5,44)*g.kick,'#fff','#ffb331cc','#ff820000');
   }
   // Peripheral vapour streaks expand outward from the vanishing point.
-  const speed=(p.speed-95)/255,rnd=rand(725);
+  const speed=(p.speed-rules.slow)/(rules.fast-rules.slow),rnd=rand(725);
   for(let i=0;i<84;i++){
     const a=rnd()*2*PI,progress=(rnd()+g.time*(.38+speed*.79))%1;
     const k=.25+progress**2*.65,d=.012+speed*.035+g.boost*.065;

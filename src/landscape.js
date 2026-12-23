@@ -1,7 +1,4 @@
 'use strict';
-function rand(seed){
-  return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-}
 function polygon(c,pts,fill,stroke,width=1){
   c.beginPath();
   pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));

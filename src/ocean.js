@@ -1,14 +1,6 @@
 'use strict';
 function seaAndLand(T,scene){
-  const rng=rand(7319),side=256;
-  const field=Float32Array.from({length:side*side},rng);
-  const sample=(x,z)=>field[(x&255)+((z&255)<<8)];
-  const lerp=(a,b,v)=>a+(b-a)*v;
-  const curve=a=>a*a*(3-2*a);
-  function noise(x,z){
-    const i=Math.floor(x),j=Math.floor(z),u=curve(x-i),v=curve(z-j);
-    return lerp(lerp(sample(i,j),sample(i+1,j),u),lerp(sample(i,j+1),sample(i+1,j+1),u),v);
-  }
+  const side=256;
   const pixels=new Uint8Array(side*side*4);
   for(let i=0;i<side*side;i++){
     const x=i%side,z=i>>8;
@@ -23,13 +15,13 @@ function seaAndLand(T,scene){
   grain.anisotropy=4;grain.needsUpdate=true;
 
   const uniforms={
-    grain:{value:grain},time:{value:0},sun:{value:new T.Vector3()},
+    snow:{value:1},grain:{value:grain},time:{value:0},sun:{value:new T.Vector3()},
     water:{value:new T.Vector3()},sky:{value:new T.Vector3()},glow:{value:new T.Vector3()},
-    ships:{value:Array.from({length:3},()=>new T.Vector3(0,0,0))}
+    ships:{value:new Float32Array(8*4)}
   };
   const shared=`
     uniform sampler2D grain;
-    uniform float time;
+    uniform float time,snow;
     uniform vec3 sun,water,sky,glow;
     varying vec3 world;
     vec3 wind(vec2 p){
@@ -61,15 +53,16 @@ function seaAndLand(T,scene){
         world.z=-world.z;
       }`,
     fragmentShader:shared+`
-      uniform vec3 ships[3];
+      uniform vec4 ships[8];
       void main(){
         vec3 V=cameraPosition*vec3(1.,1.,-1.)-world;
         vec3 waves=wind(world.xz);
         vec3 C=seaColor(V,waves,1.);
-        for(int i=0;i<3;i++){
+        for(int i=0;i<8;i++){
           if(ships[i].z<.1)continue;
           vec2 d=(world.xz-ships[i].xy)/ships[i].z;
-          vec2 p=mat2(.5736,-.8192,.8192,.5736)*d;
+          float c=cos(ships[i].w),s=sin(ships[i].w);
+          vec2 p=mat2(c,s,-s,c)*d;
           float lengthwise=-p.y+102.;
           float fade=smoothstep(0.,54.,lengthwise)*(1.-smoothstep(184.,510.,lengthwise));
           float path=abs(abs(p.x)-lengthwise*.19);
@@ -111,7 +104,7 @@ function seaAndLand(T,scene){
         vec3 cliffs=texture2D(grain,vec2(world.x+world.z,altitude)*vec2(.008,.013)).rgb;
         vec3 stone=mix(vec3(.14,.128,.128),vec3(.46,.415,.374),.45*d.b+.55*cliffs.g);
         vec3 C=mix(canopy,stone,rock);
-        C=mix(C,vec3(.89,.91,.99),smoothstep(148.,206.,height+trees*95.-slope*138.));
+        C=mix(C,vec3(.89,.91,.99),snow*smoothstep(148.,206.,height+trees*95.-slope*138.));
         C=mix(vec3(.72,.65,.53),C,smoothstep(.2,6.3,height+rock*2.9));
         float sunlit=clamp(dot(N,sun)+.25,0.,1.);
         C*=mix(vec3(.49,.57,.75),vec3(1.24,1.16,1.05),sunlit);
@@ -148,45 +141,28 @@ function seaAndLand(T,scene){
     new T.PlaneGeometry(2,2).rotateY(PI/2),new T.PlaneGeometry(1.95,1.95).rotateX(-PI/2).translate(0,.38,0)]);
   const leaves=new T.MeshBasicMaterial({map:treeTex,alphaTest:.48,side:T.DoubleSide,toneMapped:false});
   const dummy=new T.Object3D(),tint=new T.Color();
-  function island(group,x,z,w,d,h,seed,base=false){
-    const steps=base?42:w>300?82:54;
-    const grid=new T.PlaneGeometry(w*2.7,d*2.7,steps,steps);
+  function island(group,{x,z,w,width,depth,heights,steps,seed,base,fort,at}){
+    const grid=new T.PlaneGeometry(width,depth,steps,steps);
     grid.rotateX(-PI/2);
     const pts=grid.attributes.position,random=rand(seed*147);
     const forest=[];
     for(let j=0;j<pts.count;j++){
       const xx=pts.getX(j),zz=pts.getZ(j);
-      const a=xx/w,b=zz/d;
-      const warped=hypot(a+.22*(noise(b*4,seed)-.5),b+.39*(noise(a*3,seed+1)-.5));
-      let ridges=0;
-      for(let s=1;s<48;s*=2){
-        const n=noise(a*s*2+seed,b*s*2+seed*1.47);
-        ridges+=(1-abs(2*n-1)-.43)/s;
-      }
-      let y=(.82-warped)*h*(.86+noise(seed+a*3,b*3)*.38)+ridges*h*.36;
-      if(base)y=lerp(h-3,y,curve(clamp((warped-.33)/.38,0,1)));
-      else if(y<0)y*=1.6;
-      if(warped>1.05)y=min(y,-(warped-1.05)*93);
-      pts.setY(j,max(-18,y));
-      if(!base&&y>4&&y<139&&z<4500&&z>-1300&&noise(xx*.013,zz*.013)+random()*.33>.53){
-        forest.push([xx,y,zz]);
+      const y=heights[j];
+      pts.setY(j,y);
+      const apron=fort&&abs(x+xx+815)<189&&abs(z+zz-2510)<626;
+      if(!base&&!apron&&y>4&&y<139&&z<4500&&z>-1300&&noise(xx*.013,zz*.013)+random()*.33>.53){
+        const tx=xx+(random()-.5)*width/steps,tz=zz+(random()-.5)*depth/steps;
+        const groundY=at(x+tx,z+tz);
+        if(groundY>3)forest.push([tx,groundY,tz]);
       }
     }
     grid.computeVertexNormals();
     const mesh=new T.Mesh(grid,ground);
     mesh.position.set(x,0,z);mesh.renderOrder=-3;group.add(mesh);
-    // Keep the height lookup on the same two triangles as PlaneGeometry.
-    group.userData.tiles.push((px,pz)=>{
-      const u=((px-x)/(w*2.7)+.5)*steps,v=((pz-z)/(d*2.7)+.5)*steps;
-      if(u<0||u>=steps||v<0||v>=steps)return 0;
-      const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j;
-      const a=i+j*(steps+1),b=a+steps+1;
-      return s+t<1?pts.getY(a)*(1-s-t)+pts.getY(a+1)*s+pts.getY(b)*t:
-        pts.getY(b+1)*(s+t-1)+pts.getY(b)*(1-s)+pts.getY(a+1)*(1-t);
-    });
     if(forest.length){
       const trees=new T.InstancedMesh(foliage,leaves,forest.length);
-      const size=clamp(w/39,2.8,7.8);
+      const size=fort?12:clamp(w/39,2.8,7.8);
       forest.forEach(([xx,yy,zz],i)=>{
         const r=(random()*.73+.56)*size;
         dummy.position.set(xx,yy+r*.28,zz);
@@ -203,43 +179,24 @@ function seaAndLand(T,scene){
   }
   const terrain=[];
   function build(g){
-    const group=new T.Group(),rng=rand(313+g.level);
-    group.userData.tiles=[];
-    group.userData.heightAt=(x,z)=>{
-      let surface=0;
-      for(const tile of group.userData.tiles)surface=max(surface,tile(x,z));
-      return surface;
-    };
-    const high=g.level===2;
-    for(let i=0;i<28;i++){
-      const side=i%2?1:-1,z=-2200+i*393+rng()*290;
-      const axis=g.level===2?-.575*z:g.level===1?.59*z:0;
-      const w=(high?480:145)+rng()*360;
-      const x=axis+side*(w+360+rng()*1230);
-      island(group,x,z,w,w*(.66+rng()),w*(high?.65:.115+rng()*.143),rng()*80);
-    }
-    island(group,-370,515,247,420,104,48);
-    island(group,454,867,289,390,108,30);
-    island(group,-539,1200,300,394,121,54);
-    for(const e of g.entities){
-      if(e.type==='sam')island(group,e.x,e.z,149,178,e.y,7+e.z*.038,true);
-      if(e.type==='hq')island(group,e.x,e.z,420,380,e.y,88,true);
-    }
+    const group=new T.Group();
+    for(const tile of g.terrain.tiles)island(group,tile);
     scene.add(group);return group;
   }
   return (g,light)=>{
     terrain[g.level]??=build(g);
-    g.heightAt=terrain[g.level].userData.heightAt;
+    const sky=g.sky;
     terrain.forEach((land,i)=>land.visible=i===g.level);
     ocean.position.set(g.player.x,0,g.player.z);
+    uniforms.snow.value=g.level===2?1:0;
     uniforms.time.value=g.time;
     uniforms.sun.value.copy(light);
-    uniforms.water.value.fromArray([[.033,.126,.192],[.02,.217,.284],[.062,.088,.161]][g.level]);
-    uniforms.sky.value.fromArray([[.64,.53,.49],[.58,.77,.88],[.55,.442,.54]][g.level]);
-    uniforms.glow.value.fromArray([[1,.64,.29],[.73,.9,1],[.88,.45,.39]][g.level]);
-    for(let i=0;i<3;i++){
-      const e=g.entities[i];
-      uniforms.ships.value[i].set(e.x,e.z,e.hp&&e.type==='ship'?(e.primary?1.46:1):0);
-    }
+    uniforms.water.value.fromArray([[.033,.126,.192],[.02,.217,.284],[.062,.088,.161]][sky]);
+    uniforms.sky.value.fromArray([[.64,.53,.49],[.58,.77,.88],[.55,.442,.54]][sky]);
+    uniforms.glow.value.fromArray([[1,.64,.29],[.73,.9,1],[.88,.45,.39]][sky]);
+    uniforms.ships.value.fill(0);
+    g.ships.forEach((e,i)=>{
+      if(e.hp)uniforms.ships.value.set([e.x,e.z,e.primary?1.46:1,e.yaw],4*i);
+    });
   };
 }
