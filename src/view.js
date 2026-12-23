@@ -6,8 +6,7 @@ function prepareWorld(){
   try{renderWorld=initWorld(worldCanvas)}
   catch(error){console.warn('3D rendering unavailable',error);renderWorld=null}
 }
-worldCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderWorld=null});
-worldCanvas.addEventListener('webglcontextrestored',prepareWorld);
+worldCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault()});
 prepareWorld();
 let width,height,density,quality=1;
 const skies=['coast','harbor','summit'].map(name=>{
@@ -26,18 +25,20 @@ function resize(){
 }
 resize();
 function camera(g){
-  const p=g.player,basis=axes(g.camYaw,g.camPitch,g.camRoll),[r,u,f]=basis;
+  const p=g.player,orbit=g.orbit;
+  const yaw=orbit?orbit.yaw:g.camYaw,pitch=orbit?orbit.pitch:g.camPitch,roll=orbit?0:g.camRoll;
+  const basis=axes(yaw,pitch,roll),[r,u,f]=basis;
   const thrust=(p.speed-95)/255;
   const shake=(g.kick*.95+g.boost*.39+max(0,g.flash)*6);
-  const eye=worldPoint(p,basis,0,10.6+g.boost*1.2,-42-g.boost*3);
-  const zoom=min(width*.91,height*1.16)*(1.05-thrust*.19-g.boost*.09);
-  const cx=width/2+sin(g.time*89)*shake,cy=height*.423+cos(g.time*78)*shake;
+  const eye=orbit?worldPoint(p,basis,0,0,-orbit.distance):worldPoint(p,basis,-p.roll*2.1,12.9+g.boost-abs(p.roll)*2.5,-38.5-g.boost*5);
+  const zoom=orbit?min(width*.88,height*1.53):min(width*.91,height*1.16)*(1.05-thrust*.19-g.boost*.09);
+  const cx=orbit?width/2:width/2+sin(g.time*89)*shake,cy=orbit?height*.505:height*.345+cos(g.time*78)*shake;
   function project(pt){
     const d=sub(pt,eye),z=dot(d,f),x=dot(d,r),y=-dot(d,u);
     const s=zoom/max(z,1);
     return {x:cx+s*x,y:cy+s*y,z,s};
   }
-  return {zoom,cx,cy,project,eye,basis};
+  return {zoom,cx,cy,project,eye,basis,yaw,pitch,roll};
 }
 function terrain(level){
   const rnd=rand(31),land=[];
@@ -55,15 +56,15 @@ function terrain(level){
 function horizonView(g,cam){
   const c=skyCtx,{cx,cy,zoom}=cam,w=width,h=height;
   const pal=palettes[g.level];
-  const horizon=zoom*Math.tan(g.camPitch);
+  const horizon=zoom*Math.tan(cam.pitch);
   const span=hypot(w,h)*1.35;
-  c.save();c.translate(cx,cy);c.rotate(-g.camRoll);
+  c.save();c.translate(cx,cy);c.rotate(-cam.roll);
   c.fillStyle=gradient(c,0,horizon-h*1.5,0,horizon,pal[0],pal[3]);
   c.fillRect(-span,-span,2*span,2*span);
   c.fillStyle=gradient(c,0,horizon,0,horizon+h*.7,pal[5],pal[6]);
   c.fillRect(-span,horizon,2*span,2*span);
   const sw=max(w*1.82,h*3.52)*(1-g.boost*.1),sh=sw/3;
-  const offset=(-wrap(g.camYaw)/PI-(g.level===0?.115:0))*sw;
+  const offset=(-wrap(cam.yaw)/PI-(g.level===0?.115:0))*sw;
   const bg=skies[g.level];
   for(let i=-2;bg.naturalWidth&&i<=2;i++){
     const x=offset+i*sw;
@@ -178,6 +179,10 @@ function scene(g,cam){
   horizonView(g,cam);
   const webgl=renderWorld?.(g,cam);
   if(!webgl)fallbackScene(g,cam);
+  if(g.orbit){
+    if(webgl&&dot(sub(p,cam.eye),forward(p.yaw,p.pitch))>9)flightEffects(g,cam,true);
+    return;
+  }
   for(const w of g.wrecks){
     const q=project(w);
     if(q.z<16)continue;
@@ -360,12 +365,12 @@ function drawIsland(g,cam,e,q){
 }
 function flightEffects(g,cam,webgl){
   const c=ctx,p=g.player,body=axes(p.yaw,p.pitch,p.roll);
-  const point=(x,y,z)=>cam.project(worldPoint(p,body,x,y,z));
+  const point=(x,y,z)=>cam.project(worldPoint(p,body,x*.9,y,z));
   c.save();
   if(webgl){
     c.globalCompositeOperation='lighter';
     for(const side of [-1,1]){
-      const nozzle=point(side*1.27,0,-8.52);
+      const nozzle=point(side*1.31,0,-8.69);
       const r=nozzle.s*.64;
       const flame=point(side*1.27,0,-10.2-g.boost*6-p.speed*.009+sin(g.time*65)*.34);
       for(let j=1;j<=10;j++){
@@ -385,6 +390,7 @@ function flightEffects(g,cam,webgl){
       }
     }
   }
+  if(g.orbit){c.restore();return}
   if(g.kick>.25){
     const muzzle=point(1.2,0,5);
     glow(c,muzzle.x,muzzle.y,clamp(muzzle.s*1.42,5,44)*g.kick,'#fff','#ffb331cc','#ff820000');

@@ -102,3 +102,8 @@ nav{font-size:12px}
 .target{font-size:13px}
 .section-title{margin-bottom:1.5vh}
 }
+#inspection{position:fixed;inset:0;touch-action:none;cursor:grab}
+#inspection:active{cursor:grabbing}
+#return-flight{position:absolute;right:4%;top:5%;padding:0 20px}
+#inspection div{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;gap:10px;font-size:13px;padding:6px 8px 6px 19px;background:#041426be;border-radius:8px}
+#inspection div button{width:38px;min-height:36px;font-size:20px}

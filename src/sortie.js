@@ -147,6 +147,7 @@ class Sortie {
         e.x+=sin(e.yaw)*109*dt;
         e.z+=cos(e.yaw)*109*dt;
         e.y+=cos(this.time*.6+i)*16*dt;
+        if(this.heightAt)e.y=max(e.y,this.heightAt(e.x,e.z)+23);
       }
       e.cd-=dt;
       if(e.cd>0||d>1350||d<130||e.type==='hq')return;
@@ -229,13 +230,22 @@ class Sortie {
     const approach=(a,b,s)=>a+(b-a)*(1-Math.exp(-dt*s));
     p.roll=approach(p.roll,input.x*.93,5);
     p.yaw+=dt*(input.x*1.26+input.fine*.49);
-    const limit=input.y<0?clamp((p.y-28)/75,0,1):clamp((850-p.y)/75,0,1);
+    const terrain=this.heightAt;
+    let floor=28;
+    if(terrain){
+      // Anticipate ridges so the chase camera clears them too.
+      for(const distance of [-38,0,26,55,100,155]){
+        const elevation=terrain(p.x+sin(p.yaw)*distance,p.z+cos(p.yaw)*distance);
+        floor=max(floor,elevation+28-max(0,distance)*.36);
+      }
+    }
+    const limit=input.y<0?clamp((p.y-floor)/75,0,1):clamp((850-p.y)/75,0,1);
     p.pitch=approach(p.pitch,input.y*.77*limit,4);
     this.boost=approach(this.boost,input.thrust>0?1:0,4);
     p.speed=clamp(p.speed+input.thrust*148*dt,95,350);
     Object.assign(p,add(p,forward(p.yaw,p.pitch),dt*p.speed));
-    p.y=clamp(p.y,28,850);
-    if((p.y===28&&p.pitch<0)||(p.y===850&&p.pitch>0))p.pitch=0;
+    p.y=clamp(p.y,floor,850);
+    if((p.y===floor&&p.pitch<0)||(p.y===850&&p.pitch>0))p.pitch=0;
     this.camYaw=approach(this.camYaw,p.yaw,8);
     this.camPitch=approach(this.camPitch,p.pitch*.86,8);
     this.camRoll=approach(this.camRoll,p.roll*.43,6);

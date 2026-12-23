@@ -1,0 +1,12 @@
+{
+  "name": "sky-dominion",
+  "private": true,
+  "scripts": {
+    "test": "node test.cjs",
+    "vendor": "esbuild build/three.js --bundle --minify --format=iife --global-name=THREE --outfile=vendor/three.min.js"
+  },
+  "dependencies": {
+    "esbuild": "0.25.11",
+    "three": "0.180.0"
+  }
+}

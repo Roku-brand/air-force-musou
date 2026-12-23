@@ -103,6 +103,8 @@ function transition(next){
   panel.close();
   menu.hidden=next!=='menu'&&next!=='help';
   flight.hidden=next!=='play';
+  $('inspection').hidden=next!=='inspect';
+  if(game&&next!=='inspect')game.orbit=null;
   if(next==='play'&&!muted){engine.volume=.52;playClip(engine)}
   else{engine.pause();machine.pause()}
   if(next==='paused'||next==='menu'){
@@ -143,16 +145,39 @@ function help(){
     row('向きの微調整','Q / E')+row('加速・減速','Shift / Ctrl')+
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
     row('機関銃','F / 右クリック')+
-    row('一時停止・再開','P / Esc')+row('再出撃','R')+
+    row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
     '<p>左パッドで操縦し、右側のボタンで攻撃・加速。ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['閉じる',home]]);
 }
 function pause(){
-  if(mode==='paused'){transition('play');unlock();return}
+  if(mode==='paused'||mode==='inspect'){transition('play');unlock();return}
   if(mode!=='play')return;
   transition('paused');
-  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected)],['音声を'+(muted?'オン':'オフ'),toggleAudio],['作戦選択へ',home]]);
+  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['作戦選択へ',home]]);
 }
+function inspect(){
+  if(!renderWorld||!game||!['play','paused'].includes(mode))return;
+  if(mode==='play')pause();
+  transition('inspect');
+  game.orbit={yaw:game.player.yaw-.87,pitch:-.255,distance:30};
+}
+const viewer=$('inspection');
+let drag;
+viewer.onpointerdown=e=>{
+  if(e.target!==viewer)return;
+  viewer.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};
+};
+viewer.onpointermove=e=>{
+  if(!viewer.hasPointerCapture(e.pointerId)||!game?.orbit)return;
+  game.orbit.yaw-=(e.clientX-drag.x)*.008;
+  game.orbit.pitch=clamp(game.orbit.pitch+(e.clientY-drag.y)*.006,-.94,.49);
+  drag={x:e.clientX,y:e.clientY};
+};
+function distanceBy(n){if(game?.orbit)game.orbit.distance=clamp(game.orbit.distance+n,20,62)}
+viewer.onwheel=e=>{e.preventDefault();distanceBy(Math.sign(e.deltaY)*2)};
+$('closer').onclick=()=>distanceBy(-3);
+$('farther').onclick=()=>distanceBy(3);
+$('return-flight').onclick=pause;
 function toggleAudio(){
   muted=!muted;unlock();
   for(const pool of Object.values(samples))for(const clip of pool)clip.muted=muted;
@@ -179,6 +204,8 @@ window.addEventListener('keydown',e=>{
   const k=e.code;
   if((mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))||(e.repeat&&k==='Space'&&game))e.preventDefault();
   if(e.repeat)return;
+  if(mode==='inspect'&&['KeyV','KeyP','Escape'].includes(k)){pause();return}
+  if(k==='KeyV'){inspect();return}
   if((mode==='play'||mode==='paused')&&k==='KeyP'){pause();return}
   if(k==='KeyR'&&game){start(selected);return}
   if(mode!=='play')return;
@@ -245,7 +272,9 @@ let before=performance.now(),lag=0,budget=0,outro=0;
 function animate(now){
   const dt=clamp((now-before)*.001,0,.1);
   before=now;
-  if(mode==='play'||mode==='outro'){
+  if(mode==='inspect'){
+    scene(game,camera(game));
+  }else if(mode==='play'||mode==='outro'){
     const input=controls();
     if(mode==='play'){
       lag+=dt;
