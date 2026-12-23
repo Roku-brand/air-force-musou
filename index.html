@@ -6,9 +6,11 @@
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css">
+<link rel="stylesheet" href="flight.css?v=2">
 </head>
 <body>
+<canvas id="horizon" aria-hidden="true"></canvas>
+<canvas id="world" aria-hidden="true"></canvas>
 <canvas id="sky" aria-label="戦闘空域"></canvas>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
 <defs>
@@ -37,13 +39,14 @@
 </main>
 <div id="flight" hidden>
 <button id="pause" aria-label="一時停止">Ⅱ</button>
-<div id="touch"><div id="stick"><i></i></div><button id="fire">発射</button></div>
+<div id="touch"><div id="stick"><i></i></div><button id="fire">ミサイル</button><button id="gun">機関銃</button><button id="boost">加速</button></div>
 </div>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="src/sortie.js"></script>
+<script src="src/sortie.js?v=2"></script>
 <script src="src/landscape.js"></script>
 <script src="src/aircraft.js"></script>
-<script src="src/view.js"></script>
-<script src="src/flight.js"></script>
+<script src="src/world.js?v=2"></script>
+<script src="src/view.js?v=2"></script>
+<script src="src/flight.js?v=2"></script>
 </body>
 </html>

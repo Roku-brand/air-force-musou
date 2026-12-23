@@ -4,7 +4,8 @@ const missions = [
   ['港湾強襲','主艦オケアノスを撃沈'],
   ['山岳司令部','司令本部バスティオンを破壊']
 ];
-const rules = {hp:3, ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3};
+const rules = {hp:3, ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
+  gunInterval:1/18,gunSpeed:1150,gunRange:930,gunDamage:.125};
 const {sin,cos,atan2,hypot,abs,min,max,sqrt,PI}=Math;
 const clamp=(x,l,h)=>min(h,max(l,x));
 const wrap=a=>atan2(sin(a),cos(a));
@@ -33,6 +34,8 @@ class Sortie {
     this.wrecks=[];
     this.trails=[];
     this.camYaw=this.camPitch=this.camRoll=0;
+    this.heat=this.gunDelay=this.boost=this.kick=0;
+    this.hot=false;
     const enemy=(type,name,x,y,z,hp=1,primary=false)=>{
       const i=this.entities.length;
       const e={...vec(x,y,z),type,name,hp,maxHp:hp,primary,yaw:PI,cd:4+i*.95,hit:0,r:{jet:24,sam:25,ship:56,hq:70}[type]};
@@ -77,8 +80,8 @@ class Sortie {
       this.sparks.push({pos:vec(pos.x,pos.y,pos.z),v:vec(r()-.5,r()-.32,r()-.5),life:.36+r()*.86,size:size*(.3+r()),color:i%3?color:'#343841'});
     }
   }
-  hit(e){
-    e.hp=max(0,e.hp-rules.damage);
+  hit(e,damage=rules.damage){
+    e.hp=max(0,e.hp-damage);
     e.hit=.23;
     this.burst(e,e.hp?6:26,e.hp?7:23,'#ffae39');
     if(e.hp){this.sound('hit');return}
@@ -88,6 +91,39 @@ class Sortie {
     this.best=max(this.best,this.combo);
     this.last=this.time;
     this.sound('kill',this.combo);
+  }
+  gunSolution(){
+    const p=this.player,f=forward(p.yaw,p.pitch);
+    let best=.987,dir=f;
+    for(const e of this.entities){
+      if(!e.hp)continue;
+      const offset=sub(e,p),range=len(offset);
+      if(range>rules.gunRange)continue;
+      const line=dot(norm(offset),f);
+      if(line<=best)continue;
+      best=line;
+      const lead=e.type==='jet'?add(offset,forward(e.yaw),109*range/rules.gunSpeed):offset;
+      dir=norm(lead);
+    }
+    return dir;
+  }
+  cannon(dt,pressed){
+    this.gunDelay-=dt;
+    this.kick=max(0,this.kick-dt*16);
+    if(!pressed||this.hot){
+      this.heat=max(0,this.heat-dt*.54);
+      if(this.heat<.24)this.hot=false;
+      return;
+    }
+    if(this.gunDelay>0)return;
+    this.gunDelay=rules.gunInterval;
+    this.kick=1;
+    this.heat=min(1,this.heat+.019);
+    if(this.heat>=1)this.hot=true;
+    const p=this.player,dir=this.gunSolution();
+    const pos=add(add(p,forward(p.yaw,p.pitch),5),forward(p.yaw+PI/2),1.2);
+    this.shots.push({pos,dir,kind:'cannon',speed:rules.gunSpeed,life:rules.gunRange/rules.gunSpeed});
+    this.sound('cannon');
   }
   launch(from,target,kind){
     const player=kind==='fox',p=this.player;
@@ -105,7 +141,9 @@ class Sortie {
         if(d<215)e.breakUntil=this.time+2.5;
         const away=e.breakUntil>this.time;
         const heading=away?e.yaw+.16:aimAngle(e,p)+.3*sin(this.time+i);
-        e.yaw+=clamp(wrap(heading-e.yaw),-.72*dt,.72*dt);
+        const turn=clamp(wrap(heading-e.yaw)/dt,-.72,.72);
+        e.bank=(e.bank||0)+(turn*1.3-(e.bank||0))*dt*3;
+        e.yaw+=turn*dt;
         e.x+=sin(e.yaw)*109*dt;
         e.z+=cos(e.yaw)*109*dt;
         e.y+=cos(this.time*.6+i)*16*dt;
@@ -130,16 +168,17 @@ class Sortie {
     const p=this.player;
     for(const s of this.shots){
       const old=s.pos;
-      const mine=s.kind==='fox';
-      if(s.kind!=='gun'&&s.target?.hp){
+      const mine=s.kind==='fox'||s.kind==='cannon';
+      const missile=s.kind==='fox'||s.kind==='sam';
+      if(missile&&s.target?.hp){
         const toward=norm(sub(s.target,old));
         const turn=mine?12:1.18;
         s.dir=norm(add(s.dir,sub(toward,s.dir),min(1,turn*dt)));
       }
       s.pos=add(old,s.dir,dt*s.speed);
       s.life-=dt;
-      s.smoke-=dt;
-      if(s.kind!=='gun'&&s.smoke<=0){
+      if(missile)s.smoke-=dt;
+      if(missile&&s.smoke<=0){
         s.smoke=.026;
         this.trails.push({pos:old,life:.75,mine,prev:s.lastSmoke});
         s.lastSmoke=old;
@@ -147,7 +186,7 @@ class Sortie {
       if(mine){
         for(const e of this.entities){
           if(e.hp&&closest(old,s.pos,e)<e.r){
-            this.hit(e);s.life=0;break;
+            this.hit(e,s.kind==='cannon'?rules.gunDamage:rules.damage);s.life=0;break;
           }
         }
       }else if(closest(old,s.pos,p)<(s.kind==='gun'?13:23)){
@@ -190,13 +229,16 @@ class Sortie {
     const approach=(a,b,s)=>a+(b-a)*(1-Math.exp(-dt*s));
     p.roll=approach(p.roll,input.x*.93,5);
     p.yaw+=dt*(input.x*1.26+input.fine*.49);
-    p.pitch=approach(p.pitch,input.y*.77,3.1);
-    p.speed=clamp(p.speed+input.thrust*106*dt,95,300);
+    const limit=input.y<0?clamp((p.y-28)/75,0,1):clamp((850-p.y)/75,0,1);
+    p.pitch=approach(p.pitch,input.y*.77*limit,4);
+    this.boost=approach(this.boost,input.thrust>0?1:0,4);
+    p.speed=clamp(p.speed+input.thrust*148*dt,95,350);
     Object.assign(p,add(p,forward(p.yaw,p.pitch),dt*p.speed));
     p.y=clamp(p.y,28,850);
+    if((p.y===28&&p.pitch<0)||(p.y===850&&p.pitch>0))p.pitch=0;
     this.camYaw=approach(this.camYaw,p.yaw,8);
     this.camPitch=approach(this.camPitch,p.pitch*.86,8);
-    this.camRoll=approach(this.camRoll,p.roll*.29,6);
+    this.camRoll=approach(this.camRoll,p.roll*.43,6);
     this.safe-=dt;this.flash-=dt;this.next-=dt;
     if(p.ammo<rules.ammo){
       this.refill+=dt;
@@ -207,6 +249,7 @@ class Sortie {
     const lock=this.acquire();
     if(lock&&lock!==this.target)this.sound('lock');
     this.target=lock;
+    this.cannon(dt,input.gun);
     if(input.fire&&p.ammo&&this.next<=0){
       this.launch(p,lock,'fox');p.ammo--;this.next=rules.cooldown;
       this.sound('fire');

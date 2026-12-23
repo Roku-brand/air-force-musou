@@ -1,5 +1,14 @@
 'use strict';
 const canvas=document.querySelector('#sky'),ctx=canvas.getContext('2d');
+const worldCanvas=document.querySelector('#world'),skyCtx=document.querySelector('#horizon').getContext('2d');
+let renderWorld;
+function prepareWorld(){
+  try{renderWorld=initWorld(worldCanvas)}
+  catch(error){console.warn('3D rendering unavailable',error);renderWorld=null}
+}
+worldCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderWorld=null});
+worldCanvas.addEventListener('webglcontextrestored',prepareWorld);
+prepareWorld();
 let width,height,density,quality=1;
 const skies=['coast','harbor','summit'].map(name=>{
   const image=new Image();
@@ -10,21 +19,25 @@ function resize(){
   width=innerWidth;height=innerHeight;
   density=min(devicePixelRatio,1.75,2050/width)*quality;
   canvas.width=width*density;canvas.height=height*density;
+  worldCanvas.width=canvas.width;worldCanvas.height=canvas.height;
+  skyCtx.canvas.width=canvas.width;skyCtx.canvas.height=canvas.height;
+  skyCtx.setTransform(density,0,0,density,0,0);
   ctx.setTransform(density,0,0,density,0,0);
 }
 resize();
 function camera(g){
-  const p=g.player,f=forward(g.camYaw,g.camPitch),r=forward(g.camYaw+PI/2);
-  const u=forward(g.camYaw,g.camPitch+PI/2),eye=add(add(p,f,-57),u,15);
-  const zoom=min(width*.84,height*1.12)*(1.08-p.speed*.00059);
-  const a=cos(g.camRoll),b=sin(g.camRoll);
-  const cx=width/2,cy=height*.43;
+  const p=g.player,basis=axes(g.camYaw,g.camPitch,g.camRoll),[r,u,f]=basis;
+  const thrust=(p.speed-95)/255;
+  const shake=(g.kick*.95+g.boost*.39+max(0,g.flash)*6);
+  const eye=worldPoint(p,basis,0,10.6+g.boost*1.2,-42-g.boost*3);
+  const zoom=min(width*.91,height*1.16)*(1.05-thrust*.19-g.boost*.09);
+  const cx=width/2+sin(g.time*89)*shake,cy=height*.423+cos(g.time*78)*shake;
   function project(pt){
     const d=sub(pt,eye),z=dot(d,f),x=dot(d,r),y=-dot(d,u);
     const s=zoom/max(z,1);
-    return {x:cx+s*(x*a+y*b),y:cy+s*(y*a-x*b),z,s};
+    return {x:cx+s*x,y:cy+s*y,z,s};
   }
-  return {zoom,cx,cy,project,eye};
+  return {zoom,cx,cy,project,eye,basis};
 }
 function terrain(level){
   const rnd=rand(31),land=[];
@@ -39,8 +52,8 @@ function terrain(level){
   if(level===1)for(let x=-500;x<=2600;x+=86)land.push({x,y:0,z:3560+rnd()*150,type:'port',size:38,tall:22+rnd()*68});
   return land;
 }
-function scene(g,cam){
-  const c=ctx,{cx,cy,zoom,project}=cam,w=width,h=height;
+function horizonView(g,cam){
+  const c=skyCtx,{cx,cy,zoom}=cam,w=width,h=height;
   const pal=palettes[g.level];
   const horizon=zoom*Math.tan(g.camPitch);
   const span=hypot(w,h)*1.35;
@@ -49,7 +62,7 @@ function scene(g,cam){
   c.fillRect(-span,-span,2*span,2*span);
   c.fillStyle=gradient(c,0,horizon,0,horizon+h*.7,pal[5],pal[6]);
   c.fillRect(-span,horizon,2*span,2*span);
-  const sw=max(w*1.82,h*3.52),sh=sw/3;
+  const sw=max(w*1.82,h*3.52)*(1-g.boost*.1),sh=sw/3;
   const offset=(-wrap(g.camYaw)/PI-(g.level===0?.115:0))*sw;
   const bg=skies[g.level];
   for(let i=-2;bg.naturalWidth&&i<=2;i++){
@@ -58,16 +71,16 @@ function scene(g,cam){
     c.save();c.translate(x,horizon);
     if(i%2)c.scale(-1,1);
     c.drawImage(bg,-sw*.5,-sh*.5,sw+1,sh);
-    c.drawImage(bg,0,0,bg.width,2,-sw*.5,-sh*.5-h,sw+1,h+1);
-    c.drawImage(bg,0,bg.height-2,bg.width,2,-sw*.5,sh*.5-1,sw+1,h*1.5);
     c.restore();
   }
-  c.fillStyle=gradient(c,0,horizon+sh*.4,0,horizon+sh*.77,'#07152800','#071528db');
+  c.fillStyle=gradient(c,0,horizon+sh*.4,0,horizon+sh*.499,'#07152800','#071528');
   c.fillRect(-span,horizon+sh*.4,2*span,2*span);
-  c.fillStyle=gradient(c,0,horizon-sh*.35,0,horizon-sh*.68,'#081c3700','#081c37ff');
+  c.fillStyle=gradient(c,0,horizon-sh*.35,0,horizon-sh*.499,'#081c3700','#081c37ff');
   c.fillRect(-span,horizon-sh*.35,2*span,-2*span);
   c.restore();
-  // World-space wavelets give a speed reference even at low altitude.
+}
+function fallbackScene(g,cam){
+  const c=ctx,{project}=cam,w=width,h=height;
   const rnd=rand(195),p=g.player;
   c.fillStyle='#b4edff52';
   for(let i=0;i<540;i++){
@@ -158,6 +171,13 @@ function scene(g,cam){
     if(e.hit>0)glow(c,0,0,72,'#fffeda','#ff882200');
     c.restore();
   }
+}
+function scene(g,cam){
+  const c=ctx,{cx,cy,zoom,project}=cam,w=width,h=height,p=g.player;
+  c.clearRect(0,0,w,h);
+  horizonView(g,cam);
+  const webgl=renderWorld?.(g,cam);
+  if(!webgl)fallbackScene(g,cam);
   for(const w of g.wrecks){
     const q=project(w);
     if(q.z<16)continue;
@@ -187,10 +207,12 @@ function scene(g,cam){
   }
   c.globalAlpha=1;
   for(const s of g.shots){
-    const q=project(s.pos),a=project(add(s.pos,s.dir,-14));
+    const tracer=s.kind==='cannon';
+    const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?-31:-14));
     if(q.z<=10||a.z<=5)continue;
-    c.strokeStyle=s.kind==='fox'?'#ffffdb':'#ff5a29';
-    c.lineWidth=clamp(q.s*2,2,8);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
+    c.strokeStyle=tracer?'#fff9a3':s.kind==='fox'?'#ffffdb':'#ff5a29';
+    c.lineWidth=tracer?1.8:clamp(q.s*2,2,8);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
+    if(tracer)continue;
     glow(c,q.x,q.y,clamp(7*q.s,6,32),'#fff','#ff7e21aa','#ff761300');
   }
   for(const s of g.sparks){
@@ -202,7 +224,8 @@ function scene(g,cam){
   }
   c.globalAlpha=1;
   const sc=min(w/1510,h/1580);
-  falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,(p.speed-95)/205,g.time);
+  if(!webgl)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,(p.speed-95)/255,g.time);
+  flightEffects(g,cam,webgl);
   if(!p.hp)glow(c,cx,cy+zoom*.28,h*.32,'#fffbc1','#ff6800cc','#ff320000');
   if(g.flash>0){
     const edge=c.createRadialGradient(cx,cy,h*.22,cx,cy,w*.67);
@@ -282,12 +305,22 @@ function instruments(g,cam,touch,mouse){
   if(g.result)label(g.result==='win'?'作戦目標達成':'機体喪失',cx,h*.22,gold,unit+8);
   else if(missiles.length)label('⚠  ミサイル接近',cx,h*.21,red,unit+5);
   else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,h*.22,gold,unit+8);
-  else if(g.time<3.5&&w>500)label(touch?'右のボタンで発射':'SPACE 長押しで連射',cx,h*.21);
-  const sx=touch?cx:w<500?cx:102;
-  c.fillStyle='#061828ac';c.fillRect(sx-86,h-63,172,53);
-  label('耐久   '+('◆ '.repeat(p.hp))+('◇ '.repeat(3-p.hp)),sx,h-41,p.hp===1?red:lime,unit+1);
-  label('ミサイル   '+p.ammo+' / '+rules.ammo,sx,h-19,p.ammo?ink:gold);
-  if(mouse)label('マウス操縦  ON',cx,h-78,lime);
+  else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     SHIFT  加速',cx,h*.21);
+  const compact=touch&&w>520;
+  const sx=compact?w-161:w<520?cx:108,sy=compact?74:touch?h-160:h-16;
+  c.save();
+  if(compact){
+    c.translate(sx*.16,sy*.16);
+    c.scale(.84,.84);
+  }
+  c.fillStyle='#061828ac';c.fillRect(sx-94,sy-66,188,75);
+  label('耐久   '+('◆ '.repeat(p.hp))+('◇ '.repeat(3-p.hp)),sx,sy-46,p.hp===1?red:lime,unit+1);
+  label('ミサイル   '+p.ammo+' / '+rules.ammo,sx,sy-24,p.ammo?ink:gold);
+  label(g.hot?'冷却中':'機関銃',sx-80,sy-2,g.hot?red:ink,unit,'left');
+  c.fillStyle='#5a6978';c.fillRect(sx-24,sy-11,104,7);
+  c.fillStyle=g.hot?red:g.heat>.7?gold:lime;c.fillRect(sx-24,sy-11,104*(1-g.heat),7);
+  c.restore();
+  if(mouse)label('マウス操縦  ON',cx,h-96,lime);
   c.restore();
 }
 function drawIsland(g,cam,e,q){
@@ -322,6 +355,49 @@ function drawIsland(g,cam,e,q){
   for(const f of faces){
     if(f.pts.some(p=>p.z<20))continue;
     polygon(c,f.pts.map(p=>[p.x,p.y]),f.color,f.color,.55);
+  }
+  c.restore();
+}
+function flightEffects(g,cam,webgl){
+  const c=ctx,p=g.player,body=axes(p.yaw,p.pitch,p.roll);
+  const point=(x,y,z)=>cam.project(worldPoint(p,body,x,y,z));
+  c.save();
+  if(webgl){
+    c.globalCompositeOperation='lighter';
+    for(const side of [-1,1]){
+      const nozzle=point(side*1.27,0,-8.52);
+      const r=nozzle.s*.64;
+      const flame=point(side*1.27,0,-10.2-g.boost*6-p.speed*.009+sin(g.time*65)*.34);
+      for(let j=1;j<=10;j++){
+        const t=j/10;
+        c.globalAlpha=.55*(1-t);
+        glow(c,nozzle.x+(flame.x-nozzle.x)*t,nozzle.y+(flame.y-nozzle.y)*t,r*(1.42-.58*t),
+          t<.5?'#ffe6a8':'#93b7ff',t<.6?'#ff87365e':'#574fff58','#8045ff00');
+      }
+      c.globalAlpha=1;
+      glow(c,nozzle.x,nozzle.y,r*2.05,'#fffdda','#ff702a9a','#ff5c0000');
+      if(g.boost>.1||abs(p.roll)>.25){
+        const wing=point(side*9.35,0,-4.8),tail=point(side*9.35,0,-24);
+        c.globalAlpha=.46*max(g.boost,abs(p.roll));c.lineWidth=2;
+        c.strokeStyle=gradient(c,wing.x,wing.y,tail.x,tail.y,'#e7faff','#bdecff00');
+        c.beginPath();c.moveTo(wing.x,wing.y);c.lineTo(tail.x,tail.y);c.stroke();
+        c.globalAlpha=1;
+      }
+    }
+  }
+  if(g.kick>.25){
+    const muzzle=point(1.2,0,5);
+    glow(c,muzzle.x,muzzle.y,clamp(muzzle.s*1.42,5,44)*g.kick,'#fff','#ffb331cc','#ff820000');
+  }
+  // Peripheral vapour streaks expand outward from the vanishing point.
+  const speed=(p.speed-95)/255,rnd=rand(725);
+  for(let i=0;i<84;i++){
+    const a=rnd()*2*PI,progress=(rnd()+g.time*(.38+speed*.79))%1;
+    const k=.25+progress**2*.65,d=.012+speed*.035+g.boost*.065;
+    const x=cos(a)*width,y=sin(a)*height;
+    c.globalAlpha=sin(progress*PI)*(.035+speed*.14+g.boost*.23);
+    c.strokeStyle='#fbffff';c.lineWidth=.7+rnd()*1.1;
+    c.beginPath();c.moveTo(cam.cx+x*k,cam.cy+y*k);c.lineTo(cam.cx+x*(k+d),cam.cy+y*(k+d));c.stroke();
   }
   c.restore();
 }

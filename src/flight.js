@@ -4,23 +4,51 @@ const menu=$('menu'),flight=$('flight'),panel=$('panel');
 let selected=0,mode='menu',game,mouse=false,muted=false;
 const touch=matchMedia('(any-pointer:coarse)').matches;
 const keys=new Set();
-let steerX=0,steerY=0,firing=false;
+let steerX=0,steerY=0,firing=false,gunning=false,boosting=false;
+let tapMissile=false,tapGun=false;
 let audio,volume,motor;
+const samples={};
+for(const [name,count] of Object.entries({turbine:1,cannon:1,ignition:5,impact:5})){
+  samples[name]=Array.from({length:count},()=>{
+    const clip=new Audio('sound/'+name+'.wav');
+    clip.preload='auto';clip.preservesPitch=false;
+    return clip;
+  });
+}
+const engine=samples.turbine[0],machine=samples.cannon[0];
+engine.loop=true;
+function playClip(clip){
+  clip.play().catch(()=>{});
+}
+function effect(name,amount,pitch=1){
+  const pool=samples[name];
+  const clip=pool.find(s=>s.paused)||pool.reduce((a,b)=>a.currentTime>b.currentTime?a:b);
+  clip.volume=amount;clip.playbackRate=pitch;
+  clip.currentTime=0;playClip(clip);
+}
+function updateAudio(){
+  const speed=(game.player.speed-95)/255;
+  engine.playbackRate=.82+speed*.55+game.boost*.13;
+  engine.volume=.52+speed*.28;
+  if(!muted&&game.kick>0&&!game.hot){
+    if(machine.paused){machine.currentTime=.04;machine.volume=.56;playClip(machine)}
+    if(machine.currentTime>1.85)machine.currentTime=.31;
+  }else if(!machine.paused)machine.pause();
+}
 function unlock(){
   if(!window.AudioContext)return;
   if(!audio){
     audio=new AudioContext();
     volume=audio.createGain();volume.connect(audio.destination);
-    const osc=audio.createOscillator(),gain=audio.createGain();
-    osc.type='triangle';osc.frequency.value=60;gain.gain.value=0;
-    osc.connect(gain);gain.connect(volume);osc.start();
+    const gain=audio.createGain();gain.gain.value=0;
+    gain.connect(volume);
     const wind=audio.createBufferSource(),low=audio.createBiquadFilter();
     const buffer=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate);
-    const samples=buffer.getChannelData(0);
-    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+    const noise=buffer.getChannelData(0);
+    for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1;
     wind.buffer=buffer;wind.loop=true;low.frequency.value=650;
     wind.connect(low);low.connect(gain);wind.start();
-    motor={osc,gain,low};
+    motor={gain,low};
   }
   if(audio.state==='suspended')audio.resume().catch(()=>{});
   volume.gain.value=muted?0:.55;
@@ -39,17 +67,18 @@ function sound(id,combo=1){
   }
   if(id==='lock')note(960,1380,.16,.19);
   if(id==='select')note(500,850,.13,.17);
-  if(id==='fire')note(620,50,.42,.18,'sawtooth');
+  if(id==='fire')effect('ignition',.55,.94+Math.random()*.1);
   if(id==='alert'){note(850,750,.21,.2,'square');note(850,750,.21,.2,'square',.24)}
   if(id==='hit')note(150,44,.18,.37,'triangle');
   if(id==='damage'||id==='kill'){
-    note(118,24,.85,.55,'sawtooth');
+    effect('impact',id==='damage'?.67:.53,.86+Math.random()*.28);
     if(id==='kill')note(min(1600,420*1.2**combo),880,.36,.25,'sine',.11);
   }
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
 }
 function resetInput(){
-  keys.clear();steerX=steerY=0;firing=false;
+  keys.clear();steerX=steerY=0;firing=gunning=boosting=false;
+  tapMissile=tapGun=false;
   $('stick').firstElementChild.style.transform='';
 }
 function select(i){
@@ -74,6 +103,11 @@ function transition(next){
   panel.close();
   menu.hidden=next!=='menu'&&next!=='help';
   flight.hidden=next!=='play';
+  if(next==='play'&&!muted){engine.volume=.52;playClip(engine)}
+  else{engine.pause();machine.pause()}
+  if(next==='paused'||next==='menu'){
+    for(const pool of Object.values(samples))for(const clip of pool)clip.pause();
+  }
   if(motor)motor.gain.gain.setTargetAtTime(next==='play'?.145:0,audio.currentTime,.05);
 }
 function start(i){
@@ -107,9 +141,10 @@ function help(){
   show('FLIGHT MANUAL','操作方法',
     row('上昇・下降','W / S ・ ↑ / ↓')+row('左旋回・右旋回','A / D ・ ← / →')+
     row('向きの微調整','Q / E')+row('加速・減速','Shift / Ctrl')+
-    row('マウス操縦切替','M')+row('発射・長押し連射','Space / 左クリック')+
+    row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
+    row('機関銃','F / 右クリック')+
     row('一時停止・再開','P / Esc')+row('再出撃','R')+
-    '<p>タッチ操作は左のパッドで操縦、右のボタンで発射。前方1,500m以内の敵を自動ロック。ミサイルは3秒で1発補充されます。</p>',
+    '<p>左パッドで操縦し、右側のボタンで攻撃・加速。ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['閉じる',home]]);
 }
 function pause(){
@@ -120,6 +155,7 @@ function pause(){
 }
 function toggleAudio(){
   muted=!muted;unlock();
+  for(const pool of Object.values(samples))for(const clip of pool)clip.muted=muted;
   $('sound').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').setAttribute('aria-pressed',String(!muted));
   if(mode==='paused')$('actions').children[2].textContent='音声を'+(muted?'オン':'オフ');
@@ -141,13 +177,15 @@ $('pause').onclick=pause;
 panel.oncancel=e=>{e.preventDefault();if(mode==='paused')pause();else home()};
 window.addEventListener('keydown',e=>{
   const k=e.code;
-  if(mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))e.preventDefault();
+  if((mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))||(e.repeat&&k==='Space'&&game))e.preventDefault();
   if(e.repeat)return;
   if((mode==='play'||mode==='paused')&&k==='KeyP'){pause();return}
   if(k==='KeyR'&&game){start(selected);return}
   if(mode!=='play')return;
   if(k==='Escape'){pause();return}
   if(k==='KeyM'){mouse=!mouse;resetInput();return}
+  if(k==='Space')tapMissile=true;
+  if(k==='KeyF')tapGun=true;
   keys.add(k);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -156,25 +194,35 @@ window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 window.addEventListener('resize',resize);
 flight.onpointermove=e=>{
+  if(e.pointerType==='mouse'&&flight.hasPointerCapture(e.pointerId)){
+    firing=!!(e.buttons&1);gunning=!!(e.buttons&2);
+  }
   if(!mouse||e.pointerType!=='mouse')return;
   steerX=clamp((e.clientX-width/2)/(width*.35),-1,1);
   steerY=clamp((height/2-e.clientY)/(height*.35),-1,1);
 };
 flight.onpointerdown=e=>{
-  if(e.target===flight&&e.button===0&&e.pointerType==='mouse'){
-    flight.setPointerCapture(e.pointerId);firing=true;
+  if(e.target===flight&&[0,2].includes(e.button)&&e.pointerType==='mouse'){
+    flight.setPointerCapture(e.pointerId);firing=e.button===0;gunning=e.button===2;
+    if(firing)tapMissile=true;
+    if(gunning)tapGun=true;
   }
 };
-flight.onlostpointercapture=e=>{if(e.target===flight)firing=false};
+flight.oncontextmenu=e=>e.preventDefault();
+flight.onlostpointercapture=e=>{if(e.target===flight)firing=gunning=false};
 function control(id,move,release){
   const el=$(id);
   el.onpointerdown=e=>{
+    if(id==='fire')tapMissile=true;
+    if(id==='gun')tapGun=true;
     el.setPointerCapture(e.pointerId);move(e);
   };
   el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId))move(e)};
   el.onlostpointercapture=release;
 }
 control('fire',()=>firing=true,()=>firing=false);
+control('gun',()=>gunning=true,()=>gunning=false);
+control('boost',()=>boosting=true,()=>boosting=false);
 control('stick',e=>{
   const box=$('stick').getBoundingClientRect(),r=box.width*.5;
   const x=(e.clientX-box.x-r)/r,y=(e.clientY-box.y-r)/r;
@@ -188,8 +236,9 @@ function controls(){
     x:clamp(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+steerX,-1,1),
     y:clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+steerY,-1,1),
     fine:down('KeyE')-down('KeyQ'),
-    thrust:down('ShiftLeft','ShiftRight')-down('ControlLeft','ControlRight'),
-    fire:down('Space')||firing
+    thrust:(boosting?1:down('ShiftLeft','ShiftRight'))-down('ControlLeft','ControlRight'),
+    fire:!!(down('Space')||firing||tapMissile),
+    gun:!!(down('KeyF')||gunning||tapGun)
   };
 }
 let before=performance.now(),lag=0,budget=0,outro=0;
@@ -200,9 +249,10 @@ function animate(now){
     const input=controls();
     if(mode==='play'){
       lag+=dt;
+      if(lag>=1/120)tapMissile=tapGun=false;
       while(lag>=1/120){game.step(1/120,input);lag-=1/120}
+      updateAudio();
       if(motor){
-        motor.osc.frequency.setTargetAtTime(36+game.player.speed*.32,audio.currentTime,.08);
         motor.low.frequency.setTargetAtTime(120+game.player.speed*4,audio.currentTime,.13);
       }
       if(game.result)transition('outro');
