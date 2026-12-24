@@ -6,17 +6,18 @@ interface FlightState {player:Player;plane:Aircraft;turn:number;pitchRate:number
 export function advanceFlight(motion:FlightState,dt:number,input:PilotInput){
     const {player:p,plane}=motion;
     const gain=clamp(input.sensitivity??.65,.3,1);
-    const stick=(v:number)=>Math.sign(v)*clamp((abs(v)-.105)/.895,0,1)**(2.35-gain);
+    const stick=(v:number)=>Math.sign(v)*clamp((abs(v)-.105)/.895,0,1)**(2.19-gain);
     const fine=input.thrust<0;
     motion.precision=fine;
     const bank=stick(input.x),turnScale=fine?.56:1;
-    p.roll=approach(dt,p.roll,bank*.81,3.35);
-    motion.turn=approach(dt,motion.turn,turnScale*(bank*plane.turn+input.fine*.19),bank?1.4+gain*2:8);
+    const response=2.1+gain*2.2;
+    p.roll=approach(dt,p.roll,bank*.81,4.1);
+    motion.turn=approach(dt,motion.turn,turnScale*(bank*plane.turn+input.fine*.19),bank?response:9);
     p.yaw+=dt*motion.turn;
     // Both axes command angular speed. Centre stick holds the attained pitch.
     const elevator=stick(input.y),maxPitch=PI/3;
     motion.pitchRate=elevator
-      ? approach(dt,motion.pitchRate,turnScale*elevator*plane.turn,1.4+gain*2)
+      ? approach(dt,motion.pitchRate,turnScale*elevator*plane.turn,response)
       : 0;
     p.pitch=clamp(p.pitch+motion.pitchRate*dt,-maxPitch,maxPitch);
     if(abs(p.pitch)>=maxPitch)motion.pitchRate=0;

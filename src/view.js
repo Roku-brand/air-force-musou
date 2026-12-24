@@ -226,17 +226,16 @@ function scene(g,cam){
   for(const s of g.trails){
     const q=project(s.pos);
     if(q.z<=15)continue;
-    const r=min(19,(7-s.life*6)*q.s);
-    c.globalAlpha=s.life*.64;
+    const r=min(7,(2.9-s.life*2.8)*q.s);
+    c.globalAlpha=s.life*.46;
     if(s.prev){
       const a=project(s.prev);
       if(a.z>15){
-        c.strokeStyle=s.mine?'#fffdf3':'#ffab8a';
+        c.strokeStyle=s.mine?'#fffdf3':'#d7d6ce';
         c.lineWidth=max(1,r*.6);
         c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
       }
     }
-    glow(c,q.x,q.y,r,s.mine?'#fffee0':'#ff9364','#fff6de00');
   }
   c.globalAlpha=1;
   for(const d of g.decoys){
@@ -253,13 +252,28 @@ function scene(g,cam){
   }
   c.globalAlpha=1;
   for(const s of g.shots){
-    const tracer=s.kind==='cannon';
-    const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?-31:-14));
-    if(q.z<=10||a.z<=5)continue;
-    c.strokeStyle=tracer?'#fff9a3':s.ally?'#77eaff':s.kind==='fox'?'#ffffdb':'#ff5a29';
-    c.lineWidth=tracer?1.8:clamp(q.s*2,2,8);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
-    if(tracer)continue;
-    glow(c,q.x,q.y,clamp(7*q.s,6,32),'#fff','#ff7e21aa','#ff761300');
+    const tracer=s.kind==='cannon'||s.kind==='gun';
+    const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?-24:-2.1));
+    if(q.z<=6||a.z<=5)continue;
+    if(tracer){
+      c.strokeStyle=s.ally?'#77eaff':s.kind==='cannon'?'#fff9a3':'#ff9155';
+      c.lineWidth=1.65;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
+      continue;
+    }
+    // The 3D missile coasts after motor cutoff. Only the launch flash is emissive.
+    if(!webgl||q.z>600){
+      c.save();c.translate(q.x,q.y);c.rotate(atan2(q.y-a.y,q.x-a.x));
+      const scale=clamp(q.s*.22,.36,2.5);
+      c.scale(scale,scale);
+      polygon(c,[[11,0],[6,-1.5],[-3,-1.5],[-8,-4],[-8,4],[-3,1.5],[6,1.5]],'#e8eff6','#293649',.7);
+      c.restore();
+    }
+    const burn=1-(s.age||0)/rules.burnTime;
+    if(burn>0){
+      c.globalAlpha=burn;
+      glow(c,a.x,a.y,clamp(a.s*1.15,2,15),'#fff','#ffae49bd','#ff681700');
+      c.globalAlpha=1;
+    }
   }
   for(const s of g.sparks){
     const q=project(s.pos);
@@ -302,9 +316,14 @@ function instruments(g,cam,touch,mouse){
   function ring(x,y,r,color){
     c.beginPath();c.arc(x,y,r,0,PI*2);c.strokeStyle=color;c.stroke();
   }
-  const radarR=small?clamp(h*.128,40,49):84,rx=touch?radarR+12:w-radarR-27,ry=touch?radarR+58:h-radarR-25;
-  c.fillStyle='#031d2b99';c.lineWidth=1;
+  const radarR=touch?(compact?clamp(min(h*.17,w*.11),48,94):min(w*.175,76)):(small?57:100);
+  const rx=touch?w-radarR-(compact?66:12):w-radarR-14;
+  const ry=touch?radarR+(compact?12:60):h-radarR-15;
+  c.fillStyle='#031d2bbf';c.lineWidth=1;
   ring(rx,ry,radarR,ink);c.fill();ring(rx,ry,radarR*.52,'#c5ffeb75');
+  c.strokeStyle='#b5e6ff40';c.lineWidth=1;
+  c.beginPath();c.moveTo(rx-radarR,ry);c.lineTo(rx+radarR,ry);
+  c.moveTo(rx,ry-radarR);c.lineTo(rx,ry+radarR);c.stroke();
   polygon(c,[[rx,ry],[rx-radarR*.63,ry-radarR*.76],[rx+radarR*.63,ry-radarR*.76]],'#5ce7d524');
   polygon(c,[[rx,ry-6],[rx+4,ry+4],[rx,ry+2],[rx-4,ry+4]],lime);
   const live=g.entities.filter(e=>e.hp);
@@ -313,12 +332,17 @@ function instruments(g,cam,touch,mouse){
   const blue='#62e2ff';
   function marker(e,threat=false){
     const d=sub(e,p),range=len(d),angle=aimAngle(p,e)-p.yaw;
-    const r=max(.095,min(.91,range/(g.level>=3?3500:2300)))*radarR;
+    const r=max(12,.9*min(1,range/(g.level>=3?3600:2650))**.86*radarR);
     const color=e.ally?blue:threat?red:e===g.target?lime:e.primary||e.required?gold:'#ff967b';
     const a=rx+sin(angle)*r,b=ry-cos(angle)*r;
     c.fillStyle=color;
-    if(e.ally)polygon(c,[[a,b-4],[a+4,b+3],[a-4,b+3]],blue);
-    else c.fillRect(a-2.5,b-2.5,5,5);
+    if(e.type==='jet'){
+      c.save();c.translate(a,b);c.rotate(e.yaw-p.yaw);
+      if(!small)c.scale(1.18,1.18);
+      polygon(c,[[0,-6],[5,4],[-5,4]],e.ally?blue:'#ff7563','#061525',1);
+      c.restore();
+      if(e===g.target)ring(a,b,7,lime);
+    }else c.fillRect(a-2.5,b-2.5,5,5);
     if(e.primary||e.required||threat)ring(a,b,6,color);
     if(g.lockedBy.includes(e))ring(a,b,8+sin(g.time*12)*2,red);
     const q=project(e);
@@ -356,7 +380,9 @@ function instruments(g,cam,touch,mouse){
     }
   }
   g.allies.filter(e=>e.hp).forEach(e=>marker(e));
-  live.filter(e=>e!==g.target).forEach(e=>marker(e));
+  // Keep aircraft headings legible when a ship or SAM lies on the same bearing.
+  for(const e of live)if(e!==g.target&&e.type!=='jet')marker(e);
+  for(const e of live)if(e!==g.target&&e.type==='jet')marker(e);
   if(g.target)marker(g.target);
   const missiles=g.shots.filter(s=>(s.kind==='sam'||s.kind==='airMissile')&&s.target===p&&len(sub(p,s.pos))<1050);
   for(const s of missiles)marker(s.pos,true);
@@ -376,20 +402,19 @@ function instruments(g,cam,touch,mouse){
   c.fillStyle=colour;c.fillRect(ret.x-1.6,ret.y-1.6,3.2,3.2);
   for(const s of [-1,1])c.fillRect(ret.x+(radius+3)*s,ret.y,9*s,2);
   if(g.precision){
-    const sx=compact?min(169,w*.22):w>610?cx-w*.29:cx;
-    const sy=compact?122:w>610?h*.19+22:55;
+    const sx=compact?53:w>610?cx-w*.29:cx;
+    const sy=compact?158:w>610?h*.19+22:55;
     label('精密照準',sx,sy,gold,unit);
   }
   const left=16;
   label('0'+(g.level+1)+'   '+missions[g.level][0],left,24,gold,unit+2,'left');
   label(g.boss?missions[g.level][1]:'残り '+live.length+' 目標',left,43,ink,unit,'left');
-  if(g.carrier)label('味方空母  '+Math.ceil(100*g.carrier.hp/g.carrier.maxHp)+'%',touch?cx:left,touch?58:64,blue,unit,touch?'center':'left');
+  if(g.carrier)label('味方空母  '+Math.ceil(100*g.carrier.hp/g.carrier.maxHp)+'%',touch&&compact?cx:left,touch&&compact?48:64,blue,unit,touch&&compact?'center':'left');
   if(g.level===4&&!touch)label('残り '+remaining.length+' 目標',left,64,gold,unit,'left');
   if(compact){
-    const margin=min(169,w*.22);
-    label('SPD  '+Math.round(p.speed*3.6)+' km/h',margin,103);
-    label('ALT  '+Math.round(p.y)+' m',w-margin,103);
-    if(g.clearance<100)label('対地  '+Math.round(g.clearance)+' m',w-margin,121,g.warning>0?red:gold);
+    label('SPD '+Math.round(p.speed*3.6),53,142);
+    label('ALT '+Math.round(p.y)+' m',134,142);
+    if(g.clearance<100)label('対地 '+Math.round(g.clearance)+' m',134,161,g.warning>0?red:gold);
   }else if(w>610){
     label('HDG   '+String(Math.round((p.yaw*180/PI%360+360)%360)).padStart(3,'0')+'°',cx,26);
     label('SPD  '+Math.round(p.speed*3.6)+' km/h',cx-w*.29,h*.19,ink,unit);
@@ -399,23 +424,29 @@ function instruments(g,cam,touch,mouse){
     label('ALT '+Math.round(p.y)+' m',cx,23);
     if(touch)label('SPD '+Math.round(p.speed*3.6)+' km/h',cx,40);
   }
-  if(g.result)label(g.result==='win'?'作戦目標達成':(g.reason||'機体喪失'),cx,h*.22,gold,unit+8);
-  else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,h*.26,'#ff663e',unit+7);
-  else if(g.stall>.04)label('失速注意  加速せよ',cx,h*.25,gold,unit+5);
-  else if(missiles.length)label('⚠  ミサイル接近',cx,h*.21,red,unit+5);
-  else if(g.lockedBy.length)label('被ロック  BREAK',cx,h*.21,red,unit+5);
-  else if(g.flareActive>0)label('フレア展開',cx,h*.21,blue,unit+3);
-  else if(p.y>=850)label('高度上限  850 m',cx,h*.21,gold,unit);
-  else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,h*.22,gold,unit+8);
+  const messageY=touch&&!compact?max(211,h*.27):h*.21;
+  if(g.result)label(g.result==='win'?'作戦目標達成':(g.reason||'機体喪失'),cx,messageY,gold,unit+8);
+  else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,messageY+8,'#ff663e',unit+7);
+  else if(g.stall>.04)label('失速注意  加速せよ',cx,messageY+5,gold,unit+5);
+  else if(missiles.length)label('⚠  ミサイル接近',cx,messageY,red,unit+5);
+  else if(g.lockedBy.length)label('被ロック  BREAK',cx,messageY,red,unit+5);
+  else if(g.flareActive>0)label('フレア展開',cx,messageY,blue,unit+3);
+  else if(p.y>=850)label('高度上限  850 m',cx,messageY,gold,unit);
+  else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,messageY,gold,unit+8);
   else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     C  フレア',cx,h*.21);
-  const sx=compact?w-161:touch?w-92:w<520?cx:108,sy=compact?74:touch?119:h-16;
+  const sx=touch?93:w<520?cx:108,sy=compact?112:touch?131:h-16;
   c.save();
   if(touch){
     c.translate(sx*.16,sy*.16);
     c.scale(.84,.84);
   }
   c.fillStyle='#061828ac';c.fillRect(sx-94,sy-66,188,75);
-  label('耐久   '+('◆ '.repeat(p.hp))+('◇ '.repeat(g.plane.hp-p.hp)),sx,sy-46,p.hp===1?red:lime,unit+1);
+  const integrity=clamp(p.hp/g.plane.hp,0,1);
+  const healthColor=integrity<=.3?red:integrity<=.55?gold:lime;
+  label('耐久',sx-80,sy-46,ink,unit,'left');
+  c.fillStyle='#506074';c.fillRect(sx-44,sy-56,80,10);
+  c.fillStyle=healthColor;c.fillRect(sx-44,sy-56,80*integrity,10);
+  label(Math.ceil(integrity*100)+'%',sx+82,sy-46,healthColor,unit,'right');
   label('ミサイル   '+p.ammo+' / '+rules.ammo,sx,sy-24,p.ammo?ink:gold);
   label(g.hot?'冷却中':'機関銃',sx-80,sy-2,g.hot?red:ink,unit,'left');
   c.fillStyle='#5a6978';c.fillRect(sx-24,sy-11,104,7);

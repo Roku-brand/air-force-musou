@@ -419,6 +419,24 @@ function vessel(flagship){
     return a.finish();
   }
   const airframe=id=>buildAirframe(id,{Assembly,alloy,paintMap,black,steel,iron,glass,pale,amber,red,mint});
-  return {jet,vessel,base,harbor,airfield,airframe};
+  function missile(){
+    const a=new Assembly();
+    const ceramic=alloy(0xe1e6e7,.18,.35);
+    a.body(ceramic,0,[[-2,0,.15],[-1.83,0,.19],[1.18,0,.19],[1.55,0,.15],[1.89,0,.081],[2.1,0,.01]],undefined,14);
+    a.tube(iron,[0,0,1.14],[0,0,1.23],.193);
+    a.tube(gold,[0,0,.57],[0,0,.72],.194);
+    a.tube(iron,[0,0,-2.08],[0,0,-1.92],.144,.163);
+    a.tube(black,[0,0,-2.09],[0,0,-2.08],.106);
+    for(let i=0;i<4;i++){
+      const angle=PI*(.25+i*.5);
+      const at=(r,z)=>[r*cos(angle),r*sin(angle),z];
+      a.quad(iron,at(.13,-1.94),at(.64,-2.12),at(.64,-1.74),at(.13,-1.12));
+      a.quad(ceramic,at(.14,-.95),at(.45,-.91),at(.45,-.68),at(.14,.29));
+    }
+    const body=a.finish();
+    body.traverse(part=>{part.castShadow=part.receiveShadow=false});
+    return body;
+  }
+  return {jet,vessel,base,harbor,airfield,airframe,missile};
 }
 export {modelFactory};

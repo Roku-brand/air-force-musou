@@ -9,11 +9,12 @@ export interface Player extends Vec {yaw:number; pitch:number; roll:number; spee
 export interface Unit extends Vec {
   type:'jet'|'ship'|'sam'|'hq';name:string;hp:number;maxHp:number;primary:boolean;ally?:boolean;required?:boolean;
   cd:number;hit:number;r:number;yaw:number;pitch?:number;speed?:number;salvo?:number;volley?:number;bank?:number;breakUntil?:number;velocity?:Vec;escapeYaw?:number;tracking?:number;
+  gunWait?:number;rounds?:number;gunTarget?:Target;tracked?:Target;turnRate?:number;
 }
 export type Target=Vec & {hp?:number; yaw?:number; pitch?:number; speed?:number};
 export interface Shot {
-  pos:Vec;dir:Vec;kind:'airMissile'|'cannon'|'fox'|'sam'|'gun'|'naval'|'support';target?:Target|null;
-  speed:number;life:number;ally?:boolean;smoke:number;lastSmoke?:Vec;
+  pos:Vec;dir:Vec;kind:'airMissile'|'cannon'|'fox'|'sam'|'gun'|'naval';target?:Target|null;
+  speed:number;life:number;ally?:boolean;smoke:number;age?:number;lastSmoke?:Vec;
 }
 export interface Trail {pos:Vec;life:number;mine:boolean;prev?:Vec}
 export interface Spark {pos:Vec;v:Vec;life:number;size:number;color:string}

@@ -114,7 +114,7 @@ function initWorld(el:HTMLCanvasElement){
       const key=e.type==='ship'&&e.primary?'carrier':e.type;
       const copy=(key==='jet'&&e.ally?aircraftModel('falcon'):templates[key]).clone();
       copy.traverse(m=>{m.castShadow=false;m.receiveShadow=false});
-      if(e.type==='jet')copy.scale.setScalar(e.ally?1.08:1.4);
+      if(e.type==='jet')copy.scale.setScalar(1.2);
       const actor=new T.Group();
       actor.add(copy);
       let proxy;
@@ -143,6 +143,27 @@ function initWorld(el:HTMLCanvasElement){
     const [x,y,z]=basis;
     matrix.makeBasis(vx.set(x.x,x.y,x.z),vy.set(y.x,y.y,y.z),vz.set(z.x,z.y,z.z));
     obj.quaternion.setFromRotationMatrix(matrix);
+  }
+  // Pool missile bodies across sorties. Clones share geometry and materials.
+  const missileBody=models.missile(),missiles:T.Group[]=[];
+  function drawMissiles(g:Sortie,eye:Vec){
+    let n=0;
+    for(const shot of g.shots){
+      if(shot.kind==='cannon'||shot.kind==='gun')continue;
+      const {pos,dir}=shot;
+      const range=Math.hypot(pos.x-eye.x,pos.y-eye.y,pos.z-eye.z);
+      if(range>1900)continue;
+      if(!missiles[n]){
+        const mesh=missileBody.clone();
+        root.add(mesh);missiles.push(mesh);
+      }
+      const mesh=missiles[n++];
+      mesh.visible=true;
+      mesh.position.set(pos.x,pos.y,pos.z);
+      mesh.scale.setScalar(min(3.8,1.12+range*.005));
+      rotate(mesh,axes(Math.atan2(dir.x,dir.z),Math.atan2(dir.y,Math.hypot(dir.x,dir.z))));
+    }
+    for(;n<missiles.length;n++)missiles[n].visible=false;
   }
   function frame(g:Sortie,cam:CameraView){
     if(renderer.getContext().isContextLost())return false;
@@ -180,6 +201,7 @@ function initWorld(el:HTMLCanvasElement){
       obj.position.set(e.x,ship?0:e.y,e.z);
       rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,e.pitch||0,e.bank||0));
     });
+    drawMissiles(g,eye);
     renderer.render(scene,camera3D);
     return true;
   }

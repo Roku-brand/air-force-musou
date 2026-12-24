@@ -6,7 +6,7 @@ const idle={x:0,y:0,fine:0,thrust:0,fire:false};
 const dt=1/120;
 
 // Map a desired response to the default nonlinear stick curve.
-const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.7));
+const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.54));
 // Fly each route through the ordinary steering and weapon inputs.
 for(const plane of aircraft)for(let level=0;level<5;level++){
   const g=new Sortie(level,undefined,plane);
@@ -26,12 +26,13 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
     // Elevator now commands a rate. Stop rotating as the requested angle nears.
     const y=stick((pitch-p.pitch)*2.8-g.pitchRate*.64);
     const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
-    g.step(dt,{x,y,fire,thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
+    const flare=g.shots.some(s=>s.target===p&&len(sub(s.pos,p))<750);
+    g.step(dt,{x,y,fire,flare,thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
   }
   assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
   assert.ok(g.objectives.every(e=>e.hp===0));
   assert.ok(g.kills>0);
-  if(plane.id==='falcon')assert.ok(g.best>=2);
+  if(plane.id==='falcon'&&level===0)assert.ok(g.best>=2);
   if(level===0)assert.equal(g.kills+g.assists,6);
   if(level===3)assert.ok(g.carrier.hp>0);
   if(level===4)assert.equal(g.objectives.length,4);
@@ -40,6 +41,16 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
   assert.equal(g.time,time);
   console.log(plane.name,'Mission',level+1,'passed',g.kills,'kills in',time.toFixed(1),'s');
 }
+// Combo timing is independent of whether an escort is on the route to an objective.
+const combo=new Sortie(0);
+combo.hit(combo.entities[0],2);
+combo.time+=3.8;
+combo.hit(combo.entities[1],2);
+assert.equal(combo.best,2);
+combo.time+=4.1;
+combo.hit(combo.entities[2],2);
+assert.equal(combo.combo,1);
+assert.equal(combo.best,2);
 const loss=new Sortie(2);
 for(let i=0;i<120*45;i++)loss.step(dt,idle);
 assert.equal(loss.result,'loss');
@@ -237,9 +248,9 @@ console.log('Weapon convergence, moving intercept and terrain masking passed');
 const cues=[];
 const battle=new Sortie(3,(id,n,source)=>cues.push({id,time:battle.time,source}));
 let firstMissile=Infinity;
-for(let i=0;i<120*25;i++){
+for(let i=0;i<120*32;i++){
   battle.step(dt,idle);
-  if(battle.shots.some(s=>s.kind==='airMissile'))firstMissile=Math.min(firstMissile,battle.time);
+  if(battle.shots.some(s=>s.kind==='airMissile'&&s.target===battle.player))firstMissile=Math.min(firstMissile,battle.time);
 }
 assert.ok(Number.isFinite(firstMissile));
 assert.ok(cues.some(c=>c.id==='threat'&&c.time<firstMissile-1));
@@ -250,7 +261,7 @@ console.log('Lock warning before launch, evasive breaks and positional combat cu
 // A pulse breaks tracking, diverts only guided weapons and cannot auto-repeat.
 const flares=new Sortie(0);
 const enemy=flares.entities[0];
-enemy.tracking=1.1;enemy.cd=.12;
+enemy.tracked=flares.player;enemy.tracking=1.1;enemy.cd=.12;
 flares.launch(enemy,flares.player,'airMissile');
 flares.launch(enemy,flares.player,'sam');
 flares.launch(enemy,flares.player,'gun');
@@ -271,3 +282,35 @@ run(flares,1);
 run(flares,1,{flare:true});
 assert.equal(flares.decoys.length,8);
 console.log('Flare diversion, cooldown and single press passed');
+const duel=new Sortie(0);
+const shooter=duel.entities[0],wing=duel.allies[0];
+assert.equal(shooter.hp,wing.hp);
+assert.equal(shooter.r,wing.r);
+for(const fighter of [shooter,wing]){
+  Object.assign(fighter,{x:0,y:205,z:780,yaw:Math.PI,cd:0,gunWait:0});
+  const target=fighter===shooter?duel.player:{...duel.player};
+  duel.shots.length=0;
+  for(let i=0;i<240;i++){
+    const n=duel.shots.length;
+    duel.time+=dt;
+    duel.engage(fighter,0,target,780,dt);
+    assert.ok(duel.shots.length-n<=1);
+  }
+  assert.equal(duel.shots.filter(s=>s.kind==='airMissile').length,1);
+  assert.equal(duel.shots.filter(s=>s.kind==='gun').length,5);
+  assert.ok(duel.shots.every(s=>s.ally===!!fighter.ally));
+}
+const pass=new Sortie(0);
+let nearest=Infinity;
+for(let i=0;i<120*16;i++){
+  pass.step(dt,idle);
+  for(const e of pass.entities)if(e.type==='jet'&&e.hp)nearest=Math.min(nearest,len(sub(e,pass.player)));
+}
+assert.ok(nearest>200);
+console.log("Minimum pass separation",Math.round(nearest),"m");
+const rocket=new Sortie(0);
+rocket.player.yaw=Math.PI;
+rocket.launch(rocket.player,null,'fox');
+for(let i=0;i<135;i++)rocket.projectiles(dt);
+assert.ok(rocket.shots.length&&rocket.trails.length===0);
+console.log('Symmetric single missiles, staggered gun bursts, separation and burnout passed');

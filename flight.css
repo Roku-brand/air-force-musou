@@ -179,6 +179,7 @@ nav{font-size:12px}
 #air-stats{font-size:clamp(13px,1.13vw,20px);color:#b5c8d8}
 #air-stats .row:first-child{border-top:1px solid #cee8ff22}
 #air-stats b{color:#ffda78}
+#air-stats .armor{display:inline-block;width:7.3em;height:.62em;border-radius:2px;background:linear-gradient(to right,#ffda78 var(--armor),#415368 var(--armor))}
 #hangar-bottom{bottom:6%;align-items:stretch}
 #roster{display:flex;flex:1;gap:.8vw}
 #roster button{padding:0;flex:1;flex-direction:column;height:clamp(74px,14vh,160px);font-size:clamp(13px,1.3vw,22px);gap:.28em;color:#ceddec}
