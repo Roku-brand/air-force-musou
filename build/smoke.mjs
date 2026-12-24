@@ -204,6 +204,17 @@ try{
   console.log('Naval raid, deck launch and return controls OK');
   await page.reload();
   assert.equal(await page.textContent('#current-plane'),'X-01');
+  await page.click('#missions button:nth-child(7)');
+  await page.waitForFunction(()=>document.querySelector('#art img.active')?.naturalWidth>0);
+  assert.match(await page.textContent('#objective'),/指揮巡洋艦/);
+  await page.click('#go');
+  await deck.waitFor({state:'visible'});
+  await page.waitForTimeout(1100);
+  assert.match(await deck.innerText(),/帰投/);
+  assert.equal(await page.evaluate(()=>document.querySelector('#world').getContext('webgl2')?.getError()),0);
+  await page.keyboard.press('p');
+  await page.click('#actions button:last-child');
+  console.log('Strait fleet and WebGL OK');
   assert.equal(models.size,8,[...models].join(', '));
   if(!process.env.GAME_URL){
     const data=await page.evaluate(async()=>{

@@ -19,7 +19,7 @@ function seaAndLand(T,scene){
   const uniforms={
     snow:{value:1},grain:{value:grain},time:{value:0},sun:{value:new T.Vector3()},
     water:{value:new T.Vector3()},sky:{value:new T.Vector3()},glow:{value:new T.Vector3()},
-    ships:{value:new Float32Array(8*4)}
+    movingCount:{value:0},ships:{value:new Float32Array(26*4)}
   };
   const shared=`
     uniform sampler2D grain;
@@ -55,14 +55,16 @@ function seaAndLand(T,scene){
         world.z=-world.z;
       }`,
     fragmentShader:shared+`
-      uniform vec4 ships[8];
+      uniform int movingCount;
+      uniform vec4 ships[26];
       void main(){
         vec3 V=cameraPosition*vec3(1.,1.,-1.)-world;
         vec3 waves=wind(world.xz);
         vec3 C=seaColor(V,waves,1.);
-        for(int i=0;i<8;i++){
-          if(ships[i].z<.1)continue;
+        for(int i=0;i<26;i++){
+          if(i>=movingCount)break;
           vec2 d=(world.xz-ships[i].xy)/ships[i].z;
+          if(dot(d,d)>193600.)continue;
           float c=cos(ships[i].w),s=sin(ships[i].w);
           vec2 p=mat2(c,s,-s,c)*d;
           float lengthwise=-p.y+102.;
@@ -227,10 +229,12 @@ function seaAndLand(T,scene){
     uniforms.water.value.fromArray([[.033,.126,.192],[.02,.217,.284],[.062,.088,.161]][sky]);
     uniforms.sky.value.fromArray([[.64,.53,.49],[.58,.77,.88],[.55,.442,.54]][sky]);
     uniforms.glow.value.fromArray([[1,.64,.29],[.73,.9,1],[.88,.45,.39]][sky]);
-    uniforms.ships.value.fill(0);
-    g.ships.forEach((e,i)=>{
-      if(i<8&&e.hp&&g.level!==5)uniforms.ships.value.set([e.x,e.z,e.primary?1.46:1,e.yaw],4*i);
-    });
+    let count=0;
+    for(const e of g.ships){
+      if(!e.hp||e.moored||count>=26||!e.velocity||Math.hypot(e.velocity.x,e.velocity.z)<1)continue;
+      uniforms.ships.value.set([e.x,e.z,e.primary?1.46:1,e.yaw],4*count++);
+    }
+    uniforms.movingCount.value=count;
   };
 }
 export {seaAndLand};

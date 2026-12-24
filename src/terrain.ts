@@ -1,3 +1,4 @@
+import {bastions} from './strait.ts';
 import {yardObstacles} from './raid.ts';
 import {min,max,hypot,abs,clamp} from './math.ts';
 import type {Unit,Vec} from './types.ts';
@@ -27,7 +28,7 @@ export function landscape(level:number,entities:Unit[]):Terrain{
   if(landscapes[level])return landscapes[level];
   const tiles:Tile[]=[],rng=rand(313+level);
   function island(x:number,z:number,w:number,d:number,h:number,seed:number,base=false,fort=false){
-    const steps=seed===911?196:fort?168:base?42:w>300?82:54;
+    const steps=seed===922?208:seed===911?196:fort?168:base?42:w>300?82:54;
     const heights=new Float32Array((steps+1)**2);
     const width=w*2.7,depth=d*2.7;
     let peak=0;
@@ -58,6 +59,16 @@ export function landscape(level:number,entities:Unit[]):Terrain{
           y=lerp(e.y-3,y,curve(clamp((dist-(e.primary?155:58))/190,0,1)));
         }
       }
+      if(seed===922){
+        // A gun terrace along the inner edge, steep ravines and a high crest.
+        const px=abs(x+xx),pz=z+zz;
+        const coast=1490+88*Math.sin(pz*.0039)+36*(noise(pz*.009,seed)-.5);
+        const inland=px-coast;
+        const ridge=curve(clamp((px-1990)/860,0,1));
+        y=lerp(-18,72,curve(clamp((inland+36)/80,0,1)));
+        y+=ridge*(255+noise(px*.002,pz*.002)*400+ridges*180);
+        y=lerp(y,-18,curve(clamp(max(abs(pz-1800)-3100,px-3550)/600,0,1)));
+      }
       if(seed===911){
         const px=x+xx,pz=z+zz;
         const coast=max(abs(px)-1610,2890-pz,pz-5110);
@@ -81,14 +92,16 @@ export function landscape(level:number,entities:Unit[]):Terrain{
     tiles.push({x,z,w,width,depth,h,peak,steps,heights,seed,base,fort,at});
   }
   const high=level===2;
-  for(let i=0;i<(level>=3?15:28);i++){
+  for(let i=0;i<(level===6?0:level>=3?15:28);i++){
     const side=i%2?1:-1,z=-2200+i*393+rng()*290;
     const axis=high?-.575*z:level===1?.59*z:0;
     const w=(high?480:145)+rng()*360;
     const x=axis+side*(w+(level>=3?2200:360)+rng()*1230);
     island(x,z,w,w*(.66+rng()),w*(high?.65:.115+rng()*.143),rng()*80);
   }
-  if(level===4){
+  if(level===6){
+    for(const side of [-1,1])island(side*2750,1800,1120,2880,540,922,true);
+  }else if(level===4){
     island(0,2690,1680,1460,247,68,false,true);
     island(1580,3240,610,440,103,77);
     island(1550,1290,330,459,112,17);
@@ -124,6 +137,17 @@ export function portLayout(level:number){
 export function scenery(level:number){
   const boxes:Obstacle[]=level===5?[...yardObstacles]:[];
   const box=(x:number,z:number,w:number,d:number,y:number)=>boxes.push({x,z,rx:w/2,rz:d/2,y});
+  if(level===6)for(const side of [-1,1]){
+    box(side*1620,1800,27,3920,86);
+    for(const z of bastions){
+      box(side*1740,z+342,60,60,167);
+      for(const sign of [-1,1]){
+        box(side*1800,z+sign*112,210,15,92);
+        box(side*1808,z+sign*245,214,89,95);
+      }
+      box(side*1770,z-375,263,84,94);
+    }
+  }
   if(level===1||level===4){
     const {blocks,scale:s,x,z}=portLayout(level);
     box(x+1250*s,z+3780*s,3150*s,560*s,8.5*s);

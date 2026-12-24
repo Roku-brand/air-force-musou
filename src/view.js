@@ -262,11 +262,11 @@ function scene(g,cam){
   c.globalAlpha=1;
   for(const s of g.shots){
     const tracer=s.kind==='cannon'||s.kind==='gun';
-    const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?-24:-2.1));
+    const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?(s.ciws?-49:-24):-2.1));
     if(q.z<=6||a.z<=5)continue;
     if(tracer){
       c.strokeStyle=s.ally?'#77eaff':s.kind==='cannon'?'#fff9a3':'#ff9155';
-      c.lineWidth=1.65;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
+      c.lineWidth=s.ciws?2:1.65;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
       continue;
     }
     // The 3D missile coasts after motor cutoff. Only the launch flash is emissive.
@@ -373,7 +373,7 @@ function instruments(g,cam,touch,mouse){
   function marker(e,threat=false){
     const d=sub(e,p),range=len(d),angle=aimAngle(p,e)-p.yaw;
     if(g.level===5&&!threat&&!e.primary&&!e.required&&e.type!=='jet'&&range>1750)return;
-    const r=max(12,.9*min(1,range/(g.level===5?4600:g.level>=3?3600:2650))**.86*radarR);
+    const r=max(12,.9*min(1,range/(g.level>=5?4600:g.level>=3?3600:2650))**.86*radarR);
     const color=e.ally?blue:threat?red:e===g.target?lime:e.primary||e.required?gold:'#ff967b';
     const a=rx+sin(angle)*r,b=ry-cos(angle)*r;
     c.fillStyle=color;
@@ -385,9 +385,11 @@ function instruments(g,cam,touch,mouse){
       if(e===g.target)ring(a,b,7,lime);
     }else c.fillRect(a-2.5,b-2.5,5,5);
     if(e.primary||e.required||threat)ring(a,b,6,color);
+    if(g.level===6&&e!==g.target&&!e.primary&&!e.required&&!threat&&
+        (range>(e.type==='ship'?1570:1250)||e.ally&&e.type==='hq'))return;
     if(g.lockedBy.includes(e))ring(a,b,8+sin(g.time*12)*2,red);
     if(decked&&!threat)return;
-    if(g.level===5&&range>1900&&!e.primary&&!e.required&&!threat)return;
+    if(g.level>=5&&range>1900&&!e.primary&&!e.required&&!threat)return;
     // Keep radar contacts, but never project a marker through solid geometry.
     if(!g.visible(cam.eye,e))return;
     const q=project(e);
@@ -404,7 +406,7 @@ function instruments(g,cam,touch,mouse){
     if(q.z>0&&x>26&&x<w-26&&y>46&&y<h-46){
       const l=e===g.target?18:e.primary?12:7;
       polygon(c,[[x-l,y],[x,y-l],[x+l,y],[x,y+l]],null,color,2);
-      if(e===g.target||threat||(!g.target&&(g.level===5?e===next:e.primary))){
+      if(e===g.target||threat||(!g.target&&(g.level>=5?e===next:e.primary))){
         if(e===g.target){
           c.strokeStyle=color;c.strokeRect(x-23,y-23,46,46);
         }
@@ -444,6 +446,10 @@ function instruments(g,cam,touch,mouse){
   if(abs(p.pitch)>.005||g.precision||abs(g.pitchRate)>.01){
     label((p.pitch>0?'+':'')+Math.round(p.pitch*180/PI)+'°',bore.x-40,bore.y+5,ink,unit-1);
   }
+  if(solution.intercept){
+    label('機銃迎撃',ret.x,ret.y-radius-11,blue,unit);
+    ring(ret.x,ret.y,radius+4,blue);
+  }
   ring(ret.x,ret.y,radius,colour);
   c.fillStyle=colour;c.fillRect(ret.x-1.6,ret.y-1.6,3.2,3.2);
   for(const s of [-1,1])c.fillRect(ret.x+(radius+3)*s,ret.y,9*s,2);
@@ -451,10 +457,10 @@ function instruments(g,cam,touch,mouse){
   const impact=g.impacts.findLast(hit=>hit.mine);
   if(impact){
     const kind=impact.kind,confirmed=kind==='hit'||kind==='kill';
-    const colour=kind==='kill'?gold:confirmed?lime:ink;
+    const colour=kind==='intercept'?(impact.lost?red:blue):kind==='kill'?gold:confirmed?lime:ink;
     const result={hit:'命中',kill:'撃破',ground:'地表着弾',water:'着水'}[kind];
     c.save();c.globalAlpha=clamp((.86-impact.age)*4,0,1);
-    label('ミサイル  '+result,cx,cy+(small?72:96),colour,unit+2);
+    label(kind==='intercept'?(impact.lost?'自弾が迎撃された':'ミサイル迎撃'):'ミサイル  '+result,cx,cy+(small?72:96),colour,unit+2);
     if(confirmed&&impact.age<.42&&g.visible(cam.eye,impact.pos)){
       const q=project(impact.pos);
       if(q.z>6){
@@ -470,7 +476,7 @@ function instruments(g,cam,touch,mouse){
   }
   const left=portrait?14:rx+radarR+13,top=portrait?ry+radarR+21:27;
   label('0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
-  const goal=g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
+  const goal=g.level===6?'撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'海峡確保'):g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
     g.boss?missions[g.level][1]:'残り '+live.length+' 目標';
   label(goal,left,top+19,ink,unit,'left');
   if(g.carrier)label('味方空母  '+Math.ceil(100*g.carrier.hp/g.carrier.maxHp)+'%',left,top+38,blue,unit,'left');

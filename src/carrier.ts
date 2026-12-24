@@ -1,3 +1,4 @@
+import {carrierSpeed} from './naval.ts';
 import {abs,add,aimAngle,clamp,cos,forward,hypot,max,min,sin,vec,wrap,PI} from './math.ts';
 import {approach} from './physics.ts';
 import type {Sortie} from './sortie.ts';
@@ -39,7 +40,7 @@ export function deckFlight(g:Sortie,dt:number,input:PilotInput){
     else if(g.deck==='return'||g.deck==='final'){g.deck=null;g.pitchRate=g.turn=0;g.camYaw=p.yaw}
   }
   if(!g.deck)return;
-  const x=a.x+center,drift=g.level===3&&g.time<54?10:0;
+  const x=a.x+center,drift=a.velocity?.z??carrierSpeed(g.level,g.time);
   g.stall=g.warning=g.turn=g.pitchRate=0;
   g.boost=approach(dt,g.boost,g.deck==='launch'?1:0,4);
   g.precision=false;
@@ -53,7 +54,8 @@ export function deckFlight(g:Sortie,dt:number,input:PilotInput){
     p.speed=max(0,p.speed-105*dt);
     p.x=approach(dt,p.x,x,5);p.y=approach(dt,p.y,deckY,7);
     p.roll=approach(dt,p.roll,0,6);p.pitch=approach(dt,p.pitch,0,6);
-    p.z+=(p.speed+drift)*dt;
+    // Before the first launch the simulation clock and carrier are frozen.
+    if(g.deck==='landed'||command||input.thrust>0)p.z+=(p.speed+drift)*dt;
     g.clearance=p.y-21;
     if(command||input.thrust>0){g.deck='launch';g.deckTime=p.speed/40}
     return forward(0);
@@ -94,7 +96,7 @@ export function launchInterval(g:Sortie,carrier:Unit){
   const count=(list:Unit[])=>list.filter(j=>j.type==='jet'&&j.hp>0).length;
   const pressure=count(g.entities)-count(g.allies);
   const vulnerable=g.player.hp/g.plane.hp<=.4;
-  const delay=(g.level===5?9:12)+clamp(pressure-1,-2,3)*1.5+(vulnerable?5:0);
+  const delay=(g.level>=5?9:12)+clamp(pressure-1,-2,3)*1.5+(vulnerable?5:0);
   return carrier.ally?clamp(19-delay,6,14):clamp(delay,7,20);
 }
 export function manageCarrier(g:Sortie,carrier:Unit){

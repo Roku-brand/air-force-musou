@@ -1,3 +1,4 @@
+import {fortifiedBanks} from './banks.js';
 import {navalBase} from './navalBase.js';
 import {sin,cos,hypot,sqrt,PI} from './math.ts';
 import {rand,portLayout} from './terrain.ts';
@@ -18,6 +19,7 @@ function modelFactory(T){
   const amber=unlit(0xffb23d),red=unlit(0xff3523),mint=unlit(0x22ffb2);
   class Assembly {
     parts=new Map();
+    constructor(coarse=false){this.coarse=coarse}
     put(shape,mat,x=0,y=0,z=0){
       shape.translate(x,y,z);
       if(!this.parts.has(mat))this.parts.set(mat,[]);
@@ -37,13 +39,13 @@ function modelFactory(T){
     }
     tube(mat,a,b,r,R=r,sides=12){
       const start=V(...a),end=V(...b);
-      const shape=new T.CylinderGeometry(R,r,start.distanceTo(end),sides);
+      const shape=new T.CylinderGeometry(R,r,start.distanceTo(end),this.coarse?5:sides);
       shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),end.clone().sub(start).normalize()));
       const center=start.lerp(end,.5);
       return this.put(shape,mat,center.x,center.y,center.z);
     }
     ball(mat,x,y,z,w,h,d){
-      return this.put(new T.SphereGeometry(1,24,16).scale(w,h,d),mat,x,y,z);
+      return this.put(new T.SphereGeometry(1,this.coarse?6:24,this.coarse?4:16).scale(w,h,d),mat,x,y,z);
     }
     surface(mat,n,m,position,uv=(u,v)=>[u,1-v],flip=false){
       const points=[],coords=[],idx=[];
@@ -73,6 +75,20 @@ function modelFactory(T){
     }
     finish(){
       const group=new T.Group();
+      // Keep the ship silhouette and deck fittings in the distance while
+      // batching the painted surfaces into one vertex-coloured draw call.
+      if(this.coarse){
+        const all=[];
+        for(const [material,parts] of this.parts)for(const geometry of parts){
+          const n=geometry.attributes.position.count,colours=new Float32Array(n*3);
+          for(let i=0;i<n;i++)material.color.toArray(colours,i*3);
+          geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+          all.push(geometry);
+        }
+        group.add(new T.Mesh(T.mergeGeometries(all),alloy(0xffffff,.27,.62,{vertexColors:true})));
+        for(const piece of all)piece.dispose();
+        return group;
+      }
       for(const [material,parts] of this.parts){
         const mesh=new T.Mesh(T.mergeGeometries(parts),material);
         mesh.castShadow=mesh.receiveShadow=true;
@@ -238,9 +254,9 @@ function modelFactory(T){
     }
     return a.finish();
   }
-function vessel(flagship){
-    const a=new Assembly(),hull=alloy(0x596571),naval=alloy(0x98a4af),window=alloy(0x182c39,.61,.15);
-    const deck=alloy(0xffffff,.22,.68,{map:paintMap(1024,c=>{
+  function vessel(flagship,coarse=false){
+    const a=new Assembly(coarse),hull=alloy(0x596571),naval=alloy(0x98a4af),window=alloy(0x182c39,.61,.15);
+    const deck=coarse?alloy(0x353d43):alloy(0xffffff,.22,.68,{map:paintMap(1024,c=>{
       const rng=rand(27);
       c.fillStyle='#353d43';c.fillRect(0,0,1024,1024);
       for(let i=0;i<4800;i++){
@@ -272,6 +288,10 @@ function vessel(flagship){
       a.surface(deck,1,1,(u,v)=>v?u?q:p:[0,H,0],(u,v,r)=>[.5+r[0]/(2*B),.5+r[2]/(2*L)]);
     }
     for(const s of [-1,1]){
+      if(coarse){
+        if(flagship)a.block(pale,s*11,H+.25,0,1,.4,L*1.65);
+        continue;
+      }
       for(let i=-.78;i<.54;i+=.043){
         a.block(window,s*.84*B,H-5.6,i*L,1.4,.78,2.2);
         a.block(naval,s*.98*B,H+1,i*L,.16,2,.14);
@@ -284,7 +304,7 @@ function vessel(flagship){
       }
     }
     const X=flagship?24:0,Y=H;
-    for(const s of [-1,1])for(let j=-3;j<=2;j++){
+    for(const s of [-1,1])for(let j=-3;!coarse&&j<=2;j++){
       const z=j*L*.208;
       a.block(coal,s*(B-1.7),H-3,z,3.1,4.6,L*.17);
       a.block(naval,s*(B-.7),H-5.4,z,3.9,.45,L*.175);
@@ -301,7 +321,7 @@ function vessel(flagship){
       a.block(steel,X,y,10,20,1,36);
       a.block(window,X,y+1.8,10,19,2.2,35);
       a.block(naval,X,y+3.49,10,20,1.22,36);
-      for(let z=-6;z<=26;z+=3)for(const s of [-1,1])a.block(naval,X+s*9.47,y+1.8,z,.24,2.4,.37);
+      for(let z=-6;!coarse&&z<=26;z+=3)for(const s of [-1,1])a.block(naval,X+s*9.47,y+1.8,z,.24,2.4,.37);
     }
     for(const z of [-20,11]){
       a.block(hull,X,Y+27,z,7,23,9,.71);
@@ -312,7 +332,7 @@ function vessel(flagship){
         a.block(naval,X,y,z,21-j*5,.55,1.2);
         for(const s of [-1,1])a.tube(iron,[X,y-6,z],[X+s*(10-2.5*j),y,z],.14);
       }
-      for(let i=0;i<5;i++){
+      for(let i=0;!coarse&&i<5;i++){
         const y=Y+40+i*4;
         a.tube(steel,[X-3,y,z],[X+3,y+4,z],.21);
         a.tube(steel,[X+3,y,z],[X-3,y+4,z],.21);
@@ -440,6 +460,7 @@ function vessel(flagship){
     return body;
   }
   const raid=()=>navalBase({Assembly,alloy,unlit,paintMap,black,steel,iron,glass,pale,gold,red});
-  return {jet,vessel,base,harbor,airfield,airframe,missile,raid};
+  const walls=()=>fortifiedBanks({Assembly,alloy,unlit,steel,iron,pale});
+  return {jet,vessel,base,harbor,airfield,airframe,missile,raid,walls};
 }
 export {modelFactory};

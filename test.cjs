@@ -8,10 +8,10 @@ const dt=1/120;
 // Map a desired response to the default nonlinear stick curve.
 const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.54));
 // Fly each route through the ordinary steering and weapon inputs.
-for(const plane of aircraft)for(let level=0;level<6;level++){
+for(const plane of aircraft)for(let level=0;level<7;level++){
   const g=new Sortie(level,undefined,plane);
   let target;
-  for(let frame=0;!g.result&&frame<12000;frame++){
+  for(let frame=0;!g.result&&frame<(level===6?18000:12000);frame++){
     const p=g.player;
     if(!target?.hp){
       target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
@@ -32,7 +32,7 @@ for(const plane of aircraft)for(let level=0;level<6;level++){
   assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
   assert.ok(g.objectives.every(e=>e.hp===0));
   assert.ok(g.kills>0);
-  if(plane.id==='falcon'&&level===3)assert.ok(g.best>=2);
+  if(plane.id==='falcon'&&level===4)assert.ok(g.best>=2);
   if(level===0)assert.equal(g.kills+g.assists,6);
   if(level===3)assert.ok(g.carrier.hp>0);
   if(level===4)assert.equal(g.objectives.length,4);
@@ -123,7 +123,8 @@ run(fleet,120*8);
 assert.ok(fleet.shots.some(s=>s.kind==='naval'&&s.ally));
 assert.ok(fleet.shots.some(s=>s.kind==='naval'&&!s.ally));
 assert.ok(!fleet.acquire()?.ally);
-run(fleet,120*14);
+// The opening salvo can be intercepted. Observe the follow-up volley as well.
+run(fleet,120*20);
 assert.ok(fleet.ships.some(s=>s.ally&&s.hp<s.maxHp));
 assert.ok(fleet.ships.some(s=>!s.ally&&s.hp<s.maxHp));
 fleet.carrier.hp=0;
@@ -373,6 +374,7 @@ for(const plane of aircraft){
   const p=sortie.player;
   run(sortie,10);
   assert.equal(sortie.deck,'parked');
+  assert.equal(p.z,sortie.carrier.z-102);
   assert.equal(p.speed,0);
   run(sortie,1,{deck:true});run(sortie,760);
   assert.equal(sortie.deck,null);
@@ -454,3 +456,62 @@ assert.equal(smoke.ships.filter(e=>e.moored).length,3);
 assert.equal(smoke.heightAt(800,3380),0);
 assert.equal(smoke.heightAt(-1008,3560),9);
 console.log('Deck launch, manual and assisted landings, aircraft repairs, reinforcements, hull damage and smoke passed');
+
+// Head-on and oblique missile interception, including same-side protection.
+const {intercept,navalActions}=require('./src/naval.ts');
+const defense=new Sortie(3);
+defense.launch(vec(23,201,510),defense.player,'airMissile');
+assert.ok(defense.aim().intercept);
+defense.cannon(dt,true);
+for(let i=0;i<60;i++)defense.projectiles(dt);
+assert.equal(defense.intercepts,1);
+assert.equal(defense.shots.length,0);
+assert.equal(defense.impacts[0].kind,'intercept');
+assert.equal(defense.player.hp,defense.plane.hp);
+const passThrough=new Sortie(0);
+passThrough.shots=[
+  {pos:vec(0,100,3),dir:vec(0,0,-1),kind:'fox',speed:565,life:1,smoke:0},
+  {pos:vec(0,100,-3),dir:vec(0,0,1),kind:'cannon',speed:1150,life:1,smoke:0}
+];
+intercept(passThrough,dt);
+assert.ok(passThrough.shots.every(s=>s.life));
+passThrough.shots[0].kind='sam';
+passThrough.shots[0].pos.x=6;
+intercept(passThrough,dt);
+assert.ok(passThrough.shots.every(s=>s.life));
+passThrough.shots[0].pos.x=0;
+intercept(passThrough,dt);
+assert.equal(passThrough.intercepts,1);
+
+const channel=new Sortie(6);
+for(const side of [channel.entities,channel.allies]){
+  assert.equal(side.filter(e=>e.type==='ship').length,13);
+  assert.equal(side.filter(e=>e.type==='jet'&&e.hp).length,10);
+  for(const site of ['battery','fortress'])assert.equal(side.filter(e=>e.site===site).length,4);
+}
+assert.equal(channel.objectives.length,3);
+assert.ok(channel.objectives.includes(channel.enemyCarrier));
+assert.equal(channel.heightAt(0,1800),0);
+assert.equal(channel.heightAt(-1800,1320),72);
+assert.equal(channel.heightAt(1800,1320),72);
+const escort=channel.ships.find(e=>e.ally&&!e.primary);
+const startZ=escort.z;
+escort.salvo=0;
+channel.shots.push({pos:vec(escort.x,20,startZ+382),dir:vec(0,0,-1),kind:'naval',speed:205,life:2,smoke:0,target:escort});
+navalActions(channel,escort,0,dt);
+assert.ok(channel.shots.some(s=>s.ally&&s.kind==='naval'));
+assert.ok(channel.shots.some(s=>s.ally&&s.ciws));
+assert.ok(escort.dodge>channel.time&&escort.z>startZ);
+let defended=false;
+for(let i=0;i<120*36;i++){
+  channel.time+=dt;
+  for(const [j,e] of channel.units.entries())if(e.hp&&(e.type==='ship'||e.site==='battery'))navalActions(channel,e,j,dt);
+  channel.projectiles(dt);
+  if(i<80&&channel.impacts.some(s=>s.kind==='intercept'))defended=true;
+}
+assert.ok(defended);
+assert.ok(channel.ships.some(e=>e.hp&&e.ally&&e.z>1800));
+assert.ok(channel.ships.some(e=>e.hp&&!e.ally&&e.z<1800));
+assert.ok(channel.ships.every(e=>!channel.heightAt(e.x,e.z)));
+assert.ok(channel.ships.some(e=>e.hp<e.maxHp));
+console.log('Strait crossings, fire while defending, CIWS and player interceptions passed');

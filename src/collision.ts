@@ -86,7 +86,8 @@ export function structureContact(a:Vec,b:Vec,e:Unit){
     return min(box(lateral,a.y,along,vx,dy,vz,e.primary?35:14,e.primary?151:106,deck),
       box(lateral-(e.primary?24:0),a.y,along,vx,dy,vz,10,31,deck+32));
   }
-  const block=(w:number,d:number,h:number)=>box(x,a.y,z,dx,dy,dz,w,d,e.y+h);
+  const rotated=abs(e.yaw)===Math.PI/2;
+  const block=(w:number,d:number,h:number)=>box(x,a.y,z,dx,dy,dz,rotated?d:w,rotated?w:d,e.y+h);
   switch(e.site){
     case 'battery':return block(30,23,23);
     case 'fortress':return min(block(103,79,15),block(81,56,36),block(17,17,54));

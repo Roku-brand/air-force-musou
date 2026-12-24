@@ -117,13 +117,14 @@ function initWorld(el:HTMLCanvasElement){
       airfield??=models.airfield();stage.add(airfield);
     }
     if(level===2||level===4||level===5)templates.hq??=models.base(true);
-    if(level===5){
+    if(level>=5){
       if(!templates.district){
         const {district,facility}=models.raid();
         templates.district=district;
         for(const key of ['fortress','battery','magazine','warehouse','hangar'])templates[key]=facility(key);
       }
-      stage.add(templates.district);
+      if(level===5)stage.add(templates.district);
+      else stage.add(templates.walls??=models.walls());
     }
     units=g.units.map(e=>{
       const key=e.type==='ship'&&e.primary?'carrier':e.site??e.type;
@@ -135,12 +136,12 @@ function initWorld(el:HTMLCanvasElement){
       let proxy;
       if(e.type==='jet'||e.type==='ship'){
         const shape=e.type==='jet'?(e.ally?'wingman':'jet'):(e.primary?'carrier':'ship');
-        proxies[shape]??=distantUnit(shape);
+        proxies[shape]??=shape==='carrier'||shape==='ship'?models.vessel(shape==='carrier',true):distantUnit(shape);
         proxy=proxies[shape].clone();proxy.scale.copy(copy.scale);
         actor.add(proxy);
       }
       stage.add(actor);
-      return {actor,copy,proxy,range:e.type==='jet'?620:1740};
+      return {actor,copy,proxy,range:e.type==='jet'?620:level===6&&!e.primary?1050:1740};
     });
     sun.color.setHex([0xffd398,0xfff5e5,0xffb8a3][g.sky]);
     sun.intensity=[3.5,3.17,2.75][g.sky];
