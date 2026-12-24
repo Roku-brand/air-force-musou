@@ -26,7 +26,8 @@ try{
       if(!this.loop)window.voices.push({offset:args[1],state:this.context.state});
     };
     const pad={mapping:'standard',axes:[0,0],buttons:[]};
-    Object.defineProperty(navigator,'getGamepads',{value:()=>[null,pad]});
+    const idle={mapping:'standard',axes:[0,0],buttons:[]};
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[idle,pad]});
   }
   await page.addInitScript(trackInputs);
   async function checkTouch(url){
@@ -75,7 +76,50 @@ try{
     await expectHeld('brake');
     await mobile.keyboard.up('Comma');
     await expectHeld('');
+    // A finger that slips off the button and comes back can resume the hold.
+    points.out={...points.gun,x:points.gun.x-85};
+    points.first={...points.stick,x:points.stick.x+35};
+    points.second={id:10,x:points.stick.x-35,y:points.stick.y};
+    points.rim={...points.stick,x:points.stick.x+60};
+    const stickSign=sign=>mobile.waitForFunction(direction=>{
+      const transform=document.querySelector('#stick i').style.transform;
+      return Math.sign(new DOMMatrix(transform).m41)===direction;
+    },sign);
+    await send('touchStart','first','gun');
+    await expectHeld('gun');
+    await stickSign(1);
+    await send('touchMove','first','out');
+    await expectHeld('');
+    await send('touchMove','first','gun');
+    await expectHeld('gun');
+    await send('touchStart','second');
+    await send('touchEnd','first');
+    await stickSign(-1);
+    await send('touchEnd');
+    await stickSign(0);
+    await expectHeld('');
+    // Browser restrictions on pointer capture and gamepads are independent
+    // of touch input. Neither should interrupt a sortie.
+    await mobile.evaluate(()=>{
+      Element.prototype.setPointerCapture=()=>{throw new DOMException('Unavailable','NotFoundError')};
+      Object.defineProperty(navigator,'getGamepads',{value:()=>{throw new DOMException('Blocked','SecurityError')}});
+    });
+    await send('touchStart','rim','gun');
+    await stickSign(1);
+    await expectHeld('gun');
+    await send('touchEnd');
+    await stickSign(0);
+    await expectHeld('');
+    const shots=await fired();
+    for(let i=1;i<=3;i++){
+      await mobile.waitForTimeout(220);
+      await mobile.tap('#gun');
+      await mobile.waitForFunction(count=>window.voices.filter(v=>v.offset===.03||v.offset===.117).length>=count,shots+i);
+    }
+    await mobile.waitForTimeout(300);
+    assert.equal(await fired(),shots+3);
     await mobile.close();
+    console.log('Touch reentry, stick handover, capture fallback and rapid taps OK');
     console.log('Multi-touch release, cancellation, flare and throttle OK');
   }
   async function checkControls(){
