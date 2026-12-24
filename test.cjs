@@ -5,6 +5,8 @@ const {sub,len,clamp,aimAngle,wrap}=require('./src/math.ts');
 const idle={x:0,y:0,fine:0,thrust:0,fire:false};
 const dt=1/120;
 
+// Map a desired response to the default nonlinear stick curve.
+const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.7));
 // Fly each route through the ordinary steering and weapon inputs.
 for(const plane of aircraft)for(let level=0;level<5;level++){
   const g=new Sortie(level,undefined,plane);
@@ -14,13 +16,18 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
     if(!target?.hp){
       target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
     }
-    const x=clamp(wrap(aimAngle(p,target)-p.yaw)*4,-1,1);
-    const y=clamp((Math.max(level===3?265:150,target.y+75)-p.y)/Math.max(320,len(sub(target,p)))*1.7,-1,1);
+    // Avoid flying straight into overlapping ship fire in the unarmoured Zero.
+    const weave=level===3&&plane.id==='zero'?-.4*Math.cos(g.time*1.5):0;
+    const x=stick(weave+wrap(aimAngle(p,target)-p.yaw)*2.5-g.turn*.55);
+    const r=len(sub(target,p));
+    const floor=r>1600||!g.visible(p,target)?(level===3?135:290):90;
+    const pitch=g.clearance<90||g.warning>0 ? .28 :
+      clamp((Math.max(floor,target.y+35)-p.y)/Math.max(380,r),-.36,.45);
+    const y=stick(pitch/.91);
     const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
-    const gun=plane.id==='zero';
-    g.step(dt,{...idle,x,y,fire,gun,thrust:gun&&level===1?1:0});
+    g.step(dt,{x,y,fire,thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
   }
-  assert.equal(g.result,'win');
+  assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
   assert.ok(g.objectives.every(e=>e.hp===0));
   assert.ok(g.kills>0);
   if(plane.id==='falcon')assert.ok(g.best>=2);
@@ -168,3 +175,70 @@ assert.ok(slowTurn.stall>.05);
 run(slowTurn,170,{thrust:1});
 assert.equal(slowTurn.stall,0);
 console.log('Climb, dive, stall recovery and adaptive resolution passed');
+
+// Small stick drift should be ignored. Precision mode retains a shallow dive.
+const trim=new Sortie(0);
+run(trim,80,{x:.09,y:-.095});
+assert.equal(trim.player.yaw,0);
+assert.equal(trim.player.pitch,0);
+run(trim,60,{y:-1,thrust:-1});
+run(trim,40,{thrust:-1});
+const held=trim.player.pitch;
+assert.ok(held<-.08&&held>-.18);
+run(trim,220,{thrust:-1});
+assert.ok(Math.abs(trim.player.pitch-held)<.001);
+assert.ok(trim.player.speed<trim.plane.slow&&trim.stall===0);
+const turns=[.3,.65,1].map(sensitivity=>{
+  const g=new Sortie(0);
+  run(g,80,{x:.5,sensitivity});
+  return g.player.yaw;
+});
+assert.ok(turns[0]<turns[1]&&turns[1]<turns[2]);
+console.log('Stick dead zone, adjustable sensitivity and precision trim passed');
+
+const {closest,add,vec}=require('./src/math.ts');
+// Both missile rails and the cannon should meet the sight on a diving pass.
+for(const plane of aircraft)for(const distance of [100,380,790]){
+  const g=new Sortie(0,undefined,plane);
+  g.heightAt=()=>0;
+  g.player.pitch=-Math.atan2(g.player.y,distance);
+  g.target=null;
+  const {point}=g.aim();
+  assert.ok(Math.abs(point.y)<.15&&Math.abs(point.z-distance)<.6);
+  g.cannon(dt,true);
+  for(let i=0;i<2;i++){
+    g.launch(g.player,null,'fox');
+    g.player.ammo--;
+  }
+  for(const shot of g.shots)assert.ok(closest(shot.pos,add(shot.pos,shot.dir,930),point)<.001);
+}
+// A crossing, descending jet needs lead on both axes.
+const lead=new Sortie(0);
+const jet=lead.entities[0];
+Object.assign(jet,{x:0,y:190,z:650,velocity:vec(140,-35,0)});
+lead.target=lead.acquire();
+const sight=lead.aim();
+assert.ok(sight.assisted&&sight.point.x>70&&sight.point.y<175);
+lead.cannon(dt,true);
+while(lead.shots.length){
+  Object.assign(jet,add(jet,jet.velocity,dt));
+  lead.projectiles(dt);
+}
+assert.equal(jet.hp,2-.125);
+lead.heightAt=(_,z)=>z>250&&z<350?400:0;
+assert.equal(lead.acquire(),null);
+console.log('Weapon convergence, moving intercept and terrain masking passed');
+
+const cues=[];
+const battle=new Sortie(3,(id,n,source)=>cues.push({id,time:battle.time,source}));
+let firstMissile=Infinity;
+for(let i=0;i<120*25;i++){
+  battle.step(dt,idle);
+  if(battle.shots.some(s=>s.kind==='airMissile'))firstMissile=Math.min(firstMissile,battle.time);
+}
+assert.ok(Number.isFinite(firstMissile));
+assert.ok(cues.some(c=>c.id==='threat'&&c.time<firstMissile-1));
+for(const id of ['airGun','shipGun','salvo','launch'])assert.ok(cues.some(c=>c.id===id&&c.source),id);
+assert.ok(cues.some(c=>c.id==='salvo'&&c.source.ally));
+assert.ok(battle.entities.some(e=>e.type==='jet'&&e.breakUntil>0));
+console.log('Lock warning before launch, evasive breaks and positional combat cues passed');

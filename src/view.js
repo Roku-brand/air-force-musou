@@ -307,6 +307,7 @@ function instruments(g,cam,touch,mouse){
     if(e.ally)polygon(c,[[a,b-4],[a+4,b+3],[a-4,b+3]],blue);
     else c.fillRect(a-2.5,b-2.5,5,5);
     if(e.primary||e.required||threat)ring(a,b,6,color);
+    if(g.lockedBy.includes(e))ring(a,b,8+sin(g.time*12)*2,red);
     const q=project(e);
     const x=q.x,y=q.y;
     if(e.ally){
@@ -344,20 +345,28 @@ function instruments(g,cam,touch,mouse){
   g.allies.filter(e=>e.hp).forEach(e=>marker(e));
   live.filter(e=>e!==g.target).forEach(e=>marker(e));
   if(g.target)marker(g.target);
-  const missiles=g.shots.filter(s=>s.kind==='sam'&&s.target===p&&len(sub(p,s.pos))<1050);
+  const missiles=g.shots.filter(s=>(s.kind==='sam'||s.kind==='airMissile')&&s.target===p&&len(sub(p,s.pos))<1050);
   for(const s of missiles)marker(s.pos,true);
-  const ret=project(add(g.muzzle(),forward(p.yaw,p.pitch),rules.gunRange));
-  if(g.kick>0){
-    const aim=project(add(g.muzzle(),g.gunSolution(),rules.gunRange));
-    if(hypot(aim.x-ret.x,aim.y-ret.y)>12)ring(aim.x,aim.y,4,gold);
+  const solution=g.aim(),ret=project(solution.point);
+  const bore=project(add(solution.from,forward(p.yaw,p.pitch),rules.gunRange));
+  const radius=small?9:12,colour=solution.assisted?lime:ink;
+  c.lineWidth=1.7;
+  if(hypot(bore.x-ret.x,bore.y-ret.y)>radius*1.5){
+    c.fillStyle=ink;c.fillRect(bore.x-2,bore.y-2,4,4);
+    c.save();c.setLineDash([3,6]);c.strokeStyle='#e3fff88a';c.lineWidth=1;
+    c.beginPath();c.moveTo(bore.x,bore.y);c.lineTo(ret.x,ret.y);c.stroke();c.restore();
   }
-  if(abs(p.pitch)>.09){
-    const deg=Math.round(p.pitch*180/PI);
-    label((deg>0?'+':'')+deg+'°',ret.x,ret.y+34,ink,unit-1);
+  if(abs(p.pitch)>.09||g.precision){
+    label((p.pitch>0?'+':'')+Math.round(p.pitch*180/PI)+'°',bore.x-40,bore.y+5,ink,unit-1);
   }
-  ring(ret.x,ret.y,13,ink);
-  c.fillStyle=ink;c.fillRect(ret.x-2,ret.y-2,4,4);
-  for(const s of [-1,1])c.fillRect(ret.x+17*s,ret.y,12*s,2);
+  ring(ret.x,ret.y,radius,colour);
+  c.fillStyle=colour;c.fillRect(ret.x-1.6,ret.y-1.6,3.2,3.2);
+  for(const s of [-1,1])c.fillRect(ret.x+(radius+3)*s,ret.y,9*s,2);
+  if(g.precision){
+    const sx=compact?min(169,w*.22):w>610?cx-w*.29:cx;
+    const sy=compact?122:w>610?h*.19+22:48;
+    label('精密照準',sx,sy,gold,unit);
+  }
   const left=16;
   label('0'+(g.level+1)+'   '+missions[g.level][0],left,24,gold,unit+2,'left');
   label(g.boss?missions[g.level][1]:'残り '+live.length+' 目標',left,43,ink,unit,'left');
@@ -380,6 +389,7 @@ function instruments(g,cam,touch,mouse){
   else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,h*.26,'#ff663e',unit+7);
   else if(g.stall>.04)label('失速注意  加速せよ',cx,h*.25,gold,unit+5);
   else if(missiles.length)label('⚠  ミサイル接近',cx,h*.21,red,unit+5);
+  else if(g.lockedBy.length)label('被ロック  BREAK',cx,h*.21,red,unit+5);
   else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,h*.22,gold,unit+8);
   else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     SHIFT  加速',cx,h*.21);
   const sx=compact?w-161:w<520?cx:108,sy=compact?74:touch?h-160:h-16;

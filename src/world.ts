@@ -178,7 +178,7 @@ function initWorld(el:HTMLCanvasElement){
       }
       const ship=e.type==='ship';
       obj.position.set(e.x,ship?0:e.y,e.z);
-      rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,0,e.bank||0));
+      rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,e.pitch||0,e.bank||0));
     });
     renderer.render(scene,camera3D);
     return true;

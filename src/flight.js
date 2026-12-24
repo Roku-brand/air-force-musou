@@ -1,3 +1,4 @@
+import {CombatAudio} from './combatAudio.ts';
 import {warmup,preparePreview} from './assets.ts';
 import {hypot,min,max,PI,clamp} from './math.ts';
 import {missions,aircraft,powerLevel,Sortie} from './sortie.ts';
@@ -12,38 +13,24 @@ const keys=new Set();
 let steerX=0,steerY=0,firing=false,gunning=false,boosting=false,braking=false;
 let tapMissile=false,tapGun=false;
 let audio,volume,motor;
-const samples={};
-for(const [name,count] of Object.entries({turbine:1,cannon:1,ignition:5,impact:5})){
-  samples[name]=Array.from({length:count},()=>{
-    const clip=new Audio('sound/'+name+'.wav');
-    clip.preload='auto';clip.preservesPitch=false;
-    return clip;
-  });
-}
-const engine=samples.turbine[0],machine=samples.cannon[0];
+let combat;
+const engine=new Audio('sound/turbine.wav');
+engine.preload='auto';engine.preservesPitch=false;
 engine.loop=true;
 function playClip(clip){
   clip.play().catch(()=>{});
-}
-function effect(name,amount,pitch=1){
-  const pool=samples[name];
-  const clip=pool.find(s=>s.paused)||pool.reduce((a,b)=>a.currentTime>b.currentTime?a:b);
-  clip.volume=amount;clip.playbackRate=pitch;
-  clip.currentTime=0;playClip(clip);
 }
 function updateAudio(){
   const speed=powerLevel(game),prop=game.plane.id==='zero';
   engine.playbackRate=prop ? .48+speed*.32 : .82+speed*.55+game.boost*.13;
   engine.volume=prop ? .39 : .52+speed*.28;
-  if(!muted&&game.kick>0&&!game.hot){
-    if(machine.paused){machine.currentTime=.04;machine.volume=.56;playClip(machine)}
-    if(machine.currentTime>1.85)machine.currentTime=.31;
-  }else if(!machine.paused)machine.pause();
+
 }
 function unlock(){
   if(!window.AudioContext)return;
   if(!audio){
-    audio=new AudioContext();
+    audio=new AudioContext({latencyHint:'interactive'});
+    combat=new CombatAudio(audio);
     volume=audio.createGain();volume.connect(audio.destination);
     const gain=audio.createGain();gain.gain.value=0;
     gain.connect(volume);
@@ -55,11 +42,12 @@ function unlock(){
     wind.connect(low);low.connect(gain);wind.start();
     motor={gain,low};
   }
-  if(audio.state==='suspended')audio.resume().catch(()=>{});
+  if(audio.state!=='running')audio.resume().catch(()=>{});
   volume.gain.value=muted?0:.55;
 }
-function sound(id,combo=1){
+function sound(id,combo=1,source){
   if(!audio||muted)return;
+  combat.cue(id,source,game?.player);
   const t=audio.currentTime;
   function note(from,to,duration,amount,type='sine',delay=0){
     const osc=audio.createOscillator(),env=audio.createGain();
@@ -72,11 +60,9 @@ function sound(id,combo=1){
   }
   if(id==='lock')note(960,1380,.16,.19);
   if(id==='select')note(500,850,.13,.17);
-  if(id==='fire')effect('ignition',.55,.94+Math.random()*.1);
   if(id==='alert'){note(850,750,.21,.2,'square');note(850,750,.21,.2,'square',.24)}
   if(id==='hit')note(150,44,.18,.37,'triangle');
   if(id==='damage'||id==='kill'){
-    effect('impact',id==='damage'?.67:.53,.86+Math.random()*.28);
     if(id==='kill')note(min(1600,420*1.2**combo),880,.36,.25,'sine',.11);
   }
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
@@ -112,15 +98,14 @@ function transition(next){
   $('inspection').hidden=next!=='inspect';
   if(game&&next!=='inspect')game.orbit=null;
   if(next==='play'&&!muted){engine.volume=.52;playClip(engine)}
-  else{engine.pause();machine.pause()}
-  if(next==='paused'||next==='menu'){
-    for(const pool of Object.values(samples))for(const clip of pool)clip.pause();
-  }
+  else engine.pause();
+  if(['paused','menu','inspect'].includes(next))combat?.stop();
   if(motor)motor.gain.gain.setTargetAtTime(next==='play'?.145:0,audio.currentTime,.05);
 }
 function start(i){
   unlock();
   select(i);
+  combat?.stop();
   game=new Sortie(i,sound,chosen);
   lag=0;budget.reset();outro=0;setQuality(1);
   transition('play');
@@ -211,6 +196,25 @@ function turntable(now){
   bay.classList.toggle('flat',!active);
   if(!active)silhouette(ctx,plane,x,y,r*.0086);
 }
+let sensitivity=.65;
+try{
+  const saved=Number(localStorage.getItem('sky.sensitivity'));
+  if(saved>=.3&&saved<=1)sensitivity=saved;
+}catch{}
+function sensitivityControl(){
+  const label=document.createElement('label');
+  label.className='sensitivity';
+  label.innerHTML='<span>操縦感度</span><input type="range" min="30" max="100" step="5" aria-label="操縦感度"><output></output>';
+  const slider=label.querySelector('input'),readout=label.querySelector('output');
+  slider.value=Math.round(sensitivity*100);
+  readout.textContent=slider.value+'%';
+  slider.oninput=()=>{
+    sensitivity=slider.value/100;
+    readout.textContent=slider.value+'%';
+    try{localStorage.setItem('sky.sensitivity',String(sensitivity))}catch{}
+  };
+  $('info').prepend(label);
+}
 function help(){
   transition('help');
   show('FLIGHT MANUAL','操作方法',
@@ -219,14 +223,16 @@ function help(){
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
     row('機関銃','F / 右クリック')+
     row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
-    '<p>左パッドで操縦し、右側のボタンで攻撃・加減速。加減速を離すと巡航に戻ります。水色は味方、金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
+    '<p>減速を押しながら上下操作で機首を微調整。上下操作を離すとその角度を保ちます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル。</p><p>左パッドで操縦し、右側のボタンで攻撃・加減速。加減速を離すと巡航に戻ります。水色は味方、金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['閉じる',home]]);
+  sensitivityControl();
 }
 function pause(){
   if(mode==='paused'||mode==='inspect'){transition('play');unlock();return}
   if(mode!=='play')return;
   transition('paused');
   show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['作戦選択へ',home]]);
+  sensitivityControl();
 }
 function inspect(){
   if(!renderWorld||!game||!['play','paused'].includes(mode))return;
@@ -253,7 +259,8 @@ $('farther').onclick=()=>distanceBy(3);
 $('return-flight').onclick=pause;
 function toggleAudio(){
   muted=!muted;unlock();
-  for(const pool of Object.values(samples))for(const clip of pool)clip.muted=muted;
+  engine.muted=muted;
+  if(muted)combat?.stop();
   $('sound').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').setAttribute('aria-pressed',String(!muted));
   if(mode==='paused')$('actions').children[2].textContent='音声を'+(muted?'オン':'オフ');
@@ -275,6 +282,7 @@ $('pause').onclick=pause;
 panel.oncancel=e=>{e.preventDefault();if(mode==='paused')pause();else home()};
 window.addEventListener('keydown',e=>{
   const k=e.code;
+  if((mode==='paused'||mode==='help')&&e.target.type==='range'&&!['KeyP','KeyR'].includes(k))return;
   if((mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))||(e.repeat&&k==='Space'&&game))e.preventDefault();
   if(mode==='hangar'){
     if(k==='Escape')home();
@@ -292,6 +300,7 @@ window.addEventListener('keydown',e=>{
   if(mode!=='play')return;
   if(k==='Escape'){pause();return}
   if(k==='KeyM'){mouse=!mouse;resetInput();return}
+  if(k==='Space'||k==='KeyF')unlock();
   if(k==='Space')tapMissile=true;
   if(k==='KeyF')tapGun=true;
   keys.add(k);
@@ -306,12 +315,12 @@ flight.onpointermove=e=>{
     firing=!!(e.buttons&1);gunning=!!(e.buttons&2);
   }
   if(!mouse||e.pointerType!=='mouse')return;
-  steerX=clamp((e.clientX-width/2)/(width*.35),-1,1);
-  steerY=clamp((height/2-e.clientY)/(height*.35),-1,1);
+  steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);
+  steerY=clamp((height/2-e.clientY)/(height*.46),-1,1);
 };
 flight.onpointerdown=e=>{
   if(e.target===flight&&[0,2].includes(e.button)&&e.pointerType==='mouse'){
-    flight.setPointerCapture(e.pointerId);firing=e.button===0;gunning=e.button===2;
+    unlock();flight.setPointerCapture(e.pointerId);firing=e.button===0;gunning=e.button===2;
     if(firing)tapMissile=true;
     if(gunning)tapGun=true;
   }
@@ -321,6 +330,7 @@ flight.onlostpointercapture=e=>{if(e.target===flight)firing=gunning=false};
 function control(id,move,release){
   const el=$(id);
   el.onpointerdown=e=>{
+    if(id==='fire'||id==='gun')unlock();
     if(id==='fire')tapMissile=true;
     if(id==='gun')tapGun=true;
     el.setPointerCapture(e.pointerId);move(e);
@@ -335,19 +345,22 @@ control('brake',()=>braking=true,()=>braking=false);
 control('stick',e=>{
   const box=$('stick').getBoundingClientRect(),r=box.width*.5;
   const x=(e.clientX-box.x-r)/r,y=(e.clientY-box.y-r)/r;
-  const mag=max(.68,hypot(x,y));
+  const mag=max(1,hypot(x,y));
   steerX=x/mag;steerY=-y/mag;
   $('stick').firstElementChild.style.transform='translate('+steerX*r*.55+'px,'+(-steerY*r*.55)+'px)';
 },()=>{steerX=steerY=0;$('stick').firstElementChild.style.transform=''});
 function controls(){
+  const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard');
+  const axis=i=>pad?.axes[i]||0,button=i=>!!pad?.buttons[i]?.pressed;
   const down=(...ids)=>Number(ids.some(k=>keys.has(k)));
   return {
-    x:clamp(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+steerX,-1,1),
-    y:clamp(down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+steerY,-1,1),
+    sensitivity,
+    x:clamp(axis(0)+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+steerX,-1,1),
+    y:clamp(-axis(1)+down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+steerY,-1,1),
     fine:down('KeyE')-down('KeyQ'),
-    thrust:(boosting?1:down('ShiftLeft','ShiftRight'))-(braking?1:down('KeyZ','ControlLeft','ControlRight')),
-    fire:!!(down('Space')||firing||tapMissile),
-    gun:!!(down('KeyF')||gunning||tapGun)
+    thrust:(boosting||button(7)?1:down('ShiftLeft','ShiftRight'))-(braking||button(6)?1:down('KeyZ','ControlLeft','ControlRight')),
+    fire:!!(button(1)||down('Space')||firing||tapMissile),
+    gun:!!(button(0)||down('KeyF')||gunning||tapGun)
   };
 }
 const budget=new FrameBudget();

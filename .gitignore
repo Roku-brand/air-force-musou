@@ -12,3 +12,4 @@ Desktop.ini
 # Local OS files
 .DS_Store
 node_modules/
+.sound-sources/

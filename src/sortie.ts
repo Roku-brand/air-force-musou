@@ -1,4 +1,4 @@
-import {PI,abs,cos,sin,max,min,hypot,clamp,vec,add,sub,norm,len,forward,dot,aimAngle,closest,wrap} from './math.ts';
+import {PI,sqrt,abs,cos,sin,max,min,hypot,clamp,vec,add,sub,norm,len,forward,dot,aimAngle,closest,wrap} from './math.ts';
 import {scenery,landscape} from './terrain.ts';
 import {advanceFlight,approach} from './physics.ts';
 import type {Aircraft,Vec,Player,Unit,Target,Shot,Trail,Wreck,Spark,PilotInput,SoundCue} from './types.ts';
@@ -40,6 +40,8 @@ export class Sortie {
   time:number;combo:number;best:number;kills:number;next:number;safe:number;refill:number;flash:number;last:number;
   assists:number;turn:number;pitchRate:number;warning:number;camYaw:number;camPitch:number;camRoll:number;
   heat:number;gunDelay:number;boost:number;kick:number;hot:boolean;
+  precision=false; pitchHold=0; elevatorTime=0;
+  lockedBy:Unit[]=[];nextThreat=0;
   scanAt=0;clearance=Infinity;stall=0;
   orbit?:{yaw:number;pitch:number;distance:number}|null;
   constructor(level:number,sound:SoundCue=()=>{},plane=aircraft[0]){
@@ -96,7 +98,7 @@ export class Sortie {
       [[-410,347,1280],[270,319,1670],[-920,340,2240],[920,277,2510]]
     ][level];
     formation.forEach(([x,y,z],i)=>{
-      enemy('jet','敵戦闘機 0'+(i+1),x,y,z);
+      enemy('jet','敵戦闘機 0'+(i+1),x,y,z,2);
       this.entities.at(-1)!.yaw=PI+(i%2?.55:-.55);
     });
     const sites=[[[-1240,1980],[1490,2390]],[[260,1540],[1300,1730]],[[-730,1610],[430,1720],[-1220,3030],[-2040,2800]],[],[[-407,2040,94],[286,2170,119],[239,3000,149]]][level];
@@ -127,16 +129,31 @@ export class Sortie {
     this.target=this.acquire();
   }
   acquire(){
-    const p=this.player,f=forward(p.yaw,p.pitch);
-    let pick=null,score=-Infinity;
+    const muzzle=this.muzzle(),f=forward(this.player.yaw,this.player.pitch);
+    let pick:Unit|null=null,score=Infinity;
     for(const e of this.entities){
-      const d=sub(e,p),r=len(d),a=dot(f,d)/r;
-      if(!e.hp||r>rules.range||a<.84)continue;
-      const inbound=this.shots.filter(s=>s.target===e).length;
-      const s=a-r*.000027+(e===this.target?.018:0)+(e.primary?.026:0)-(inbound>=e.hp?.17:0);
-      if(s>score){score=s;pick=e}
+      if(!e.hp)continue;
+      const d=sub(e,muzzle),r=len(d);
+      if(r>rules.range||r<2)continue;
+      const cosine=dot(f,d)/r;
+      // Small, centre-weighted lock cone. No preference for a boss or a
+      // different target just because a previous missile is still in flight.
+      const cone=this.precision?14:10;
+      if(cosine<cos((cone+(e===this.target?1:0))*PI/180))continue;
+      const cost=1-cosine+r*.00000048-(e===this.target?.00065:0);
+      if(cost>=score)continue;
+      if(!this.visible(muzzle,e))continue;
+      score=cost;pick=e;
     }
     return pick;
+  }
+  visible(a:Vec,b:Vec){
+    const d=sub(b,a),n=Math.ceil(len(d)/28);
+    for(let i=1;i<n;i++){
+      const q=add(a,d,i/n);
+      if(q.y<=this.heightAt(q.x,q.z))return false;
+    }
+    return true;
   }
   burst(pos:Vec,count:number,size:number,color:string){
     for(let i=0;i<count;i++){
@@ -148,9 +165,10 @@ export class Sortie {
     e.hp=max(0,e.hp-damage);
     e.hit=.23;
     this.burst(e,e.hp?6:26,e.hp?7:23,'#ffae39');
-    if(e.hp){this.sound('hit');return}
+    if(e.hp){if(byPlayer)this.sound('hit');return}
     this.wrecks.push({...e,age:0,smoke:0});
     if(!byPlayer){
+      this.sound('distantHit',1,e);
       if(!e.ally)this.assists++;
       return;
     }
@@ -164,20 +182,36 @@ export class Sortie {
     const p=this.player;
     return add(add(p,forward(p.yaw,p.pitch),min(5,this.plane.nose*.77)),forward(p.yaw+PI/2),1.2);
   }
-  gunSolution(){
-    const p=this.player,f=forward(p.yaw,p.pitch);
-    let best=.987,dir=f;
-    for(const e of this.entities){
-      if(!e.hp)continue;
-      const offset=sub(e,p),range=len(offset);
-      if(range>rules.gunRange)continue;
-      const line=dot(norm(offset),f);
-      if(line<=best)continue;
-      best=line;
-      const lead=e.type==='jet'?add(offset,forward(e.yaw),92*range/rules.gunSpeed):offset;
-      dir=norm(lead);
+  aim(){
+    const from=this.muzzle(),p=this.player,f=forward(p.yaw,p.pitch);
+    const target=this.target;
+    if(target?.hp){
+      const offset=sub(target,from),range=len(offset);
+      if(range<=rules.gunRange&&dot(offset,f)>range*cos((this.precision?8:5.8)*PI/180)){
+        // Intercept using the velocity actually flown by this unit, including climb.
+        const velocity=target.velocity||vec();
+        const vv=rules.gunSpeed**2-dot(velocity,velocity),dv=dot(offset,velocity);
+        const time=(dv+sqrt(dv*dv+vv*range*range))/vv;
+        const point=add(target,velocity,time);
+        if(time*rules.gunSpeed<=rules.gunRange&&this.visible(from,point)){
+          return {from,point,dir:norm(sub(point,from)),assisted:true};
+        }
+      }
     }
-    return dir;
+    // Unlocked weapons converge at the same sight point, including shallow
+    // dives where the ground is much nearer than the maximum range.
+    let distance=rules.gunRange;
+    for(let d=12;d<distance;d+=18){
+      const q=add(from,f,d);
+      if(q.y>this.heightAt(q.x,q.z))continue;
+      let lo=max(0,d-18),hi=d;
+      for(let i=0;i<7;i++){
+        const mid=(lo+hi)*.5,probe=add(from,f,mid);
+        if(probe.y>this.heightAt(probe.x,probe.z))lo=mid;else hi=mid;
+      }
+      distance=hi;
+    }
+    return {from,point:add(from,f,distance),dir:f,assisted:false};
   }
   cannon(dt:number,pressed=false){
     this.gunDelay-=dt;
@@ -192,17 +226,48 @@ export class Sortie {
     this.kick=1;
     this.heat=min(1,this.heat+.019);
     if(this.heat>=1)this.hot=true;
-    const pos=this.muzzle(),dir=this.gunSolution();
+    const {from:pos,dir}=this.aim();
     this.shots.push({pos,dir,kind:'cannon',smoke:0,speed:rules.gunSpeed,life:rules.gunRange/rules.gunSpeed});
     this.sound('cannon');
   }
-  launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'){
+  launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'|'airMissile'){
     const player=kind==='fox',p=this.player;
     const pos=player?add(p,forward(p.yaw+PI/2),(p.ammo%2?1:-1)*min(9,this.plane.tip[0]*.8)):vec(from.x,from.y+4,from.z);
-    const dir=player?forward(p.yaw,p.pitch):norm(sub(target!,pos));
-    this.shots.push({pos,dir,target,kind,speed:player?565:kind==='gun'?395:248,life:player?5:7,smoke:0});
+    const dir=norm(sub(target??this.aim().point,pos));
+    this.shots.push({pos,dir,target,kind,speed:player?565:kind==='gun'?395:kind==='airMissile'?265:248,life:player?5:7,smoke:0});
+  }
+  maneuver(e:Unit,i:number,target:Target,dist:number,dt:number){
+    const side=i%2===0?1:-1,phase=(this.time+i*3.3)%19;
+    const breaking=dist<240||e.hit>.19||this.shots.some(s=>s.target===e&&len(sub(s.pos,e))<310);
+    if(breaking&&this.time>(e.breakUntil||0)+2){
+      e.breakUntil=this.time+3.5+i%3*.6;
+      e.escapeYaw=e.yaw+side*(.64+i%3*.32);
+    }
+    const away=(e.breakUntil||0)>this.time;
+    const flank=phase>9&&phase<15&&dist<1560;
+    const chase=aimAngle(e,target);
+    let heading=chase+side*(flank?1.08:.12)*sin(phase*.73);
+    if(away)heading=e.escapeYaw??chase;
+    if(dist>2100)heading=chase;
+    const rate=away?1.02:flank?.8:.63;
+    const turn=clamp(wrap(heading-e.yaw)/dt,-rate,rate);
+    e.bank=approach(dt,e.bank||0,turn*1.08,3);
+    e.yaw+=turn*dt;
+    const speed=e.ally?clamp(this.player.speed+(len(sub(e,target))-200)*.04,85,166):
+      away?174:flank?143:dist>1750?163:108+i%3*10;
+    e.speed=approach(dt,e.speed??100,speed,1.45);
+    const altitude=clamp(target.y+sin(phase*.45+i)*92+(flank?146:0)+(away?side*135:0),68,715);
+    const ground=this.heightAt(e.x+sin(e.yaw)*96,e.z+cos(e.yaw)*96);
+    const climb=clamp((max(ground+68,altitude)-e.y)*.51,-48,63);
+    const old=vec(e.x,e.y,e.z);
+    const horizontal=sqrt(max(0,e.speed**2-climb**2));
+    e.x+=sin(e.yaw)*horizontal*dt;e.z+=cos(e.yaw)*horizontal*dt;
+    e.y=max(e.y+dt*climb,this.heightAt(e.x,e.z)+32);
+    e.pitch=approach(dt,e.pitch||0,Math.atan2(climb,horizontal),3.5);
+    e.velocity=vec((e.x-old.x)/dt,climb,(e.z-old.z)/dt);
   }
   squadron(dt:number){
+    this.lockedBy.length=0;
     const p=this.player;
     for(const [i,e] of this.units.entries()){
       if(!e.hp||e.type==='hq')continue;
@@ -212,13 +277,15 @@ export class Sortie {
       const opponents=e.ally?this.entities:this.allies;
       if(ship&&this.carrier){
         // The fleets close on one another and exchange long-range salvos.
-        e.z+=(e.ally?1:-1)*dt*(this.time<54?10:0);
+        e.velocity=vec(0,0,(e.ally?1:-1)*(this.time<54?10:0));
+        e.z+=e.velocity.z*dt;
         e.salvo=(e.salvo??(3+i%4*1.45))-dt;
         if(e.salvo<=0){
           const fleet=opponents.filter(o=>o.hp&&o.type==='ship');
           const flagship=e.ally?this.boss:this.carrier;
           const target=(e.volley||0)%2===1?flagship:fleet[i%fleet.length];
           if(target?.hp){
+            this.sound('salvo',1,e);
             const pos=vec(e.x,e.y+18,e.z);
             this.shots.push({pos,dir:norm(sub(target,pos)),kind:'naval',ally:e.ally,
               target,speed:205,life:22,smoke:0});
@@ -239,37 +306,42 @@ export class Sortie {
         const side=this.allies.indexOf(e)===0?-1:1;
         target=add(add(p,forward(p.yaw),65),forward(p.yaw+PI/2),side*72);
       }
-      if(e.type==='jet'){
-        if(dist<184)e.breakUntil=this.time+2.3;
-        const away=(e.breakUntil||0)>this.time;
-        const heading=away?e.yaw+.16:aimAngle(e,target)+.26*sin(this.time+i);
-        const turn=clamp(wrap(heading-e.yaw)/dt,-.72,.72);
-        e.bank=(e.bank||0)+(turn*1.3-(e.bank||0))*dt*3;
-        e.yaw+=turn*dt;
-        const speed=e.ally?clamp(p.speed+(len(sub(e,target))-200)*.04,85,158):92;
-        e.x+=sin(e.yaw)*speed*dt;
-        e.z+=cos(e.yaw)*speed*dt;
-        e.y+=clamp((target.y-e.y)*.29+cos(this.time*.6+i)*12,-32,32)*dt;
-        e.y=max(e.y,this.heightAt(e.x,e.z)+32);
-      }
+      if(e.type==='jet')this.maneuver(e,i,target,dist,dt);
       const signature=target===p?this.plane.signature||1:1;
+      if(e.type==='jet'&&!e.ally){
+        const aimed=target===p&&dist<1470*signature&&dist>210&&e.cd<1.55&&
+          dot(norm(sub(p,e)),forward(e.yaw,e.pitch))>.86&&this.visible(e,p);
+        e.tracking=aimed?(e.tracking||0)+dt:0;
+        if(e.tracking>.22)this.lockedBy.push(e);
+        if(e.tracking>=1.45&&e.cd<=0){
+          this.launch(e,p,'airMissile');this.sound('launch',1,e);
+          e.tracking=0;e.cd=12+i%4;
+          continue;
+        }
+        if(aimed)continue;
+      }
       if(e.cd>0||dist>1350*signature||dist<130)continue;
       if(ship&&!e.ally&&this.carrier&&dist>980)continue;
       if(e.type==='jet'&&abs(wrap(e.yaw-aimAngle(e,target)))>.62)continue;
       e.cd=(ship?10:7)+(i%4)*1.3;
       if(e.type==='sam'){
-        this.launch(e,target,'sam');
+        this.launch(e,target,'sam');this.sound('launch',1,e);
         if(target===p)this.sound('alert');
       }else if(e.ally){
+        this.sound('launch',1,e);
         this.shots.push({pos:vec(e.x,e.y+6,e.z),dir:norm(sub(target,e)),kind:'support',
           ally:true,target,speed:374,life:5,smoke:0});
       }else{
+        this.sound(ship?'shipGun':'airGun',1,e);
         for(let j=-1;j<=1;j++){
           const lead=add(target,forward(target.yaw??0,target.pitch),max(0,dist/480*(target.speed||110)+j*55));
           lead.y+=j*12;
           this.launch(e,lead,'gun');
         }
       }
+    }
+    if(this.lockedBy.length&&this.time>=this.nextThreat){
+      this.sound('threat');this.nextThreat=this.time+1.16;
     }
   }
   projectiles(dt:number){
@@ -280,7 +352,7 @@ export class Sortie {
       const missile=s.kind!=='gun'&&s.kind!=='cannon';
       if(missile&&s.target?.hp){
         const toward=norm(sub(s.target,old));
-        const turn=mine?12:s.kind==='sam'?1.18:4;
+        const turn=mine?14:s.kind==='sam'?.76:s.kind==='airMissile'?.60:4;
         s.dir=norm(add(s.dir,sub(toward,s.dir),min(1,turn*dt)));
       }
       s.pos=add(old,s.dir,dt*s.speed);
@@ -306,7 +378,10 @@ export class Sortie {
           this.sound('damage');
         }
       }
-      if(s.pos.y<=this.heightAt(s.pos.x,s.pos.z))s.life=0;
+      if(s.life>0&&s.pos.y<=this.heightAt(s.pos.x,s.pos.z)){
+        s.life=0;
+        if(mine)this.burst(s.pos,missile?16:3,missile?13:3,s.pos.y<=0?'#b3edff':'#ffaa53');
+      }
     }
     this.shots=this.shots.filter(s=>s.life>0);
     this.trails=this.trails.filter(t=>(t.life-=dt)>0);
@@ -393,8 +468,8 @@ export class Sortie {
     this.warning=max(0,this.warning-dt);
     this.contact(dir);
     if(this.result)return;
-    this.camYaw=approach(dt,this.camYaw,p.yaw,10);
-    this.camPitch=approach(dt,this.camPitch,p.pitch,11);
+    this.camYaw=approach(dt,this.camYaw,p.yaw,this.precision?17:13);
+    this.camPitch=approach(dt,this.camPitch,p.pitch,this.precision?20:14);
     this.camRoll=approach(dt,this.camRoll,p.roll*.43,6);
     this.safe-=dt;this.flash-=dt;this.next-=dt;
     if(p.ammo<rules.ammo){

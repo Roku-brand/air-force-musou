@@ -179,3 +179,6 @@ nav{font-size:12px}
   #air-data .kicker{font-size:10px}
   #air-stats .row{padding:.13em 0}
 }
+.sensitivity{display:flex;align-items:center;gap:12px;margin:12px 0;color:#fff;font-size:14px}
+.sensitivity input{accent-color:var(--gold);flex:1;min-width:65px;cursor:pointer;height:30px}
+.sensitivity output{color:var(--gold);font-weight:bold;min-width:3em;text-align:right}
