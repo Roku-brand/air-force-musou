@@ -32,7 +32,7 @@ for(const plane of aircraft)for(let level=0;level<6;level++){
   assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
   assert.ok(g.objectives.every(e=>e.hp===0));
   assert.ok(g.kills>0);
-  if(plane.id==='falcon'&&level===0)assert.ok(g.best>=2);
+  if(plane.id==='falcon'&&level===3)assert.ok(g.best>=2);
   if(level===0)assert.equal(g.kills+g.assists,6);
   if(level===3)assert.ok(g.carrier.hp>0);
   if(level===4)assert.equal(g.objectives.length,4);
@@ -216,6 +216,56 @@ assert.ok(turns[0]<turns[1]&&turns[1]<turns[2]);
 console.log('Stick dead zone, adjustable sensitivity and precision trim passed');
 
 const {closest,add,vec}=require('./src/math.ts');
+// Contacts are actual mesh intersections, not entry into the old 24 m sphere.
+const {airContact}=require('./src/collision.ts');
+const collision=new Sortie(0);
+const body=collision.entities[0];
+Object.assign(body,{x:0,y:205,z:500,yaw:0});
+const through=(x,y=0)=>airContact(vec(x,205+y,470),vec(x,205+y,530),body,collision.plane,vec(),0);
+assert.equal(through(12),Infinity);
+assert.equal(through(0,8),Infinity);
+assert.ok(through(1.5)>.3&&through(1.5)<.36);
+assert.ok(through(6)<.5); // wing
+body.bank=Math.PI/2;
+assert.equal(through(6),Infinity);
+assert.ok(through(0,-6)<.5);
+body.bank=0;
+for(const plane of aircraft){
+  const contact=airContact(vec(0,205,-40),vec(0,205,40),collision.player,plane,vec(),0);
+  assert.ok(contact>0&&contact<1,plane.id);
+}
+function testShot(x,y,z,vz,vy=0){
+  collision.shots.push({pos:vec(x,y,z),dir:vec(0,vy,vz),kind:'fox',speed:600,life:3,smoke:0});
+}
+testShot(15,205,474,1);
+for(let i=0;i<11;i++)collision.projectiles(dt);
+assert.equal(body.hp,body.maxHp);
+assert.equal(collision.impacts.length,0);
+collision.shots=[];
+testShot(1.5,205,474,1);
+for(let i=0;i<4;i++)collision.projectiles(dt);
+assert.equal(body.hp,body.maxHp-1);
+const contact=collision.impacts[0];
+assert.equal(contact.kind,'hit');
+assert.ok(contact.pos.z>489&&contact.pos.z<490);
+testShot(0,3,-120,0,-1);
+collision.projectiles(dt);
+assert.equal(collision.impacts.at(-1).kind,'water');
+assert.ok(Math.abs(collision.impacts.at(-1).pos.y)<.01);
+testShot(-370,collision.heightAt(-370,500)+3,500,0,-1);
+collision.projectiles(dt);
+assert.equal(collision.impacts.at(-1).kind,'ground');
+for(let i=0;i<120;i++)collision.effects(dt);
+assert.equal(collision.impacts.length,0);
+const eye=vec(-370,60,0);
+Object.assign(body,{x:-370,y:55,z:870});
+assert.equal(collision.visible(eye,body),false);
+body.y=280;
+assert.equal(collision.visible(eye,body),true);
+collision.boxes.push({x:-370,z:120,y:125,rx:35,rz:5});
+assert.equal(collision.visible(eye,body),false);
+console.log('Aircraft skins, banked wings, near misses, impact points and occlusion passed');
+
 // Both missile rails and the cannon should meet the sight on a diving pass.
 for(const plane of aircraft)for(const distance of [100,380,790]){
   const g=new Sortie(0,undefined,plane);

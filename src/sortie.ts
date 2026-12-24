@@ -1,7 +1,8 @@
 import {park,tryLanding,deckFlight,launchWing,manageCarrier,type DeckPhase} from './carrier.ts';
 import {baseTargets,raidSAM} from './raid.ts';
 import {PI,sqrt,abs,cos,sin,max,min,hypot,clamp,vec,add,sub,norm,len,forward,dot,aimAngle,closest,wrap} from './math.ts';
-import {scenery,landscape} from './terrain.ts';
+import {airContact,sceneryContact,structureContact} from './collision.ts';
+import {scenery,landscape,terrainClear} from './terrain.ts';
 import {advanceFlight,approach} from './physics.ts';
 import type {Aircraft,Vec,Player,Unit,Target,Shot,Trail,Wreck,Spark,PilotInput,SoundCue} from './types.ts';
 export const missions = [
@@ -36,6 +37,7 @@ export const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:
 export class Sortie {
   deck:DeckPhase=null;deckHeld=false;deckTime=0;
   enemyCarrier?:Unit;
+  impacts:{pos:Vec;age:number;mine:boolean;kind:'hit'|'kill'|'water'|'ground'}[]=[];
   smokeAt=0;smoke:{pos:Vec;size:number;age:number;life:number;drift:number}[]=[];
   plane:Aircraft;level:number;sky:number;sound:SoundCue;player:Player;
   entities:Unit[];allies:Unit[];units:Unit[];ships:Unit[];objectives:Unit[];
@@ -178,11 +180,19 @@ export class Sortie {
     }
     return pick;
   }
-  visible(a:Vec,b:Vec){
-    const d=sub(b,a),n=Math.ceil(len(d)/28);
-    for(let i=1;i<n;i++){
-      const q=add(a,d,i/n);
-      if(q.y<=this.heightAt(q.x,q.z))return false;
+  visible(a:Vec,b:Vec,ignore:Vec=b){
+    if(this.heightAt===this.terrain.heightAt){
+      if(!terrainClear(this.terrain,a,b))return false;
+    }else{
+      const d=sub(b,a),n=Math.ceil(len(d)/5);
+      for(let i=1;i<n;i++){
+        const q=add(a,d,i/n);
+        if(q.y<=this.heightAt(q.x,q.z))return false;
+      }
+    }
+    if(sceneryContact(a,b,this.boxes)<.99999)return false;
+    for(const e of this.units){
+      if(e.hp&&e.type!=='jet'&&e!==a&&e!==ignore&&structureContact(a,b,e)<.99999)return false;
     }
     return true;
   }
@@ -192,11 +202,11 @@ export class Sortie {
       this.sparks.push({pos:vec(pos.x,pos.y,pos.z),v:vec(r()-.5,r()-.32,r()-.5),life:.36+r()*.86,size:size*(.3+r()),color:i%3?color:'#343841'});
     }
   }
-  hit(e:Unit,damage=rules.damage,byPlayer=true){
+  hit(e:Unit,damage=rules.damage,byPlayer=true,pos:Vec=e){
     e.damagedAt=this.time;
     e.hp=max(0,e.hp-damage);
     e.hit=.23;
-    this.burst(e,e.hp?6:26,e.hp?7:23,'#ffae39');
+    this.burst(pos,e.hp?6:26,e.hp?7:23,'#ffae39');
     if(e.hp){if(byPlayer)this.sound('hit');return}
     this.wrecks.push({...e,age:0,smoke:0});
     if(!byPlayer){
@@ -225,7 +235,7 @@ export class Sortie {
         const vv=rules.gunSpeed**2-dot(velocity,velocity),dv=dot(offset,velocity);
         const time=(dv+sqrt(dv*dv+vv*range*range))/vv;
         const point=add(target,velocity,time);
-        if(time*rules.gunSpeed<=rules.gunRange&&this.visible(from,point)){
+        if(time*rules.gunSpeed<=rules.gunRange&&this.visible(from,point,target)){
           return {from,point,dir:norm(sub(point,from)),assisted:true};
         }
       }
@@ -436,14 +446,22 @@ export class Sortie {
       s.target=this.decoys.reduce((best,d)=>len(sub(d,s.pos))<len(sub(best,s.pos))?d:best);
     }
   }
-  projectiles(dt:number){
+  projectiles(dt:number,playerDelta=vec()){
     const p=this.player;
     for(const s of this.shots){
       const old=s.pos;
       const mine=s.kind==='fox'||s.kind==='cannon';
       const missile=s.kind!=='gun'&&s.kind!=='cannon';
       if(missile&&s.target?.hp){
-        const toward=norm(sub(s.target,old));
+        let goal:Vec=s.target;
+        if(mine&&'velocity' in s.target){
+          const v=(s.target as Unit).velocity;
+          if(v){
+            const d=sub(goal,old),dv=dot(d,v),vv=s.speed*s.speed-dot(v,v);
+            if(vv>0)goal=add(goal,v,max(0,(dv+sqrt(dv*dv+vv*dot(d,d)))/vv-dt));
+          }
+        }
+        const toward=norm(sub(goal,old));
         const turn=mine?14:s.kind==='sam'?.76:s.kind==='airMissile'?.60:4;
         s.dir=norm(add(s.dir,sub(toward,s.dir),min(1,turn*dt)));
       }
@@ -459,16 +477,41 @@ export class Sortie {
         this.burst(s.pos,12,9,'#ffbd66');s.life=0;continue;
       }
       const targets=mine||s.ally?this.entities:this.allies;
-      for(const e of targets){
-        if(!e.hp||closest(old,s.pos,e)>=e.r)continue;
-        let damage=s.kind==='cannon'||s.kind==='gun'?rules.gunDamage:rules.damage;
-        if(s.kind==='cannon'&&this.plane.id==='zero')damage*=2;
-        if(s.kind==='fox'&&this.plane.id==='b2'&&e.type!=='jet')damage*=2;
-        this.hit(e,damage,mine);
-        s.life=0;break;
+      let first=sceneryContact(old,s.pos,this.boxes);
+      let victim:Unit|Player|null=null;
+      let surface:'water'|'ground'='ground';
+      if(s.pos.y<=this.heightAt(s.pos.x,s.pos.z)){
+        let lo=0,hi=1;
+        const step=sub(s.pos,old);
+        for(let i=0;i<10;i++){
+          const t=(lo+hi)*.5,q=add(old,step,t);
+          if(q.y>this.heightAt(q.x,q.z))lo=t;else hi=t;
+        }
+        if(hi<first){
+          first=hi;
+          if(old.y+step.y*hi<=.001)surface='water';
+        }
       }
-      if(!mine&&!s.ally&&this.deck!=='landed'&&this.deck!=='launch'&&s.life>0&&closest(old,s.pos,p)<(s.kind==='gun'?13:23)){
-        s.life=0;
+      for(const e of targets){
+        if(!e.hp)continue;
+        if(e.type==='jet'&&closest(old,s.pos,e)>e.r+dt*(e.speed||0))continue;
+        const t=e.type==='jet'?airContact(old,s.pos,e,this.plane,
+          e.velocity?add(vec(),e.velocity,dt):vec(),this.time):structureContact(old,s.pos,e);
+        if(t<first){victim=e;first=t}
+      }
+      if(!mine&&!s.ally&&this.deck!=='landed'&&this.deck!=='launch'){
+        const t=airContact(old,s.pos,p,this.plane,playerDelta,this.time);
+        if(t<first){victim=p;first=t}
+      }
+      if(first===Infinity)continue;
+      s.life=0;
+      const pos=add(old,sub(s.pos,old),first);
+      if(victim&&'type' in victim){
+        let damage=missile?rules.damage:rules.gunDamage;
+        if(s.kind==='cannon'&&this.plane.id==='zero')damage*=2;
+        if(s.kind==='fox'&&this.plane.id==='b2'&&victim.type!=='jet')damage*=2;
+        this.hit(victim,damage,mine,pos);
+      }else if(victim){
         if(this.safe<=0){
           const bullet=s.kind==='gun';
           this.safe=bullet?.14:rules.safe;
@@ -476,10 +519,9 @@ export class Sortie {
           this.flash=bullet?.18:.46;
           p.hp=max(0,p.hp-(bullet?rules.gunDamage:rules.damage));
         }
-      }
-      if(s.life>0&&s.pos.y<=this.heightAt(s.pos.x,s.pos.z)){
-        s.life=0;
-        if(mine)this.burst(s.pos,missile?16:3,missile?13:3,s.pos.y<=0?'#b3edff':'#ffaa53');
+      }else if(mine)this.burst(pos,missile?16:3,missile?13:3,surface==='water'?'#b3edff':'#ffaa53');
+      if(missile){
+        this.impacts.push({pos,age:0,mine,kind:victim?(victim.hp?'hit':'kill'):surface});
       }
     }
     this.shots=this.shots.filter(s=>s.life>0);
@@ -487,6 +529,7 @@ export class Sortie {
     this.effects(dt);
   }
   effects(dt:number){
+    this.impacts=this.impacts.filter(hit=>(hit.age+=dt)<.86);
     if(this.time>=this.smokeAt&&!this.result){
       this.smokeAt=this.time+.083;
       const emit=(pos:Vec,size:number,life:number)=>{
@@ -588,6 +631,7 @@ export class Sortie {
   step(dt:number,input:PilotInput){
     if(this.result)return;
     const p=this.player;
+    const before=vec(p.x,p.y,p.z);
     const dir=(this.carrier&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
     if(this.deck==='parked')return;
     this.time+=dt;
@@ -605,7 +649,7 @@ export class Sortie {
     }else this.refill=0;
     this.countermeasures(dt,!!input.flare);
     this.squadron(dt);
-    this.projectiles(dt);
+    this.projectiles(dt,sub(p,before));
     const servicing=this.deck==='landed'||this.deck==='launch';
     const lock=servicing?null:this.acquire();
     if(lock&&lock!==this.target)this.sound('lock');

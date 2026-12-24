@@ -20,6 +20,11 @@ try{
   // Observe real Web Audio starts without replacing decoding or playback.
   function trackInputs(){
     window.voices=[];
+    const print=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(...args){
+      if(this.canvas.id==='sky'&&args[0]==='ミサイル  命中')window.missileHit=true;
+      return print.apply(this,args);
+    };
     const start=AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start=function(...args){
       start.apply(this,args);
@@ -133,6 +138,8 @@ try{
     await page.keyboard.press('Space');
     await page.keyboard.press('f');
     await page.waitForFunction(()=>[.117,.03].every(offset=>window.voices.some(v=>v.offset===offset&&v.state==='running')));
+    await page.waitForFunction(()=>window.missileHit,null,{timeout:20000});
+    console.log('First missile confirmed on HUD');
     await page.keyboard.press('p');
     assert.equal(await sensitivity.inputValue(),'45');
     await sensitivity.fill('65');

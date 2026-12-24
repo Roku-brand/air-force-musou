@@ -85,6 +85,7 @@ function modelFactory(T){
   }
 
   function paintMap(size,draw){
+    if(typeof document==='undefined')return null; // Headless collision geometry needs no textures.
     const sheet=document.createElement('canvas');
     sheet.width=sheet.height=size;
     const c=sheet.getContext('2d');

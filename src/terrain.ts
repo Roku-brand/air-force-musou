@@ -1,10 +1,10 @@
 import {yardObstacles} from './raid.ts';
 import {min,max,hypot,abs,clamp} from './math.ts';
-import type {Unit} from './types.ts';
+import type {Unit,Vec} from './types.ts';
 
 type Height=(x:number,z:number)=>number;
 export interface Tile {
-  x:number;z:number;w:number;width:number;depth:number;h:number;steps:number;
+  x:number;z:number;w:number;width:number;depth:number;h:number;peak:number;steps:number;
   heights:Float32Array;seed:number;base:boolean;fort:boolean;at:Height;
 }
 export interface Terrain {tiles:Tile[];heightAt:Height}
@@ -30,6 +30,7 @@ export function landscape(level:number,entities:Unit[]):Terrain{
     const steps=seed===911?196:fort?168:base?42:w>300?82:54;
     const heights=new Float32Array((steps+1)**2);
     const width=w*2.7,depth=d*2.7;
+    let peak=0;
     for(let i=0;i<heights.length;i++){
       const xx=(i%(steps+1)/steps-.5)*width,zz=(Math.floor(i/(steps+1))/steps-.5)*depth;
       const a=xx/w,b=zz/d;
@@ -66,6 +67,7 @@ export function landscape(level:number,entities:Unit[]):Terrain{
         y=lerp(-18,y,curve(clamp(inlet/54,0,1)));
       }
       heights[i]=max(-18,y);
+      peak=max(peak,heights[i]);
     }
     // Interpolate across the same diagonal as Three.PlaneGeometry.
     const at=(px:number,pz:number)=>{
@@ -76,7 +78,7 @@ export function landscape(level:number,entities:Unit[]):Terrain{
       return s+t<1?heights[a]*(1-s-t)+heights[a+1]*s+heights[b]*t:
         heights[b+1]*(s+t-1)+heights[b]*(1-s)+heights[a+1]*(1-t);
     };
-    tiles.push({x,z,w,width,depth,h,steps,heights,seed,base,fort,at});
+    tiles.push({x,z,w,width,depth,h,peak,steps,heights,seed,base,fort,at});
   }
   const high=level===2;
   for(let i=0;i<(level>=3?15:28);i++){
@@ -145,4 +147,30 @@ export function scenery(level:number){
     }
   }
   return boxes;
+}
+
+// Height is linear within each terrain triangle. Test every crossing of a
+// grid edge (including the diagonal) so thin ridges cannot fall between probes.
+export function terrainClear(terrain:Terrain,a:Vec,b:Vec){
+  if(min(a.y,b.y)<0)return false;
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+  for(const tile of terrain.tiles){
+    const {x,z,width,depth,steps}=tile;
+    if(min(a.y,b.y)>tile.peak||min(a.x,b.x)>x+width/2||max(a.x,b.x)<x-width/2||
+       min(a.z,b.z)>z+depth/2||max(a.z,b.z)<z-depth/2)continue;
+    if(a.y<tile.at(a.x,a.z)||b.y<tile.at(b.x,b.z))return false;
+    const u=((a.x-x)/width+.5)*steps,v=((a.z-z)/depth+.5)*steps;
+    const du=dx*steps/width,dv=dz*steps/depth;
+    function blocked(start:number,delta:number,limit:number){
+      if(!delta)return false;
+      const lo=max(0,Math.ceil(min(start,start+delta))),hi=min(limit,max(start,start+delta));
+      for(let i=lo;i<=hi;i++){
+        const t=(i-start)/delta;
+        if(t>0&&t<1&&a.y+dy*t<=tile.at(a.x+dx*t,a.z+dz*t))return true;
+      }
+      return false;
+    }
+    if(blocked(u,du,steps)||blocked(v,dv,steps)||blocked(u+v,du+dv,steps*2))return false;
+  }
+  return true;
 }

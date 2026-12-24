@@ -7,16 +7,11 @@ type Actor={actor:T.Group;copy:T.Group;proxy?:T.Group;range:number};
 import {model} from './assets.ts';
 import {distantUnit} from './detail.ts';
 import * as T from '../build/three.js';
-import {sin,cos,abs,min,max,PI,add,vec,forward} from './math.ts';
+import {sin,cos,abs,min,max,PI,add,vec,forward,axes} from './math.ts';
 import {portLayout} from './terrain.ts';
 import {modelFactory} from './models.js';
 import {seaAndLand} from './ocean.js';
 // Geometry uses game-space metres: X starboard, Y up, Z forward.
-function axes(yaw:number,pitch=0,roll=0):Basis{
-  const r=forward(yaw+PI/2),u=forward(yaw,pitch+PI/2);
-  const mix=(a:Vec,b:Vec,ca:number,cb:number)=>add(add(vec(),a,ca),b,cb);
-  return [mix(r,u,cos(roll),-sin(roll)),mix(r,u,sin(roll),cos(roll)),forward(yaw,pitch)];
-}
 
 function worldPoint(pos:Vec,basis:Basis,x:number,y:number,z:number){
   return add(add(add(pos,basis[0],x),basis[1],y),basis[2],z);

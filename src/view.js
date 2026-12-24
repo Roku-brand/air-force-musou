@@ -284,6 +284,37 @@ function scene(g,cam){
       c.globalAlpha=1;
     }
   }
+  // A brief hot core and an expanding pressure front stay at the contact
+  // point. The aircraft can fly on independently of the detonation.
+  for(const hit of g.impacts){
+    const q=project(hit.pos),t=hit.age/.56;
+    if(t>=1||q.z<=6||q.x< -100||q.x>w+100||q.y< -100||q.y>h+100)continue;
+    if(!g.visible(cam.eye,{...hit.pos,y:hit.pos.y+.18}))continue;
+    const water=hit.kind==='water',r=clamp(q.s*28,hit.mine?46:12,115);
+    const f=Math.sqrt(t);
+    c.save();c.translate(q.x,q.y);
+    c.globalAlpha=1-t;
+    glow(c,0,0,r*(.65+f),'#fff',water?'#8ee5ffd0':'#ff9a2cde',water?'#39cfff00':'#ff410000');
+    glow(c,0,0,r*(1-t)*.76,'white','#fffedbcc','#ffffff00');
+    c.lineWidth=2.6*(1-t)+.6;c.strokeStyle=water?'#d7fcff':'#ffdf89';
+    c.beginPath();c.ellipse(0,0,r*f,r*f*(water?.27:.93),0,0,PI*2);c.stroke();
+    if(!water){
+      // Hot fragments radiate from the first point of contact.
+      c.lineCap='round';c.lineWidth=1.9*(1-t)+.45;
+      for(let i=0;i<17;i++){
+        const angle=i*2.4,reach=r*f*(.8+(i*7%11)*.091);
+        const x=cos(angle)*reach,y=sin(angle)*reach+t*t*r*.45;
+        c.strokeStyle=i%3?'#ffc55d':'#fff9d4';
+        c.beginPath();c.moveTo(x*(.52+t*.4),y*(.52+t*.4));c.lineTo(x,y);c.stroke();
+      }
+    }else{
+      for(let i=-3;i<=3;i++){
+        const x=i*r*f*.17,y=-r*(1-Math.abs(i)*.18)*Math.sin(t*PI);
+        glow(c,x,y,r*.28,'#fff','#b9ecffcc','#9fecff00');
+      }
+    }
+    c.restore();
+  }
   for(const s of g.sparks){
     const q=project(s.pos);
     if(q.z<=8)continue;
@@ -357,6 +388,8 @@ function instruments(g,cam,touch,mouse){
     if(g.lockedBy.includes(e))ring(a,b,8+sin(g.time*12)*2,red);
     if(decked&&!threat)return;
     if(g.level===5&&range>1900&&!e.primary&&!e.required&&!threat)return;
+    // Keep radar contacts, but never project a marker through solid geometry.
+    if(!g.visible(cam.eye,e))return;
     const q=project(e);
     const x=q.x,y=q.y;
     if(e.ally){
@@ -414,6 +447,26 @@ function instruments(g,cam,touch,mouse){
   ring(ret.x,ret.y,radius,colour);
   c.fillStyle=colour;c.fillRect(ret.x-1.6,ret.y-1.6,3.2,3.2);
   for(const s of [-1,1])c.fillRect(ret.x+(radius+3)*s,ret.y,9*s,2);
+  }
+  const impact=g.impacts.findLast(hit=>hit.mine);
+  if(impact){
+    const kind=impact.kind,confirmed=kind==='hit'||kind==='kill';
+    const colour=kind==='kill'?gold:confirmed?lime:ink;
+    const result={hit:'命中',kill:'撃破',ground:'地表着弾',water:'着水'}[kind];
+    c.save();c.globalAlpha=clamp((.86-impact.age)*4,0,1);
+    label('ミサイル  '+result,cx,cy+(small?72:96),colour,unit+2);
+    if(confirmed&&impact.age<.42&&g.visible(cam.eye,impact.pos)){
+      const q=project(impact.pos);
+      if(q.z>6){
+        const k=9+max(0,.21-impact.age)*108;
+        c.lineWidth=2.6;c.strokeStyle=kind==='kill'?gold:'#fff';c.beginPath();
+        for(const dx of [-1,1])for(const dy of [-1,1]){
+          c.moveTo(q.x+dx*k,q.y+dy*k);c.lineTo(q.x+dx*(k+7),q.y+dy*(k+7));
+        }
+        c.stroke();
+      }
+    }
+    c.restore();
   }
   const left=portrait?14:rx+radarR+13,top=portrait?ry+radarR+21:27;
   label('0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
