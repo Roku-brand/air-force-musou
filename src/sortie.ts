@@ -1,3 +1,5 @@
+import {park,tryLanding,deckFlight,launchWing,manageCarrier,type DeckPhase} from './carrier.ts';
+import {baseTargets,raidSAM} from './raid.ts';
 import {PI,sqrt,abs,cos,sin,max,min,hypot,clamp,vec,add,sub,norm,len,forward,dot,aimAngle,closest,wrap} from './math.ts';
 import {scenery,landscape} from './terrain.ts';
 import {advanceFlight,approach} from './physics.ts';
@@ -7,7 +9,8 @@ export const missions = [
   ['港湾強襲','主艦オケアノスを撃沈'],
   ['山岳司令部','司令本部バスティオンを破壊'],
   ['空母艦隊海戦','味方空母を守り敵空母を撃沈'],
-  ['二〇三高地要塞戦','SAM 3基と山頂司令部を破壊']
+  ['二〇三高地要塞戦','SAM 3基と山頂司令部を破壊'],
+  ['海軍基地奇襲作戦','火薬庫・要塞・司令部を破壊']
 ];
 // Arcade flight envelopes, engine outlets and contact probes in game metres.
 export const aircraft:Aircraft[]=[
@@ -31,6 +34,9 @@ export const powerLevel=(g:Sortie)=>clamp((g.player.speed-g.plane.slow)/(g.plane
 export const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
   flareReload:6,burnTime:.24,gunInterval:1/18,gunSpeed:1150,gunRange:930,gunDamage:.125};
 export class Sortie {
+  deck:DeckPhase=null;deckHeld=false;deckTime=0;
+  enemyCarrier?:Unit;
+  smokeAt=0;smoke:{pos:Vec;size:number;age:number;life:number;drift:number}[]=[];
   plane:Aircraft;level:number;sky:number;sound:SoundCue;player:Player;
   entities:Unit[];allies:Unit[];units:Unit[];ships:Unit[];objectives:Unit[];
   boss?:Unit;carrier?:Unit;target:Unit|null;
@@ -50,7 +56,7 @@ export class Sortie {
   constructor(level:number,sound:SoundCue=()=>{},plane=aircraft[0]){
     this.plane=plane;
     this.level=level;
-    this.sky=[0,1,2,1,0][level];
+    this.sky=[0,1,2,1,0,1][level];
     this.sound=sound;
     this.player={...vec(0,205,0),yaw:0,pitch:0,roll:0,speed:plane.cruise,hp:plane.hp,ammo:rules.ammo};
     this.time=this.combo=this.best=this.kills=this.next=this.safe=this.refill=this.flash=0;
@@ -68,7 +74,8 @@ export class Sortie {
     this.hot=false;
     const enemy=(type:Unit["type"],name:string,x:number,y:number,z:number,hp=1,primary=false)=>{
       const i=this.entities.length;
-      const e={...vec(x,y,z),type,name,hp,maxHp:hp,primary,yaw:PI,cd:4+i*.95,hit:0,r:{jet:24,sam:25,ship:56,hq:70}[type]};
+      hp=Math.round(hp*1.18*8)/8;
+      const e:Unit={...vec(x,y,z),type,name,hp,maxHp:hp,primary,yaw:PI,cd:4+i*.95,hit:0,r:{jet:24,sam:25,ship:56,hq:70}[type]};
       if(type==='sam')e.cd=4+i%3;
       this.entities.push(e);
       if(type==='ship')e.yaw=level===1?-.96:PI;
@@ -93,19 +100,22 @@ export class Sortie {
       enemy('ship','湾岸護衛艦 01',818,12,2260,3);
       enemy('ship','湾岸護衛艦 02',1120,12,2630,3);
     }
+    if(level===5)baseTargets(enemy);
     const formation=[
       [[-80,209,850],[170,245,1100],[-880,160,1510],[1025,220,1790]],
       [[-420,275,1130],[280,215,1020],[1260,250,1960],[420,200,2400]],
       [[-420,280,1050],[390,260,1140],[-950,320,2640],[-1920,315,3270]],
       [[-170,227,1340],[320,247,1460],[-610,288,2180],[640,235,2450],[250,300,2900]],
-      [[-410,347,1280],[270,319,1670],[-920,340,2240],[920,277,2510]]
+      [[-410,347,1280],[270,319,1670],[-920,340,2240],[920,277,2510]],
+      [[-480,204,1640],[620,285,1870],[-990,256,2900],[410,212,2890],[1600,300,2560],[-290,356,3850]]
     ][level];
     formation.forEach(([x,y,z],i)=>{
-      enemy('jet','敵戦闘機 0'+(i+1),x,y,z,2);
+      const jet=enemy('jet','敵戦闘機 0'+(i+1),x,y,z,2);
+      if(level===5)jet.cd=5+i*1.36;
       this.entities.at(-1)!.yaw=PI+(i%2?.55:-.55);
     });
-    const sites=[[[-1240,1980],[1490,2390]],[[260,1540],[1300,1730]],[[-730,1610],[430,1720],[-1220,3030],[-2040,2800]],[],[[-407,2040,94],[286,2170,119],[239,3000,149]]][level];
-    sites.forEach(([x,z,y],i)=>enemy('sam','SAM 0'+(i+1),x,y??(level===2?48:16),z,level===4?2:1));
+    const sites=[[[-1240,1980],[1490,2390]],[[260,1540],[1300,1730]],[[-730,1610],[430,1720],[-1220,3030],[-2040,2800]],[],[[-407,2040,94],[286,2170,119],[239,3000,149]],raidSAM][level];
+    sites.forEach(([x,z,y],i)=>enemy('sam','SAM 0'+(i+1),x,y??(level===2?48:level===5?12:16),z,level===4?2:1));
     this.terrain=landscape(level,this.entities);
     this.heightAt=this.terrain.heightAt;
     for(const e of this.entities){
@@ -119,15 +129,33 @@ export class Sortie {
     };
     ally('jet','僚機 02',-64,this.player.y-10,76,2);
     if(level>=3)ally('jet','僚機 03',72,this.player.y+8,92,2);
+    if(level===5){
+      this.carrier=ally('ship','味方空母 あさひ',0,18,0,24,true);
+      ally('ship','護衛艦 21',-530,12,490,7);
+      ally('ship','護衛艦 22',460,12,580,7);
+      ally('ship','護衛艦 23',810,12,135,7);
+      ally('jet','僚機 04',-175,165,290,2);
+      park(this);
+    }
     if(level===3){
       this.carrier=ally('ship','味方空母 あさひ',-80,18,367,12,true);
       ally('ship','護衛艦 11',-540,12,730,4);
       ally('ship','護衛艦 12',486,12,660,4);
       ally('ship','護衛艦 13',-110,12,990,4);
     }
+    if(this.carrier){
+      this.enemyCarrier=this.entities.find(e=>e.type==='ship'&&e.primary);
+      this.carrier.nextLaunch=6;
+      if(this.enemyCarrier)this.enemyCarrier.nextLaunch=level===5?7:10;
+      for(let j=0;j<(level===5?2:1);j++){
+        const red=enemy('jet','敵艦載機 0'+(j+1),0,25,0,2);
+        const blue=ally('jet','艦載機 1'+(j+1),0,25,0,2);
+        red.hp=blue.hp=0;
+      }
+    }
     this.units=[...this.entities,...this.allies];
     this.ships=this.units.filter(e=>e.type==='ship');
-    this.objectives=this.entities.filter(e=>!this.boss||e.primary||(level===4&&e.type==='sam'));
+    this.objectives=this.entities.filter(e=>level===5?e.required:!this.boss||e.primary||(level===4&&e.type==='sam'));
     if(level===4)for(const e of this.objectives)e.required=true;
     this.target=this.acquire();
   }
@@ -165,6 +193,7 @@ export class Sortie {
     }
   }
   hit(e:Unit,damage=rules.damage,byPlayer=true){
+    e.damagedAt=this.time;
     e.hp=max(0,e.hp-damage);
     e.hit=.23;
     this.burst(e,e.hp?6:26,e.hp?7:23,'#ffae39');
@@ -311,22 +340,28 @@ export class Sortie {
   }
   squadron(dt:number){
     this.lockedBy.length=0;
+    for(const a of [this.carrier,this.enemyCarrier])if(a)manageCarrier(this,a);
     const p=this.player;
     for(const [i,e] of this.units.entries()){
       if(!e.hp||e.type==='hq')continue;
       e.hit-=dt;
       e.cd-=dt;
+      if(e.launchTime!==undefined){launchWing(e,dt);continue}
       const ship=e.type==='ship';
       const opponents=e.ally?this.entities:this.allies;
-      if(ship&&this.carrier){
+      const coastal=e.site==='battery';
+      if((ship||coastal)&&this.carrier&&!e.moored){
         // The fleets close on one another and exchange long-range salvos.
-        e.velocity=vec(0,0,(e.ally?1:-1)*(this.time<54?10:0));
+        e.velocity=vec(0,0,(e.ally?1:-1)*(this.level===3&&this.time<54?10:0));
         e.z+=e.velocity.z*dt;
-        e.salvo=(e.salvo??(3+i%4*1.45))-dt;
+        e.salvo=(e.salvo??(coastal?10+i%4*3:3+i%4*1.45))-dt;
         if(e.salvo<=0){
           const fleet=opponents.filter(o=>o.hp&&o.type==='ship');
-          const flagship=e.ally?this.boss:this.carrier;
-          const target=(e.volley||0)%2===1?flagship:fleet[i%fleet.length];
+          const flagship=e.ally?this.enemyCarrier:this.carrier;
+          const escorts=fleet.filter(o=>!o.primary);
+          const target=this.level===5?
+            (escorts.length?escorts[(i+(e.volley||0))%escorts.length]:flagship):
+            ((e.volley||0)%2===1?flagship:fleet[i%fleet.length]);
           if(target?.hp){
             this.sound('salvo',1,e);
             const pos=vec(e.x,e.y+18,e.z);
@@ -334,10 +369,11 @@ export class Sortie {
               target,speed:205,life:22,smoke:0});
           }
           e.volley=(e.volley||0)+1;
-          e.salvo=11+i%3;
+          e.salvo=(coastal?25:11)+i%3;
         }
       }
-      let target:Target|null=e.ally?null:p;
+      if(coastal)continue;
+      let target:Target|null=e.ally||this.deck==='landed'||this.deck==='launch'?null:p;
       let dist=target?len(sub(target,e)):Infinity;
       for(const o of opponents){
         if(!o.hp||o.type!=='jet')continue;
@@ -345,6 +381,7 @@ export class Sortie {
         if(range<dist*(e.ally?1:.88)){target=o;dist=range}
       }
       if(!target){
+        if(!e.ally||e.type!=='jet')continue;
         // Rejoin on the player's wing after clearing the skies.
         const side=this.allies.indexOf(e)===0?-1:1;
         target=add(add(p,forward(p.yaw),65),forward(p.yaw+PI/2),side*72);
@@ -430,7 +467,7 @@ export class Sortie {
         this.hit(e,damage,mine);
         s.life=0;break;
       }
-      if(!mine&&!s.ally&&s.life>0&&closest(old,s.pos,p)<(s.kind==='gun'?13:23)){
+      if(!mine&&!s.ally&&this.deck!=='landed'&&this.deck!=='launch'&&s.life>0&&closest(old,s.pos,p)<(s.kind==='gun'?13:23)){
         s.life=0;
         if(this.safe<=0){
           const bullet=s.kind==='gun';
@@ -450,6 +487,28 @@ export class Sortie {
     this.effects(dt);
   }
   effects(dt:number){
+    if(this.time>=this.smokeAt&&!this.result){
+      this.smokeAt=this.time+.083;
+      const emit=(pos:Vec,size:number,life:number)=>{
+        this.smoke.push({pos,size,life,age:0,drift:Math.random()-.5});
+      };
+      const p=this.player;
+      if(p.hp>0&&p.hp<=this.plane.hp*.5)emit(add(p,forward(p.yaw,p.pitch),this.plane.tail),1.4,.96);
+      for(const e of this.units){
+        if(!e.hp||e.hp>e.maxHp*.5)continue;
+        if(e.type==='jet')emit(add(e,forward(e.yaw,e.pitch),-8),2.6,1.75);
+        else if(this.smokeAt% .25<.084){
+          const large=e.type==='hq'||e.primary;
+          emit(vec(e.x,e.y+(large?25:12),e.z),large?17:9,4.8);
+        }
+      }
+    }
+    this.smoke=this.smoke.filter(s=>{
+      s.age+=dt;
+      s.pos.y+=dt*(s.size>5?22:5);
+      s.pos.x+=(s.drift*4+3)*dt;
+      return s.age<s.life;
+    });
     this.wrecks=this.wrecks.filter(w=>{
       w.age+=dt;
       w.smoke-=dt;
@@ -485,7 +544,11 @@ export class Sortie {
         if(dz<(e.primary?151:106)&&dx<(e.primary?35:14))top=e.primary?21:12;
         if(abs(lateral-(e.primary?24:0))<10&&dz<31)top+=32;
       }else if(e.type==='hq'){
-        if(dx<92&&dz<60)top=e.y+(dx<60&&dz<42?55:17);
+        if(e.site){
+          const [w,l,h]=e.site==='fortress'?[106,81,52]:e.site==='hangar'?[62,64,35]:
+            e.site==='magazine'?[73,52,33]:[60,38,28];
+          if(dx<w&&dz<l)top=e.y+h;
+        }else if(dx<92&&dz<60)top=e.y+(dx<60&&dz<42?55:17);
       }else if(dx<15&&dz<9)top=e.y+18;
       if(top>y){y=top;name=e.type==='ship'?'艦船':'施設'}
     }
@@ -524,11 +587,13 @@ export class Sortie {
   }
   step(dt:number,input:PilotInput){
     if(this.result)return;
-    this.time+=dt;
     const p=this.player;
-    const dir=advanceFlight(this,dt,input);
+    const dir=(this.carrier&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
+    if(this.deck==='parked')return;
+    this.time+=dt;
+    if(!this.deck)tryLanding(this);
     this.warning=max(0,this.warning-dt);
-    this.contact(dir);
+    if(this.deck!=='landed'&&this.deck!=='launch')this.contact(dir);
     if(this.result)return;
     this.camYaw=approach(dt,this.camYaw,p.yaw,this.precision?15:10);
     this.camPitch=approach(dt,this.camPitch,p.pitch,this.precision?15:10);
@@ -541,11 +606,12 @@ export class Sortie {
     this.countermeasures(dt,!!input.flare);
     this.squadron(dt);
     this.projectiles(dt);
-    const lock=this.acquire();
+    const servicing=this.deck==='landed'||this.deck==='launch';
+    const lock=servicing?null:this.acquire();
     if(lock&&lock!==this.target)this.sound('lock');
     this.target=lock;
-    this.cannon(dt,input.gun);
-    if(input.fire&&p.ammo&&this.next<=0){
+    this.cannon(dt,!servicing&&input.gun);
+    if(!servicing&&input.fire&&p.ammo&&this.next<=0){
       this.launch(p,lock,'fox');p.ammo--;this.next=rules.cooldown;
       this.sound('fire');
     }

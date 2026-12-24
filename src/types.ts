@@ -1,5 +1,5 @@
 export interface Vec {x:number; y:number; z:number}
-export interface PilotInput {x:number; y:number; fine:number; thrust:number; fire:boolean; gun?:boolean; flare?:boolean; sensitivity?:number}
+export interface PilotInput {x:number; y:number; fine:number; thrust:number; fire:boolean; gun?:boolean; flare?:boolean; deck?:boolean; sensitivity?:number}
 export interface Aircraft {
   id:'falcon'|'f35'|'b2'|'zero'|'shade'; name:string; title:string; role:string; info:string;
   slow:number; cruise:number; fast:number; turn:number; hp:number; size:number;
@@ -9,6 +9,8 @@ export interface Player extends Vec {yaw:number; pitch:number; roll:number; spee
 export interface Unit extends Vec {
   type:'jet'|'ship'|'sam'|'hq';name:string;hp:number;maxHp:number;primary:boolean;ally?:boolean;required?:boolean;
   cd:number;hit:number;r:number;yaw:number;pitch?:number;speed?:number;salvo?:number;volley?:number;bank?:number;breakUntil?:number;velocity?:Vec;escapeYaw?:number;tracking?:number;
+  site?:'battery'|'magazine'|'fortress'|'hangar'|'warehouse';
+  moored?:boolean;damagedAt?:number;nextLaunch?:number;lastLaunch?:number;launchTime?:number;
   gunWait?:number;rounds?:number;gunTarget?:Target;tracked?:Target;turnRate?:number;
 }
 export type Target=Vec & {hp?:number; yaw?:number; pitch?:number; speed?:number};

@@ -8,16 +8,16 @@ const dt=1/120;
 // Map a desired response to the default nonlinear stick curve.
 const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.54));
 // Fly each route through the ordinary steering and weapon inputs.
-for(const plane of aircraft)for(let level=0;level<5;level++){
+for(const plane of aircraft)for(let level=0;level<6;level++){
   const g=new Sortie(level,undefined,plane);
   let target;
-  while(!g.result&&g.time<100){
+  for(let frame=0;!g.result&&frame<12000;frame++){
     const p=g.player;
     if(!target?.hp){
       target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
     }
     // Avoid flying straight into overlapping ship fire in the unarmoured Zero.
-    const weave=level===3&&plane.id==='zero'?-.4*Math.cos(g.time*1.5):0;
+    const weave=plane.id!=='zero'?0:level===5?.15*Math.sin(g.time*1.6):level===3?-.4*Math.cos(g.time*1.5):0;
     const x=stick(weave+wrap(aimAngle(p,target)-p.yaw)*2.5-g.turn*.55);
     const r=len(sub(target,p));
     const floor=r>1600||!g.visible(p,target)?(level===3?135:290):90;
@@ -27,7 +27,7 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
     const y=stick((pitch-p.pitch)*2.8-g.pitchRate*.64);
     const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
     const flare=g.shots.some(s=>s.target===p&&len(sub(s.pos,p))<750);
-    g.step(dt,{x,y,fire,flare,thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
+    g.step(dt,{x,y,fire,flare,deck:g.deck==='parked',thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
   }
   assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
   assert.ok(g.objectives.every(e=>e.hp===0));
@@ -36,6 +36,7 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
   if(level===0)assert.equal(g.kills+g.assists,6);
   if(level===3)assert.ok(g.carrier.hp>0);
   if(level===4)assert.equal(g.objectives.length,4);
+  if(level===5)assert.ok(g.objectives.length===3&&g.carrier.hp>0);
   const time=g.time;
   g.step(dt,idle);
   assert.equal(g.time,time);
@@ -43,12 +44,12 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
 }
 // Combo timing is independent of whether an escort is on the route to an objective.
 const combo=new Sortie(0);
-combo.hit(combo.entities[0],2);
+combo.hit(combo.entities[0],3);
 combo.time+=3.8;
-combo.hit(combo.entities[1],2);
+combo.hit(combo.entities[1],3);
 assert.equal(combo.best,2);
 combo.time+=4.1;
-combo.hit(combo.entities[2],2);
+combo.hit(combo.entities[2],3);
 assert.equal(combo.combo,1);
 assert.equal(combo.best,2);
 const loss=new Sortie(2);
@@ -64,6 +65,8 @@ assert.equal(ammo.player.ammo,1);
 console.log('Defeat and ammo regeneration passed');
 // A cannon burst must not spend a missile or create a missile smoke trail.
 const gun=new Sortie(0);
+// Isolate damage and overheating from the formations' evasive turn.
+Object.assign(gun.entities.find(e=>e.type==='sam'),{x:0,y:205,z:595});
 for(let i=0;i<380;i++)gun.step(dt,{...idle,gun:true});
 assert.equal(gun.player.ammo,20);
 assert.ok(gun.kills>0&&gun.hot);
@@ -240,7 +243,7 @@ while(lead.shots.length){
   Object.assign(jet,add(jet,jet.velocity,dt));
   lead.projectiles(dt);
 }
-assert.equal(jet.hp,2-.125);
+assert.equal(jet.hp,jet.maxHp-.125);
 lead.heightAt=(_,z)=>z>250&&z<350?400:0;
 assert.equal(lead.acquire(),null);
 console.log('Weapon convergence, moving intercept and terrain masking passed');
@@ -284,7 +287,7 @@ assert.equal(flares.decoys.length,8);
 console.log('Flare diversion, cooldown and single press passed');
 const duel=new Sortie(0);
 const shooter=duel.entities[0],wing=duel.allies[0];
-assert.equal(shooter.hp,wing.hp);
+assert.ok(shooter.hp>wing.hp&&shooter.hp<wing.hp*1.3);
 assert.equal(shooter.r,wing.r);
 for(const fighter of [shooter,wing]){
   Object.assign(fighter,{x:0,y:205,z:780,yaw:Math.PI,cd:0,gunWait:0});
@@ -314,3 +317,90 @@ rocket.launch(rocket.player,null,'fox');
 for(let i=0;i<135;i++)rocket.projectiles(dt);
 assert.ok(rocket.shots.length&&rocket.trails.length===0);
 console.log('Symmetric single missiles, staggered gun bursts, separation and burnout passed');
+const {launchInterval,manageCarrier}=require('./src/carrier.ts');
+for(const plane of aircraft){
+  const sortie=new Sortie(5,undefined,plane);
+  const p=sortie.player;
+  run(sortie,10);
+  assert.equal(sortie.deck,'parked');
+  assert.equal(p.speed,0);
+  run(sortie,1,{deck:true});run(sortie,760);
+  assert.equal(sortie.deck,null);
+  assert.ok(p.y>80&&p.z>300);
+  run(sortie,1,{deck:true});
+  for(let i=0;i<120*60&&!sortie.result&&sortie.deck!=='landed';i++)sortie.step(dt,idle);
+  assert.equal(sortie.deck,'landed',plane.id+' assisted landing');
+  p.hp=1;p.ammo=0;
+  sortie.carrier.hp=9;
+  run(sortie,121*6);
+  assert.equal(p.hp,plane.hp);
+  assert.equal(p.ammo,20);
+  assert.ok(sortie.carrier.hp<=9);
+  run(sortie,2,{thrust:1});
+  assert.equal(sortie.deck,'launch');
+}
+const landing=new Sortie(3);
+Object.assign(landing.player,{x:landing.carrier.x-6,z:landing.carrier.z-112,y:27,speed:83,pitch:-.09});
+run(landing,1);
+assert.equal(landing.deck,'landed');
+const touchdownZ=landing.player.z;
+run(landing,1);
+assert.ok(landing.player.z>touchdownZ&&landing.player.z-touchdownZ<1);
+run(landing,150);
+assert.equal(landing.player.speed,0);
+const pattern=new Sortie(5);
+pattern.deck=null;
+const red=pattern.enemyCarrier;
+const airborne=()=>pattern.entities.filter(j=>j.type==='jet'&&j.hp).length;
+const first=airborne();
+pattern.time=red.nextLaunch;
+manageCarrier(pattern,red);
+assert.equal(airborne(),first+1);
+pattern.time=red.nextLaunch-.01;
+manageCarrier(pattern,red);
+assert.equal(airborne(),first+1);
+pattern.time=red.nextLaunch;
+manageCarrier(pattern,red);
+assert.equal(airborne(),first+2);
+pattern.time+=50;
+manageCarrier(pattern,red);
+assert.equal(airborne(),first+2);
+assert.equal(pattern.surface(-481,3618).y,23.5);
+assert.equal(pattern.surface(-740,3153).y,27.5);
+const raid=new Sortie(5);
+raid.time=25;
+manageCarrier(raid,raid.carrier);
+assert.equal(raid.carrier.lastLaunch,undefined);
+raid.deck=null;
+for(const a of [raid.carrier,raid.enemyCarrier]){
+  const squad=a.ally?raid.allies:raid.entities;
+  a.hp-=2;
+  const hull=a.hp;
+  for(let wave=0;wave<14;wave++){
+    for(const jet of squad.filter(j=>j.type==='jet')){jet.hp=0;jet.damagedAt=raid.time}
+    raid.time+=25;
+    manageCarrier(raid,a);
+    assert.equal(squad.filter(j=>j.type==='jet'&&j.hp).length,1);
+    assert.equal(a.hp,hull);
+    const interval=a.nextLaunch-raid.time;
+    assert.ok(interval>=6&&interval<=20);
+    manageCarrier(raid,a);
+    assert.equal(squad.filter(j=>j.type==='jet'&&j.hp).length,1);
+  }
+  a.hp=0;
+  for(const jet of squad.filter(j=>j.type==='jet'))jet.hp=0;
+  raid.time+=100;manageCarrier(raid,a);
+  assert.ok(!squad.some(j=>j.type==='jet'&&j.hp));
+}
+const smoke=new Sortie(5);
+const delay=launchInterval(smoke,smoke.enemyCarrier);
+smoke.player.hp=1;
+assert.ok(launchInterval(smoke,smoke.enemyCarrier)>delay);
+for(const e of [smoke.boss,smoke.carrier,smoke.enemyCarrier,smoke.allies[0],smoke.entities.find(e=>e.type==='jet')])e.hp=e.maxHp*.35;
+smoke.effects(dt);
+assert.ok(smoke.smoke.length>=6);
+assert.ok(smoke.entities.filter(e=>e.site==='battery').length>=4);
+assert.equal(smoke.ships.filter(e=>e.moored).length,3);
+assert.equal(smoke.heightAt(800,3380),0);
+assert.equal(smoke.heightAt(-1008,3560),9);
+console.log('Deck launch, manual and assisted landings, aircraft repairs, reinforcements, hull damage and smoke passed');

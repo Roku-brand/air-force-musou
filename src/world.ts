@@ -76,6 +76,18 @@ function initWorld(el:HTMLCanvasElement){
     }
     return fleet[id];
   }
+  // Extend the undercarriage during deck operations only.
+  const gear=new T.Group(),rubber=new T.MeshStandardMaterial({color:0x15181e});
+  const metal=new T.MeshStandardMaterial({color:0x989ea1,metalness:.66});
+  for(const side of [-1,0,1]){
+    const x=side*2.35,z=side?-2:4;
+    const strut=new T.Mesh(new T.CylinderGeometry(.11,.15,2.3,8),metal);
+    strut.position.set(x,-1.38,z);
+    const wheel=new T.Mesh(new T.CylinderGeometry(.48,.48,.36,14),rubber);
+    wheel.rotation.z=PI/2;wheel.position.set(x,-2.49,z);
+    gear.add(strut,wheel);
+  }
+  root.add(gear);
   let own:T.Group;
   function playerModel(plane:Aircraft,time:number){
     const model=aircraftModel(plane.id);
@@ -109,9 +121,17 @@ function initWorld(el:HTMLCanvasElement){
     if(level===4){
       airfield??=models.airfield();stage.add(airfield);
     }
-    if(level===2||level===4)templates.hq??=models.base(true);
+    if(level===2||level===4||level===5)templates.hq??=models.base(true);
+    if(level===5){
+      if(!templates.district){
+        const {district,facility}=models.raid();
+        templates.district=district;
+        for(const key of ['fortress','battery','magazine','warehouse','hangar'])templates[key]=facility(key);
+      }
+      stage.add(templates.district);
+    }
     units=g.units.map(e=>{
-      const key=e.type==='ship'&&e.primary?'carrier':e.type;
+      const key=e.type==='ship'&&e.primary?'carrier':e.site??e.type;
       const copy=(key==='jet'&&e.ally?aircraftModel('falcon'):templates[key]).clone();
       copy.traverse(m=>{m.castShadow=false;m.receiveShadow=false});
       if(e.type==='jet')copy.scale.setScalar(1.2);
@@ -183,6 +203,11 @@ function initWorld(el:HTMLCanvasElement){
     if(own.parent!==root)root.add(own);
     own.visible=p.hp>0;
     own.position.set(p.x,p.y,p.z);rotate(own,axes(p.yaw,p.pitch,p.roll));
+    gear.visible=own.visible&&!!g.deck&&g.deck!=='return'&&p.y<47;
+    if(gear.visible){
+      gear.position.copy(own.position);gear.quaternion.copy(own.quaternion);
+      gear.scale.set(g.plane.size,1,min(1,g.plane.size));
+    }
     const direction=forward(g.sky===0?.48:-.68,g.sky===1?.98:.36);
     light.set(direction.x,direction.y,direction.z);
     sun.target.position.set(p.x,p.y,-p.z);

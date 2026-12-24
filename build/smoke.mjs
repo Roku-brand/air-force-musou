@@ -182,6 +182,19 @@ try{
   for(let i=0;i<5;i++){
     await sortie(i);console.log('Sortie OK',await page.textContent('#current-plane'));
   }
+  await page.click('#missions button:nth-child(6)');
+  await page.click('#go');
+  const deck=page.locator('#deck-action');
+  await deck.waitFor({state:'visible'});
+  assert.match(await deck.innerText(),/発艦/);
+  await deck.click();
+  await page.waitForFunction(()=>document.querySelector('#deck-action').textContent.includes('帰投'),null,{timeout:35000});
+  await page.keyboard.press('l');
+  await page.waitForFunction(()=>document.querySelector('#deck-action').textContent.includes('解除'));
+  await deck.click();
+  await page.waitForFunction(()=>!document.querySelector('#deck-action').textContent.includes('解除'));
+  assert.equal(await page.evaluate(()=>document.querySelector('#world').getContext('webgl2')?.getError()),0);
+  console.log('Naval raid, deck launch and return controls OK');
   await page.reload();
   assert.equal(await page.textContent('#current-plane'),'X-01');
   assert.equal(models.size,8,[...models].join(', '));

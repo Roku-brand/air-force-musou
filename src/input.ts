@@ -23,7 +23,7 @@ function binding(e:PointerEvent):Binding|null{
   const el=(e.target as Element).closest('#touch button,#stick');
   if(el)return el.id as Binding;
   if(e.pointerType==='mouse')return e.target===element('flight')&&[0,2].includes(e.button)?'mouse':null;
-  if((e.target as Element).closest('#pause'))return null;
+  if((e.target as Element).closest('#pause,#deck-action'))return null;
   let result:Binding|null=null,best=Infinity;
   for(const id of ['stick',...buttons] as const){
     const b=element(id).getBoundingClientRect();
@@ -142,7 +142,7 @@ export function activePad():Gamepad|undefined{
   let best:Gamepad|undefined,score=0;
   for(const pad of pads||[]){
     if(!pad||pad.connected===false||pad.axes.length<2)continue;
-    const pressed=[0,1,2,6,7].some(i=>pad.buttons[i]?.pressed||pad.buttons[i]?.value>.5);
+    const pressed=[0,1,2,3,6,7].some(i=>pad.buttons[i]?.pressed||pad.buttons[i]?.value>.5);
     const value=(pressed?2:0)+max(Math.abs(pad.axes[0]),Math.abs(pad.axes[1]));
     if(value>score){best=pad;score=value}
   }

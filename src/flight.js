@@ -11,6 +11,7 @@ const menu=$('menu'),flight=$('flight'),panel=$('panel');
 let selected=0,mode='menu',game,mouse=false,muted=false;
 const touch=matchMedia('(any-pointer:coarse)').matches;
 const keys=new Set();
+let deckTap=false;
 let steerX=0,steerY=0;
 const pointers=bindPointers(flight,()=>mode==='play',unlock);
 const {taps}=pointers;
@@ -70,7 +71,7 @@ function sound(id,combo=1,source){
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
 }
 function resetInput(){
-  keys.clear();pointers.reset();steerX=steerY=0;
+  deckTap=false;keys.clear();pointers.reset();steerX=steerY=0;
   for(const id of buttons)$(id).classList.remove('held');
 }
 function select(i){
@@ -110,6 +111,7 @@ function start(i){
   game=new Sortie(i,sound,chosen);
   lag=0;budget.reset();outro=0;setQuality(1);
   transition('play');
+  updateDeck();
   sound(game.target?'lock':'select');
 }
 function home(){
@@ -222,9 +224,9 @@ function help(){
     row('上昇・下降','W / S ・ ↑ / ↓')+row('左旋回・右旋回','A / D ・ ← / →')+
     row('向きの微調整','Q / E')+row('加速・減速','＞ / ＜ または Shift / Z')+
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
-    row('機関銃','F / 右クリック')+row('フレア','C')+
+    row('機関銃','F / 右クリック')+row('フレア','C')+row('発艦・自動帰投・解除','L / ゲームパッド Y')+
     row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
-    '<p>上下操作を離すと機首の角度を保持します。水平に戻すには逆方向に操作し、角度を0°に合わせます。減速中は上下左右ともゆっくり動きます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル、Xでフレア。</p><p>左パッドで操縦し、右の大きな弾丸で機関銃、右上でミサイル、右下でフレア。＜で減速、＞で加速。フレアは敵のロックを切り、誘導弾をそらします。再使用まで6秒です。加減速を離すと巡航に戻ります。レーダーの赤い三角が敵機、水色の三角が味方機です。三角の先が進行方向を示します。金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
+    '<p>空母のある作戦では「帰投」で着艦を支援します。甲板で自機の耐久と弾薬が回復します。「発艦」または加速で出撃。敵空母を沈めると増援が止まります。</p><p>上下操作を離すと機首の角度を保持します。水平に戻すには逆方向に操作し、角度を0°に合わせます。減速中は上下左右ともゆっくり動きます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル、Xでフレア。</p><p>左パッドで操縦し、右の大きな弾丸で機関銃、右上でミサイル、右下でフレア。＜で減速、＞で加速。フレアは敵のロックを切り、誘導弾をそらします。再使用まで6秒です。加減速を離すと巡航に戻ります。レーダーの赤い三角が敵機、水色の三角が味方機です。三角の先が進行方向を示します。金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['閉じる',home]]);
   sensitivityControl();
 }
@@ -305,6 +307,7 @@ window.addEventListener('keydown',e=>{
   if(k==='Space')taps.add('fire');
   if(k==='KeyF')taps.add('gun');
   if(k==='KeyC')taps.add('flare');
+  if(k==='KeyL')deckTap=true;
   keys.add(k);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -332,13 +335,25 @@ function updateControls(input){
   const ammo=String(game.player.ammo);
   if($('remaining').textContent!==ammo)$('remaining').textContent=ammo;
 }
+const deckButton=$('deck-action');
+deckButton.onclick=()=>{if(mode==='play'){deckTap=true;deckButton.blur()}};
+function updateDeck(){
+  deckButton.hidden=!game.carrier;
+  if(!game.carrier)return;
+  const depart=game.deck==='parked'||game.deck==='landed';
+  deckButton.disabled=game.deck==='launch';
+  deckButton.classList.toggle('depart',depart);
+  const caption=depart?'発艦':game.deck==='launch'?'発艦中':game.deck?'帰投解除':'帰投';
+  const text=caption+(touch||deckButton.disabled?'':'　L');
+  if(deckButton.textContent!==text)deckButton.textContent=text;
+}
 function controls(){
   const pad=activePad();
   const axis=i=>pad?.axes[i]||0,button=i=>!!pad?.buttons[i]?.pressed||pad?.buttons[i]?.value>.5;
   const {held,stick}=pointers;
   const down=(...ids)=>Number(ids.some(k=>keys.has(k)));
   return {
-    sensitivity,
+    sensitivity,deck:deckTap||button(3)||!!down('KeyL'),
     x:clamp(axis(0)+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+(stick?.x??steerX),-1,1),
     y:clamp(-axis(1)+down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+(stick?.y??steerY),-1,1),
     fine:down('KeyE')-down('KeyQ'),
@@ -366,9 +381,10 @@ function animate(now){
         const tick=taps.size?{...input,gun:input.gun||taps.has('gun'),
           fire:input.fire||taps.has('fire'),flare:input.flare||taps.has('flare')}:input;
         game.step(1/120,tick);
-        pointers.consume();
+        pointers.consume();deckTap=false;
         lag-=1/120;
       }
+      updateDeck();
       if(touch)updateControls(input);
       updateAudio();
       if(motor){

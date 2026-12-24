@@ -27,8 +27,8 @@ function preload(id:ModelId){
 }
 export function warmup(level:number,plane:Aircraft){
   const ids:ModelId[]=[plane.id,'falcon','enemy'];
-  if([1,3,4].includes(level))ids.push('ship');
-  if(level===1||level===3)ids.push('carrier');
+  if([1,3,4,5].includes(level))ids.push('ship');
+  if(level===1||level===3||level===5)ids.push('carrier');
   return Promise.all(ids.map(preload));
 }
 export function model(id:ModelId,generate:()=>Group):Group{

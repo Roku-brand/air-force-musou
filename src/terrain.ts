@@ -1,3 +1,4 @@
+import {yardObstacles} from './raid.ts';
 import {min,max,hypot,abs,clamp} from './math.ts';
 import type {Unit} from './types.ts';
 
@@ -26,7 +27,7 @@ export function landscape(level:number,entities:Unit[]):Terrain{
   if(landscapes[level])return landscapes[level];
   const tiles:Tile[]=[],rng=rand(313+level);
   function island(x:number,z:number,w:number,d:number,h:number,seed:number,base=false,fort=false){
-    const steps=fort?168:base?42:w>300?82:54;
+    const steps=seed===911?196:fort?168:base?42:w>300?82:54;
     const heights=new Float32Array((steps+1)**2);
     const width=w*2.7,depth=d*2.7;
     for(let i=0;i<heights.length;i++){
@@ -56,6 +57,14 @@ export function landscape(level:number,entities:Unit[]):Terrain{
           y=lerp(e.y-3,y,curve(clamp((dist-(e.primary?155:58))/190,0,1)));
         }
       }
+      if(seed===911){
+        const px=x+xx,pz=z+zz;
+        const coast=max(abs(px)-1610,2890-pz,pz-5110);
+        const inlet=max(abs(px-896)-465,pz-3700);
+        const edge=coast+(noise(px*.006,pz*.006)-.52)*125;
+        y=lerp(9,-18,curve(clamp(edge/124,0,1)));
+        y=lerp(-18,y,curve(clamp(inlet/54,0,1)));
+      }
       heights[i]=max(-18,y);
     }
     // Interpolate across the same diagonal as Three.PlaneGeometry.
@@ -81,6 +90,10 @@ export function landscape(level:number,entities:Unit[]):Terrain{
     island(0,2690,1680,1460,247,68,false,true);
     island(1580,3240,610,440,103,77);
     island(1550,1290,330,459,112,17);
+  }else if(level===5){
+    island(0,4000,1730,1410,18,911,true);
+    island(-430,5870,2010,810,480,176);
+    island(1380,5660,710,490,340,145);
   }else if(level!==3){
     island(-370,515,247,420,104,48);
     island(454,867,289,390,108,30);
@@ -107,7 +120,7 @@ export function portLayout(level:number){
   return {blocks,scale:level===4?.46:1,x:level===4?600:0,z:level===4?1250:0};
 }
 export function scenery(level:number){
-  const boxes:Obstacle[]=[];
+  const boxes:Obstacle[]=level===5?[...yardObstacles]:[];
   const box=(x:number,z:number,w:number,d:number,y:number)=>boxes.push({x,z,rx:w/2,rz:d/2,y});
   if(level===1||level===4){
     const {blocks,scale:s,x,z}=portLayout(level);

@@ -229,7 +229,7 @@ function seaAndLand(T,scene){
     uniforms.glow.value.fromArray([[1,.64,.29],[.73,.9,1],[.88,.45,.39]][sky]);
     uniforms.ships.value.fill(0);
     g.ships.forEach((e,i)=>{
-      if(e.hp)uniforms.ships.value.set([e.x,e.z,e.primary?1.46:1,e.yaw],4*i);
+      if(i<8&&e.hp&&g.level!==5)uniforms.ships.value.set([e.x,e.z,e.primary?1.46:1,e.yaw],4*i);
     });
   };
 }

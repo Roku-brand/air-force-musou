@@ -1,3 +1,4 @@
+import {navalBase} from './navalBase.js';
 import {sin,cos,hypot,sqrt,PI} from './math.ts';
 import {rand,portLayout} from './terrain.ts';
 import {polygon} from './landscape.js';
@@ -437,6 +438,7 @@ function vessel(flagship){
     body.traverse(part=>{part.castShadow=part.receiveShadow=false});
     return body;
   }
-  return {jet,vessel,base,harbor,airfield,airframe,missile};
+  const raid=()=>navalBase({Assembly,alloy,unlit,paintMap,black,steel,iron,glass,pale,gold,red});
+  return {jet,vessel,base,harbor,airfield,airframe,missile,raid};
 }
 export {modelFactory};
