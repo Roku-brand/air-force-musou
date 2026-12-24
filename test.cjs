@@ -2,8 +2,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const {Sortie,sub,len,clamp,aimAngle,wrap}=vm.runInNewContext(
-  ['terrain','sortie'].map(name=>fs.readFileSync(__dirname+'/src/'+name+'.js','utf8')).join('\n')+'\n;({Sortie,sub,len,clamp,aimAngle,wrap})'
+const {Sortie,sub,len,clamp,aimAngle,wrap,aircraft}=vm.runInNewContext(
+  ['terrain','sortie'].map(name=>fs.readFileSync(__dirname+'/src/'+name+'.js','utf8')).join('\n')+'\n;({Sortie,sub,len,clamp,aimAngle,wrap,aircraft})'
 );
 const idle={x:0,y:0,fine:0,thrust:0,fire:false};
 const dt=1/120;
@@ -113,3 +113,40 @@ siege.boss.hp=0;
 run(siege,1);
 assert.ok(!siege.result);
 console.log('Fleet combat, defense failure and fortress objectives passed');
+// Check response in both directions, without starting close to either limit.
+for(const direction of [-1,1]){
+  const g=new Sortie(0);
+  g.player.y=510;
+  run(g,120*2.3,{y:direction});
+  const peak=direction*g.player.pitch;
+  assert.ok(peak>1.03&&peak<=Math.PI/3);
+  run(g,24);
+  const early=direction*g.player.pitch;
+  assert.ok(early<peak&&early>peak*.9);
+  run(g,120);
+  assert.ok(direction*g.player.pitch>0&&direction*g.player.pitch<peak*.49);
+  run(g,240);
+  assert.ok(Math.abs(g.player.pitch)<.02);
+}
+const recover=new Sortie(0);
+run(recover,150,{y:-1});
+run(recover,165,{y:1});
+assert.ok(recover.player.pitch>0&&!recover.result);
+console.log('60 degree pitch, gradual leveling and dive recovery passed');
+
+assert.equal(aircraft.length,5);
+for(const plane of aircraft){
+  const g=new Sortie(0,undefined,plane);
+  assert.equal(g.player.hp,plane.hp);
+  assert.equal(g.player.speed,plane.cruise);
+  run(g,1,{fire:true,gun:true});
+  assert.equal(g.player.ammo,19);
+  assert.ok(g.shots.some(s=>s.kind==='cannon'));
+  run(g,210,{x:1,thrust:1});
+  assert.ok(g.turn>plane.turn*.96&&g.player.speed>plane.cruise&&g.player.speed<plane.fast);
+}
+const bomber=new Sortie(3,undefined,aircraft.find(p=>p.id==='b2'));
+Object.assign(bomber.player,{y:14,roll:.75});
+run(bomber,1);
+assert.equal(bomber.reason,'海面に衝突');
+console.log('All five airframes, loadouts and flying wing clearance passed');

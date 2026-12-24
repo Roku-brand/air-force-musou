@@ -415,5 +415,6 @@ function vessel(flagship){
     }
     return a.finish();
   }
-  return {jet,vessel,base,harbor,airfield};
+  const airframe=id=>buildAirframe(id,{Assembly,alloy,paintMap,black,steel,iron,glass,pale,amber,red,mint});
+  return {jet,vessel,base,harbor,airfield,airframe};
 }

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=4">
+<link rel="stylesheet" href="flight.css?v=5">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -29,7 +29,7 @@
 </div>
 <header>
 <div class="unit"><svg viewBox="0 0 72 40" aria-hidden="true"><path d="M0 3h25l11 12L47 3h25l-7 7H50L36 26 22 10H7zm11 11h10l15 17 15-17h10L36 40zM31 2h10l-5 8z"/></svg>第07飛行隊</div>
-<nav><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
+<nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>機体選択 <b id="current-plane"></b></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
 </header>
 <div class="brand"><h1>空軍無双</h1><div><i></i>SKY DOMINION<i></i></div></div>
 <section id="select">
@@ -39,6 +39,20 @@
 <button class="primary" id="go">出撃する<svg><use href="#arrow"/></svg></button></div></div>
 </section>
 </main>
+<section id="hangar" hidden aria-label="機体選択">
+  <div class="bay-head"><div class="section-title"><b>機体選択</b><small>HANGAR</small></div><button id="back-menu">作戦選択へ戻る</button></div>
+  <div id="turntable" aria-label="ドラッグで機体を回転"></div>
+  <div id="air-data" aria-live="polite">
+    <div class="kicker" id="role"></div>
+    <h2 id="air-name"></h2>
+    <b id="air-title"></b><p id="air-info"></p>
+    <div id="air-stats"></div>
+  </div>
+  <div id="hangar-bottom">
+    <div id="roster"></div>
+    <button class="primary" id="choose">この機体を選択<svg><use href="#arrow"/></svg></button>
+  </div>
+</section>
 <div id="flight" hidden>
 <button id="pause" aria-label="一時停止">Ⅱ</button>
 <div id="touch"><div id="stick"><i></i></div><button id="fire">ミサイル</button><button id="gun">機関銃</button><button id="boost">加速</button><button id="brake">減速</button></div>
@@ -48,15 +62,16 @@
   <div>ドラッグで視点移動　<button id="closer" aria-label="拡大">＋</button><button id="farther" aria-label="縮小">−</button></div>
 </section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="src/terrain.js?v=4"></script>
-<script src="src/sortie.js?v=4"></script>
-<script src="src/landscape.js?v=4"></script>
-<script src="src/aircraft.js?v=4"></script>
+<script src="src/terrain.js?v=5"></script>
+<script src="src/sortie.js?v=5"></script>
+<script src="src/landscape.js?v=5"></script>
+<script src="src/aircraft.js?v=5"></script>
 <script src="vendor/three.min.js"></script>
-<script src="src/models.js?v=4"></script>
-<script src="src/ocean.js?v=4"></script>
-<script src="src/world.js?v=4"></script>
-<script src="src/view.js?v=4"></script>
-<script src="src/flight.js?v=4"></script>
+<script src="src/airframes.js?v=5"></script>
+<script src="src/models.js?v=5"></script>
+<script src="src/ocean.js?v=5"></script>
+<script src="src/world.js?v=5"></script>
+<script src="src/view.js?v=5"></script>
+<script src="src/flight.js?v=5"></script>
 </body>
 </html>

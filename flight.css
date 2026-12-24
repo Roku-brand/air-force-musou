@@ -118,3 +118,64 @@ nav{font-size:12px}
 #return-flight{position:absolute;right:4%;top:5%;padding:0 20px}
 #inspection div{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;gap:10px;font-size:13px;padding:6px 8px 6px 19px;background:#041426be;border-radius:8px}
 #inspection div button{width:38px;min-height:36px;font-size:20px}
+#open-hangar{padding:0 15px;gap:.58em;border-color:#ffd3689e}
+#open-hangar b{color:var(--gold)}
+#open-hangar svg,#roster svg{fill:currentColor;stroke:none}
+#hangar{position:fixed;inset:0;touch-action:none;--gutter:6vw}
+.bay-head,#hangar-bottom{position:absolute;display:flex;gap:2vw;align-items:center;left:var(--gutter);right:var(--gutter)}
+.bay-head{top:5%;justify-content:space-between}
+.bay-head .section-title{margin:0;flex:1}
+#back-menu{padding:0 1.15em;font-size:14px}
+#turntable{position:absolute;top:13%;bottom:25%;left:37%;right:5%;cursor:grab}
+#turntable:active{cursor:grabbing}
+#turntable:after{content:'ドラッグで回転';position:absolute;bottom:0;left:50%;transform:translateX(-50%);color:#bad3e5;font-size:12px;letter-spacing:.13em;white-space:nowrap}
+#hangar.flat #turntable:after{display:none}
+#air-data{position:absolute;top:44%;left:var(--gutter);width:28%;transform:translateY(-50%)}
+#air-name{font:italic 900 min(6.2vw,11vh)/1.13 Arial,sans-serif;margin:.14em 0 .04em;letter-spacing:-.03em}
+#air-title{font-size:clamp(15px,1.65vw,28px);letter-spacing:.09em}
+#air-info{min-height:3.4em;line-height:1.65;color:#c6daec;font-size:clamp(13px,1.08vw,20px)}
+#air-stats{font-size:clamp(13px,1.13vw,20px);color:#b5c8d8}
+#air-stats .row:first-child{border-top:1px solid #cee8ff22}
+#air-stats b{color:#ffda78}
+#hangar-bottom{bottom:6%;align-items:stretch}
+#roster{display:flex;flex:1;gap:.8vw}
+#roster button{padding:0;flex:1;flex-direction:column;height:clamp(74px,14vh,160px);font-size:clamp(13px,1.3vw,22px);gap:.28em;color:#ceddec}
+#roster svg{height:52%;width:78%}
+#roster button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#ffbc2712;box-shadow:inset 0 -3px var(--gold)}
+#choose{font-size:clamp(15px,1.35vw,25px);width:23%;letter-spacing:.04em}
+@media(max-height:560px) and (orientation:landscape){
+  #hangar{--gutter:4vw}
+  .bay-head{top:3%}
+  #back-menu{font-size:11px}
+  #air-data{width:32%}
+  #air-data .kicker,#turntable:after{font-size:10px}
+  #air-name{font-size:9vh;margin:.04em 0}
+  #air-info{font-size:11px;margin:.6em 0;min-height:0}
+  #air-stats{font-size:11px}
+  #air-stats .row{padding:.23em 0}
+  #hangar-bottom{bottom:4%}
+  #roster button{height:17vh;font-size:12px}
+  #choose{font-size:12px}
+}
+@media(max-aspect-ratio:1/1){
+  #menu header{flex-wrap:wrap}
+  #open-hangar{position:fixed;top:32%;left:50%;transform:translateX(-50%);white-space:nowrap;min-width:170px}
+  .bay-head{top:3%}
+  #back-menu{font-size:12px}
+  #turntable{top:10%;bottom:56%;left:6%;right:6%}
+  #air-data{top:46%;transform:none;width:88%}
+  #air-name{display:inline-block;font-size:5vh;margin:0 .32em 0 0}
+  #air-title{font-size:14px}
+  #air-info{font-size:12px;min-height:0;margin:.45em 0}
+  #air-stats{font-size:12px}
+  #air-stats .row{padding:.3em 0}
+  #hangar-bottom{display:block;bottom:3%}
+  #roster button{height:9vh;min-height:46px;font-size:12px}
+  #choose{margin-top:1.3vh;width:100%;height:6vh}
+}
+@media(max-height:680px) and (orientation:portrait){
+  #turntable{bottom:59%}
+  #air-data{top:42%}
+  #air-data .kicker{font-size:10px}
+  #air-stats .row{padding:.13em 0}
+}

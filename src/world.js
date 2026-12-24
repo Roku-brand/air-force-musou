@@ -54,11 +54,22 @@ function initWorld(el){
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00025;sun.shadow.normalBias=.016;
   scene.add(sun,sun.target,skyLight);
   const models=modelFactory(T);
-  const own=models.jet(),enemy=models.jet(true);
-  const templates={jet:enemy};
+  const falcon=models.jet(),enemy=models.jet(true);
+  const templates={jet:enemy},fleet={falcon};
+  falcon.scale.x=.9;
+  let own;
+  function playerModel(plane,time){
+    const model=fleet[plane.id]??=models.airframe(plane.id);
+    if(model!==own){
+      own?.removeFromParent();
+      own=model;
+    }
+    const prop=own.getObjectByName('propeller');
+    if(prop)prop.rotation.z=time*44;
+    return model;
+  }
   const drawTerrain=seaAndLand(T,root);
-  own.scale.x=.9;
-  root.add(own);
+
   let level=-1,units=[],stage,harbor,airfield;
   function prepare(g){
     if(level===g.level)return;
@@ -82,7 +93,7 @@ function initWorld(el){
     if(level===2||level===4)templates.hq??=models.base(true);
     units=g.units.map(e=>{
       const key=e.type==='ship'&&e.primary?'carrier':e.type;
-      const copy=(key==='jet'&&e.ally?own:templates[key]).clone();
+      const copy=(key==='jet'&&e.ally?falcon:templates[key]).clone();
       copy.traverse(m=>{m.castShadow=false;m.receiveShadow=false});
       if(e.type==='jet')copy.scale.setScalar(e.ally?1.08:1.4);
       stage.add(copy);return copy;
@@ -110,6 +121,8 @@ function initWorld(el){
     const projection=camera3D.projectionMatrix;
     projection.elements[8]=1-2*cam.cx/width;projection.elements[9]=2*cam.cy/height-1;
     camera3D.projectionMatrixInverse.copy(projection).invert();
+    playerModel(g.plane,g.time);
+    if(own.parent!==root)root.add(own);
     own.visible=p.hp>0;
     own.position.set(p.x,p.y,p.z);rotate(own,axes(p.yaw,p.pitch,p.roll));
     light.copy(forward(g.sky===0?.48:-.68,g.sky===1?.98:.36));
@@ -127,10 +140,35 @@ function initWorld(el){
     renderer.render(scene,camera3D);
     return true;
   }
+  // Reuse the same model and lighting probe for the pre-flight turntable.
+  const hangar=new T.Scene(),mount=new T.Group(),lens=new T.PerspectiveCamera(33,1,.1,400);
+  mount.scale.z=-1;
+  hangar.environment=probe.texture;
+  hangar.environmentIntensity=1.26;
+  const key=new T.DirectionalLight(0xfff1df,3.6),rim=new T.DirectionalLight(0x92caff,4.5);
+  key.position.set(-4,8,3);rim.position.set(3,3,-6);
+  hangar.add(mount,key,rim,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
+  frame.preview=(plane,yaw,pitch,t,area)=>{
+    if(renderer.getContext().isContextLost())return false;
+    renderer.setViewport(0,0,el.width,el.height);
+    playerModel(plane,t*.18);
+    if(own.parent!==mount)mount.add(own);
+    own.visible=true;own.position.set(0,0,0);own.rotation.set(0,yaw,0);
+    const extent=max(plane.tip[0],plane.nose,abs(plane.tail));
+    const distance=extent*4.22*height/min(area.width,area.height*1.17);
+    lens.position.set(0,distance*sin(pitch),distance*cos(pitch));
+    lens.lookAt(0,0,0);
+    lens.aspect=width/height;lens.updateProjectionMatrix();
+    lens.projectionMatrix.elements[8]=1-(area.left*2+area.width)/width;
+    lens.projectionMatrix.elements[9]=(area.top*2+area.height)/height-1;
+    lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
+    renderer.render(hangar,lens);
+    return true;
+  };
   frame.renderer=renderer;
   frame.dispose=()=>{
     const geometries=new Set(),materials=new Set(),maps=new Set();
-    for(const object of [scene,...Object.values(templates),harbor,airfield])object?.traverse(m=>{
+    for(const object of [scene,...Object.values(fleet),...Object.values(templates),harbor,airfield])object?.traverse(m=>{
       if(m.geometry)geometries.add(m.geometry);
       if(m.material)materials.add(m.material);
       if(m.material?.map)maps.add(m.material.map);

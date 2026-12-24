@@ -6,7 +6,26 @@ const missions = [
   ['空母艦隊海戦','味方空母を守り敵空母を撃沈'],
   ['二〇三高地要塞戦','SAM 3基と山頂司令部を破壊']
 ];
-const rules = {cruise:112, slow:70, fast:205, hp:3, ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
+// Arcade flight envelopes, engine outlets and contact probes in game metres.
+const aircraft=[
+  {id:'falcon',name:'F-07',title:'ファルコン',role:'双発戦闘機',info:'安定した旋回と加速。初めての出撃に。',
+    slow:70,cruise:112,fast:205,turn:.77,hp:3,size:1,tip:[8.4,-4.8],nose:12,tail:-8.7,engines:[-1.18,1.18],exhaust:-8.69,
+    shape:'M0 -44 Q6 -36 7 -14 L37 13 37 22 15 16 23 35 7 32 0 36 -7 32 -23 35 -15 16 -37 22 -37 13 -7 -14 Q-6 -36 0 -44'},
+  {id:'f35',name:'F-35A',title:'ライトニング II',role:'ステルス戦闘機',info:'素直な機動性と加速。敵の射撃開始距離が短い。',
+    slow:68,cruise:115,fast:216,turn:.81,hp:3,size:.73,tip:[5.35,-2.75],nose:8.3,tail:-7.4,engines:[0],exhaust:-6.58,signature:.84,
+    shape:'M0 -44 Q6 -38 7 -22 L13 -17 13 -11 32 6 32 17 13 13 24 28 23 38 6 32 5 36 -5 36 -6 32 -23 38 -24 28 -13 13 -32 17 -32 6 -13 -11 -13 -17 -7 -22 Q-6 -38 0 -44'},
+  {id:'b2',name:'B-2',title:'スピリット',role:'ステルス爆撃機',info:'大型の全翼機。艦船と地上目標へのミサイル威力が2倍。',
+    slow:64,cruise:96,fast:162,turn:.53,hp:5,size:2.55,tip:[25.8,-9.4],nose:10.4,tail:-10,engines:[],signature:.72,
+    shape:'M0 -19 47 18 24 10 17 16 9 9 0 16 -9 9 -17 16 -24 10 -47 18Z'},
+  {id:'zero',name:'零戦',title:'零式艦上戦闘機',role:'艦上戦闘機',info:'低速での旋回が得意。機関銃の威力が2倍。',
+    slow:46,cruise:80,fast:144,turn:.97,hp:2,size:.63,tip:[5.85,-.2],nose:4.5,tail:-4.7,engines:[],
+    shape:'M-5 -31 H5 L7 -15 38 -9 Q49 -5 39 5 L5 9 3 24 15 29 Q19 35 14 36 L2 36 0 42 -2 36 -14 36 Q-19 35 -15 29 L-3 24 -5 9 -39 5 Q-49 -5 -38 -9 L-7 -15 -5 -31Z'},
+  {id:'shade',name:'X-01',title:'影鴉',role:'次世代ステルス機・架空',info:'無尾翼の高速機。敵の射撃開始距離が最も短い。',
+    slow:75,cruise:120,fast:238,turn:.74,hp:3,size:1.1,tip:[9.9,-4.7],nose:12.5,tail:-8,engines:[-1.38,1.38],exhaust:-7.66,signature:.62,
+    shape:'M0 -44 11 -16 40 12 38 20 23 17 10 32 0 26 -10 32 -23 17 -38 20 -40 12 -11 -16Z'}
+];
+const powerLevel=g=>(g.player.speed-g.plane.slow)/(g.plane.fast-g.plane.slow);
+const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
   gunInterval:1/18,gunSpeed:1150,gunRange:930,gunDamage:.125};
 const {sin,cos,atan2,hypot,abs,min,max,sqrt,PI}=Math;
 const clamp=(x,l,h)=>min(h,max(l,x));
@@ -24,16 +43,17 @@ function closest(a,b,p){
   return len(sub(add(a,d,clamp(dot(sub(p,a),d)/(dot(d,d)||1),0,1)),p));
 }
 class Sortie {
-  constructor(level,sound=()=>{}){
+  constructor(level,sound=()=>{},plane=aircraft[0]){
+    this.plane=plane;
     this.level=level;
     this.sky=[0,1,2,1,0][level];
     this.sound=sound;
-    this.player={...vec(0,205,0),yaw:0,pitch:0,roll:0,speed:rules.cruise,hp:rules.hp,ammo:rules.ammo};
+    this.player={...vec(0,205,0),yaw:0,pitch:0,roll:0,speed:plane.cruise,hp:plane.hp,ammo:rules.ammo};
     this.time=this.combo=this.best=this.kills=this.next=this.safe=this.refill=this.flash=0;
     this.last=-100;
     this.entities=[];
     this.allies=[];
-    this.assists=this.turn=this.warning=0;
+    this.assists=this.turn=this.pitchRate=this.warning=0;
     this.boxes=scenery(level);
     this.shots=[];
     this.sparks=[];
@@ -141,6 +161,10 @@ class Sortie {
     this.last=this.time;
     this.sound('kill',this.combo);
   }
+  muzzle(){
+    const p=this.player;
+    return add(add(p,forward(p.yaw,p.pitch),min(5,this.plane.nose*.77)),forward(p.yaw+PI/2),1.2);
+  }
   gunSolution(){
     const p=this.player,f=forward(p.yaw,p.pitch);
     let best=.987,dir=f;
@@ -169,14 +193,13 @@ class Sortie {
     this.kick=1;
     this.heat=min(1,this.heat+.019);
     if(this.heat>=1)this.hot=true;
-    const p=this.player,dir=this.gunSolution();
-    const pos=add(add(p,forward(p.yaw,p.pitch),5),forward(p.yaw+PI/2),1.2);
+    const pos=this.muzzle(),dir=this.gunSolution();
     this.shots.push({pos,dir,kind:'cannon',speed:rules.gunSpeed,life:rules.gunRange/rules.gunSpeed});
     this.sound('cannon');
   }
   launch(from,target,kind){
     const player=kind==='fox',p=this.player;
-    const pos=player?add(p,forward(p.yaw+PI/2),p.ammo%2?9:-9):vec(from.x,from.y+4,from.z);
+    const pos=player?add(p,forward(p.yaw+PI/2),(p.ammo%2?1:-1)*min(9,this.plane.tip[0]*.8)):vec(from.x,from.y+4,from.z);
     const dir=player?forward(p.yaw,p.pitch):norm(sub(target,pos));
     this.shots.push({pos,dir,target,kind,speed:player?565:kind==='gun'?395:248,life:player?5:7,smoke:0});
   }
@@ -230,7 +253,8 @@ class Sortie {
         e.y+=clamp((target.y-e.y)*.29+cos(this.time*.6+i)*12,-32,32)*dt;
         e.y=max(e.y,this.heightAt(e.x,e.z)+32);
       }
-      if(e.cd>0||dist>1350||dist<130)continue;
+      const signature=target===p?this.plane.signature||1:1;
+      if(e.cd>0||dist>1350*signature||dist<130)continue;
       if(ship&&!e.ally&&this.carrier&&dist>980)continue;
       if(e.type==='jet'&&abs(wrap(e.yaw-aimAngle(e,target)))>.62)continue;
       e.cd=(ship?10:7)+(i%4)*1.3;
@@ -270,7 +294,10 @@ class Sortie {
       const targets=mine||s.ally?this.entities:this.allies;
       for(const e of targets){
         if(!e.hp||closest(old,s.pos,e)>=e.r)continue;
-        this.hit(e,s.kind==='cannon'?rules.gunDamage:rules.damage,mine);
+        let damage=s.kind==='cannon'?rules.gunDamage:rules.damage;
+        if(s.kind==='cannon'&&this.plane.id==='zero')damage*=2;
+        if(s.kind==='fox'&&this.plane.id==='b2'&&e.type!=='jet')damage*=2;
+        this.hit(e,damage,mine);
         s.life=0;break;
       }
       if(!mine&&!s.ally&&s.life>0&&closest(old,s.pos,p)<(s.kind==='gun'?13:23)){
@@ -333,8 +360,11 @@ class Sortie {
     const right=forward(p.yaw+PI/2),up=forward(p.yaw,p.pitch+PI/2);
     // Probe fuselage, nose, tail and both banked wing tips at 120 Hz.
     const wing=add(add(vec(),right,cos(p.roll)),up,-sin(p.roll));
-    const root=add(p,dir,-3);
-    for(const point of [p,add(p,dir,10),add(p,dir,-8),add(root,wing,8),add(root,wing,-8)]){
+    const {tip:[span,station],nose,tail}=this.plane;
+    const root=add(p,dir,station);
+    const probes=[p,add(p,dir,nose),add(p,dir,tail),add(root,wing,span),add(root,wing,-span)];
+    if(span>15)for(const k of [-.7,-.4,.4,.7])probes.push(add(add(p,dir,-3),wing,k*span));
+    for(const point of probes){
       const ground=this.surface(point.x,point.z);
       if(point.y<=ground.y+1.1){
         this.reason=ground.name+'に衝突';
@@ -364,21 +394,29 @@ class Sortie {
     const stick=v=>Math.sign(v)*clamp((abs(v)-.065)/.935,0,1)**1.35;
     const bank=stick(input.x);
     p.roll=approach(p.roll,bank*.81,3.8);
-    this.turn=approach(this.turn,bank*.77+input.fine*.235,bank?3.6:6.3);
+    this.turn=approach(this.turn,bank*this.plane.turn+input.fine*.235,bank?3.6:6.3);
     p.yaw+=dt*this.turn;
-    const limit=input.y<0?1:clamp((850-p.y)/75,0,1);
-    p.pitch=approach(p.pitch,stick(input.y)*.56*limit,input.y?2.85:4.9);
+    // Critically damped pitch: preserve angular velocity as the stick is
+    // released, but let an explicit pull-up override the slower auto-level.
+    const elevator=stick(input.y),maxPitch=PI/3;
+    const ceiling=clamp((850-p.y)/max(110,p.speed*1.1),0,1);
+    const angle=elevator*maxPitch*(elevator>0?ceiling:1);
+    const response=elevator?4.6:2.4;
+    const error=clamp(angle-p.pitch,-.46,.46);
+    this.pitchRate+=(response*response*error-2*response*this.pitchRate)*dt;
+    p.pitch=clamp(p.pitch+this.pitchRate*dt,-maxPitch,maxPitch);
+    if(abs(p.pitch)>=maxPitch)this.pitchRate=0;
     this.boost=approach(this.boost,input.thrust>0?1:0,3);
-    const desired=input.thrust>0?rules.fast:input.thrust<0?rules.slow:rules.cruise;
+    const desired=input.thrust>0?this.plane.fast:input.thrust<0?this.plane.slow:this.plane.cruise;
     p.speed=approach(p.speed,desired,input.thrust ? .86 : .62);
     const dir=forward(p.yaw,p.pitch);
     Object.assign(p,add(p,dir,dt*p.speed));
-    if(p.y>=850){p.y=850;p.pitch=min(0,p.pitch)}
+    if(p.y>=850){p.y=850;p.pitch=min(0,p.pitch);this.pitchRate=min(0,this.pitchRate)}
     this.warning=max(0,this.warning-dt);
     this.contact(dir);
     if(this.result)return;
-    this.camYaw=approach(this.camYaw,p.yaw,8);
-    this.camPitch=approach(this.camPitch,p.pitch*.86,8);
+    this.camYaw=approach(this.camYaw,p.yaw,10);
+    this.camPitch=approach(this.camPitch,p.pitch,11);
     this.camRoll=approach(this.camRoll,p.roll*.43,6);
     this.safe-=dt;this.flash-=dt;this.next-=dt;
     if(p.ammo<rules.ammo){

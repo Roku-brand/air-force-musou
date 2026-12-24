@@ -28,12 +28,17 @@ function camera(g){
   const p=g.player,orbit=g.orbit;
   const yaw=orbit?orbit.yaw:g.camYaw,pitch=orbit?orbit.pitch:g.camPitch,roll=orbit?0:g.camRoll;
   const basis=axes(yaw,pitch,roll),[r,u,f]=basis;
-  const thrust=(p.speed-rules.slow)/(rules.fast-rules.slow);
+  const thrust=powerLevel(g);
   const shake=(g.kick*.95+g.boost*.39+max(0,g.flash)*6);
-  const eye=orbit?worldPoint(p,basis,0,0,-orbit.distance):worldPoint(p,basis,-p.roll*2.1,12.9+g.boost-abs(p.roll)*2.5,-38.5-g.boost*5);
+  const size=g.plane.size;
+  const eye=orbit?worldPoint(p,basis,0,0,-orbit.distance):worldPoint(p,basis,-p.roll*2.1*size,(9.2+g.boost*1.7-abs(p.roll)*.85)*size,(-38.5-g.boost*5)*size);
   eye.y=max(eye.y,g.heightAt(eye.x,eye.z)+2.5);
   const zoom=orbit?min(width*.88,height*1.53):min(width*.91,height*1.16)*(1.05-thrust*.19-g.boost*.09);
-  const cx=orbit?width/2:width/2+sin(g.time*89)*shake,cy=orbit?height*.505:height*.345+cos(g.time*78)*shake;
+  // Centre the straight-ahead gun line at effective range for every chase distance.
+  const ahead=sub(add(g.muzzle(),f,rules.gunRange),eye);
+  const scale=zoom/max(1,dot(ahead,f));
+  const cx=orbit?width/2:width/2-dot(ahead,r)*scale+sin(g.time*89)*shake;
+  const cy=orbit?height*.505:height*.49+dot(ahead,u)*scale+cos(g.time*78)*shake;
   function project(pt){
     const d=sub(pt,eye),z=dot(d,f),x=dot(d,r),y=-dot(d,u);
     const s=zoom/max(z,1);
@@ -46,6 +51,23 @@ function terrain(g){
   for(const b of g.boxes)land.push({type:'port',...b,tall:b.y,y:0});
   return land;
 }
+// Extend the panoramic horizon with high cirrus for steep climbs.
+function cirrusLayer(){
+  const layer=document.createElement('canvas'),w=768,h=512;
+  layer.width=w;layer.height=h;
+  const brush=layer.getContext('2d'),pixels=brush.createImageData(w,h);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const x=i/w*5,y=j/h*7+x*.37;
+    let haze=0;
+    for(let f=1;f<=64;f*=2)haze+=(noise(x*f,y*f*1.7)-.48)/f**.68;
+    const alpha=clamp((haze+.05)*1.6,0,1)*min(1,(h-j)/74,j/58);
+    const pos=4*(i+j*w);
+    pixels.data.set([242,234,229,alpha*113],pos);
+  }
+  brush.putImageData(pixels,0,0);
+  return layer;
+}
+const cirrus=cirrusLayer();
 function horizonView(g,cam){
   const c=skyCtx,{cx,cy,zoom}=cam,w=width,h=height;
   const pal=palettes[g.sky];
@@ -69,8 +91,22 @@ function horizonView(g,cam){
   }
   c.fillStyle=gradient(c,0,horizon+sh*.4,0,horizon+sh*.499,'#07152800','#071528');
   c.fillRect(-span,horizon+sh*.4,2*span,2*span);
-  c.fillStyle=gradient(c,0,horizon-sh*.35,0,horizon-sh*.499,'#081c3700','#081c37ff');
-  c.fillRect(-span,horizon-sh*.35,2*span,-2*span);
+  const high=horizon-sh*.35,top=horizon-sh*.49;
+  c.fillStyle=gradient(c,0,high,0,top,pal[0]+'00',pal[0]);
+  c.fillRect(-span,high,2*span,top-high);
+  c.fillStyle=gradient(c,0,top,0,top-h*2.5,pal[0],'#071733');
+  c.fillRect(-span,top,2*span,-span*3);
+  if(cam.pitch>-.24){
+    const ceiling=high-h*2.75;
+    for(let i=-2;i<=2;i++){
+      const x=offset+i*sw;
+      if(abs(x)>sw*.5+span*.55)continue;
+      c.save();c.translate(x,ceiling);
+      if(i%2)c.scale(-1,1);
+      c.drawImage(cirrus,-sw*.5,0,sw+1,h*2.75);
+      c.restore();
+    }
+  }
   c.restore();
 }
 function fallbackScene(g,cam){
@@ -211,7 +247,8 @@ function scene(g,cam){
   }
   c.globalAlpha=1;
   const sc=min(w/1510,h/1580);
-  if(!webgl&&p.hp)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,(p.speed-rules.slow)/(rules.fast-rules.slow),g.time);
+  if(!webgl&&p.hp&&g.plane.id!=='falcon')silhouette(c,g.plane,cx,cy+zoom*.3,min(w*.004,h*.005),p.roll*.7);
+  else if(!webgl&&p.hp)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,powerLevel(g),g.time);
   if(p.hp)flightEffects(g,cam,webgl);
   if(!p.hp)glow(c,cx,cy+zoom*.28,h*.32,'#fffbc1','#ff6800cc','#ff320000');
   if(g.flash>0){
@@ -290,7 +327,15 @@ function instruments(g,cam,touch,mouse){
   if(g.target)marker(g.target);
   const missiles=g.shots.filter(s=>s.kind==='sam'&&s.target===p&&len(sub(p,s.pos))<1050);
   for(const s of missiles)marker(s.pos,true);
-  const ret=project(add(p,forward(p.yaw,p.pitch),1200));
+  const ret=project(add(g.muzzle(),forward(p.yaw,p.pitch),rules.gunRange));
+  if(g.kick>0){
+    const aim=project(add(g.muzzle(),g.gunSolution(),rules.gunRange));
+    if(hypot(aim.x-ret.x,aim.y-ret.y)>12)ring(aim.x,aim.y,4,gold);
+  }
+  if(abs(p.pitch)>.09){
+    const deg=Math.round(p.pitch*180/PI);
+    label((deg>0?'+':'')+deg+'°',ret.x,ret.y+34,ink,unit-1);
+  }
   ring(ret.x,ret.y,13,ink);
   c.fillStyle=ink;c.fillRect(ret.x-2,ret.y-2,4,4);
   for(const s of [-1,1])c.fillRect(ret.x+17*s,ret.y,12*s,2);
@@ -324,12 +369,13 @@ function instruments(g,cam,touch,mouse){
     c.scale(.84,.84);
   }
   c.fillStyle='#061828ac';c.fillRect(sx-94,sy-66,188,75);
-  label('耐久   '+('◆ '.repeat(p.hp))+('◇ '.repeat(3-p.hp)),sx,sy-46,p.hp===1?red:lime,unit+1);
+  label('耐久   '+('◆ '.repeat(p.hp))+('◇ '.repeat(g.plane.hp-p.hp)),sx,sy-46,p.hp===1?red:lime,unit+1);
   label('ミサイル   '+p.ammo+' / '+rules.ammo,sx,sy-24,p.ammo?ink:gold);
   label(g.hot?'冷却中':'機関銃',sx-80,sy-2,g.hot?red:ink,unit,'left');
   c.fillStyle='#5a6978';c.fillRect(sx-24,sy-11,104,7);
   c.fillStyle=g.hot?red:g.heat>.7?gold:lime;c.fillRect(sx-24,sy-11,104*(1-g.heat),7);
   c.restore();
+  if(!touch&&!small)label(g.plane.name,sx,sy-78,gold,unit+1);
   if(mouse)label('マウス操縦  ON',cx,h-96,lime);
   c.restore();
 }
@@ -369,14 +415,15 @@ function drawIsland(g,cam,e,q){
 }
 function flightEffects(g,cam,webgl){
   const c=ctx,p=g.player,body=axes(p.yaw,p.pitch,p.roll);
-  const point=(x,y,z)=>cam.project(worldPoint(p,body,x*.9,y,z));
+  const point=(x,y,z)=>cam.project(worldPoint(p,body,x,y,z));
   c.save();
   if(webgl){
     c.globalCompositeOperation='lighter';
-    for(const side of [-1,1]){
-      const nozzle=point(side*1.31,0,-8.69);
+    const {engines,exhaust,tip}=g.plane;
+    for(const x of engines){
+      const nozzle=point(x,0,exhaust);
       const r=nozzle.s*.64;
-      const flame=point(side*1.27,0,-10.2-g.boost*6-p.speed*.009+sin(g.time*65)*.34);
+      const flame=point(x,0,exhaust-1.5-g.boost*6-p.speed*.009+sin(g.time*65)*.34);
       for(let j=1;j<=10;j++){
         const t=j/10;
         c.globalAlpha=.55*(1-t);
@@ -385,8 +432,10 @@ function flightEffects(g,cam,webgl){
       }
       c.globalAlpha=1;
       glow(c,nozzle.x,nozzle.y,r*2.05,'#fffdda','#ff702a9a','#ff5c0000');
-      if(g.boost>.1||abs(p.roll)>.25){
-        const wing=point(side*9.35,0,-4.8),tail=point(side*9.35,0,-24);
+    }
+    if(!g.orbit&&(g.boost>.1||abs(p.roll)>.25)){
+      for(const side of [-1,1]){
+        const wing=point(side*tip[0],0,tip[1]),tail=point(side*tip[0],0,tip[1]-18*g.plane.size);
         c.globalAlpha=.46*max(g.boost,abs(p.roll));c.lineWidth=2;
         c.strokeStyle=gradient(c,wing.x,wing.y,tail.x,tail.y,'#e7faff','#bdecff00');
         c.beginPath();c.moveTo(wing.x,wing.y);c.lineTo(tail.x,tail.y);c.stroke();
@@ -396,11 +445,11 @@ function flightEffects(g,cam,webgl){
   }
   if(g.orbit){c.restore();return}
   if(g.kick>.25){
-    const muzzle=point(1.2,0,5);
+    const muzzle=cam.project(g.muzzle());
     glow(c,muzzle.x,muzzle.y,clamp(muzzle.s*1.42,5,44)*g.kick,'#fff','#ffb331cc','#ff820000');
   }
   // Peripheral vapour streaks expand outward from the vanishing point.
-  const speed=(p.speed-rules.slow)/(rules.fast-rules.slow),rnd=rand(725);
+  const speed=powerLevel(g),rnd=rand(725);
   for(let i=0;i<84;i++){
     const a=rnd()*2*PI,progress=(rnd()+g.time*(.38+speed*.79))%1;
     const k=.25+progress**2*.65,d=.012+speed*.035+g.boost*.065;
@@ -409,5 +458,12 @@ function flightEffects(g,cam,webgl){
     c.strokeStyle='#fbffff';c.lineWidth=.7+rnd()*1.1;
     c.beginPath();c.moveTo(cam.cx+x*k,cam.cy+y*k);c.lineTo(cam.cx+x*(k+d),cam.cy+y*(k+d));c.stroke();
   }
+  c.restore();
+}
+function silhouette(c,plane,x,y,scale,bank=0){
+  c.save();c.translate(x,y);c.rotate(bank);c.scale(scale,scale*(bank ? .53 : 1));
+  const shape=new Path2D(plane.shape);
+  c.fillStyle=gradient(c,-42,-32,47,26,'#5d7794','#e7f2f7','#728ca9');
+  c.fill(shape);c.strokeStyle='#2f4256';c.lineWidth=.6;c.stroke(shape);
   c.restore();
 }
