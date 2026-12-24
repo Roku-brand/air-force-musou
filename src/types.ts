@@ -1,5 +1,5 @@
 export interface Vec {x:number; y:number; z:number}
-export interface PilotInput {x:number; y:number; fine:number; thrust:number; fire:boolean; gun?:boolean; sensitivity?:number}
+export interface PilotInput {x:number; y:number; fine:number; thrust:number; fire:boolean; gun?:boolean; flare?:boolean; sensitivity?:number}
 export interface Aircraft {
   id:'falcon'|'f35'|'b2'|'zero'|'shade'; name:string; title:string; role:string; info:string;
   slow:number; cruise:number; fast:number; turn:number; hp:number; size:number;

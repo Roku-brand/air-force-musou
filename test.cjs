@@ -23,7 +23,8 @@ for(const plane of aircraft)for(let level=0;level<5;level++){
     const floor=r>1600||!g.visible(p,target)?(level===3?135:290):90;
     const pitch=g.clearance<90||g.warning>0 ? .28 :
       clamp((Math.max(floor,target.y+35)-p.y)/Math.max(380,r),-.36,.45);
-    const y=stick(pitch/.91);
+    // Elevator now commands a rate. Stop rotating as the requested angle nears.
+    const y=stick((pitch-p.pitch)*2.8-g.pitchRate*.64);
     const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
     g.step(dt,{x,y,fire,thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
   }
@@ -126,19 +127,23 @@ for(const direction of [-1,1]){
   run(g,120*2.3,{y:direction});
   const peak=direction*g.player.pitch;
   assert.ok(peak>1.03&&peak<=Math.PI/3);
-  run(g,24);
-  const early=direction*g.player.pitch;
-  assert.ok(early<peak&&early>peak*.9);
-  run(g,120);
-  assert.ok(direction*g.player.pitch>0&&direction*g.player.pitch<peak*.49);
   run(g,240);
-  assert.ok(Math.abs(g.player.pitch)<.02);
+  assert.equal(direction*g.player.pitch,peak);
+  assert.equal(g.pitchRate,0);
 }
 const recover=new Sortie(0);
 run(recover,150,{y:-1});
-run(recover,165,{y:1});
+run(recover,240,{y:1});
 assert.ok(recover.player.pitch>0&&!recover.result);
-console.log('60 degree pitch, gradual leveling and dive recovery passed');
+for(const plane of aircraft)for(const thrust of [0,-1]){
+  const g=new Sortie(0,undefined,plane);
+  run(g,110,{x:.75,y:-.75,thrust});
+  assert.ok(Math.abs(g.turn+g.pitchRate)<1e-9);
+  const heldPitch=g.player.pitch;
+  run(g,250,{thrust});
+  assert.equal(g.player.pitch,heldPitch);
+}
+console.log('Matched yaw/pitch rates, pitch hold, 60 degree limit and dive recovery passed');
 
 assert.equal(aircraft.length,5);
 for(const plane of aircraft){
@@ -242,3 +247,27 @@ for(const id of ['airGun','shipGun','salvo','launch'])assert.ok(cues.some(c=>c.i
 assert.ok(cues.some(c=>c.id==='salvo'&&c.source.ally));
 assert.ok(battle.entities.some(e=>e.type==='jet'&&e.breakUntil>0));
 console.log('Lock warning before launch, evasive breaks and positional combat cues passed');
+// A pulse breaks tracking, diverts only guided weapons and cannot auto-repeat.
+const flares=new Sortie(0);
+const enemy=flares.entities[0];
+enemy.tracking=1.1;enemy.cd=.12;
+flares.launch(enemy,flares.player,'airMissile');
+flares.launch(enemy,flares.player,'sam');
+flares.launch(enemy,flares.player,'gun');
+const [air,sam,bullet]=flares.shots;
+run(flares,1,{flare:true});
+assert.equal(flares.lockedBy.length,0);
+assert.equal(enemy.tracking,0);
+assert.ok(flares.decoys.includes(air.target)&&flares.decoys.includes(sam.target));
+assert.equal(bullet.target,flares.player);
+run(flares,320);
+assert.equal(flares.decoys.length,0);
+run(flares,1,{flare:true});
+assert.equal(flares.decoys.length,0);
+run(flares,410,{flare:true});
+assert.equal(flares.flareCooldown,0);
+assert.equal(flares.decoys.length,0);
+run(flares,1);
+run(flares,1,{flare:true});
+assert.equal(flares.decoys.length,8);
+console.log('Flare diversion, cooldown and single press passed');

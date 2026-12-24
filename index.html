@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=7">
+<link rel="stylesheet" href="flight.css?v=8">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -55,13 +55,37 @@
 </section>
 <div id="flight" hidden>
 <button id="pause" aria-label="一時停止">Ⅱ</button>
-<div id="touch"><div id="stick"><i></i></div><button id="fire">ミサイル</button><button id="gun">機関銃</button><button id="boost">加速</button><button id="brake">減速</button></div>
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <div class="throttle">
+    <button id="brake" aria-label="減速" title="減速"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8"/></svg></button>
+    <button id="boost" aria-label="加速" title="加速"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8"/></svg></button>
+  </div>
+  <div class="weapons">
+    <button id="gun" aria-label="機関銃" title="機関銃">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <g fill="currentColor" stroke="none" transform="rotate(27 24 24)">
+          <path id="round" d="M20 37V17l1.6-3V9L24 3l2.4 6v5l1.6 3v20zM20 39h8v3h-8z"/>
+          <use href="#round" x="-11" y="3"/><use href="#round" x="11" y="3"/>
+        </g>
+      </svg>
+    </button>
+    <button id="fire" aria-label="ミサイル" title="ミサイル">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path stroke="none" fill="currentColor" d="M35 4q-7 0-11 5l-4 5-12-1-4 4 11 4-4 6-5 1-3 3 5 1 1 5 3-3 1-5 6-4 4 11 4-4-1-12 5-4q5-5 4-12"/></svg>
+      <span id="remaining">20</span>
+    </button>
+    <button id="flare" aria-label="フレア" title="フレア">
+      <svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 36Q20 26 9 22M21 34Q21 19 30 14M21 29Q21 20 15 11"/><path fill="currentColor" stroke="none" d="m13 1 1.6 5L20 8l-5.4 1.5L13 15l-1.6-5.5L6 8l5.4-2zm20 2 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM6 15l1.5 4.5L12 21l-4.5 1.5L6 27l-1.5-4.5L0 21l4.5-1.5z"/></svg>
+      <span id="flare-wait"></span>
+    </button>
+  </div>
+</div>
 </div>
 <section id="inspection" hidden>
   <button id="return-flight">飛行を再開</button>
   <div>ドラッグで視点移動　<button id="closer" aria-label="拡大">＋</button><button id="farther" aria-label="縮小">−</button></div>
 </section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=7"></script>
+<script src="dist/sky.js?v=8"></script>
 </body>
 </html>

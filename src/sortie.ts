@@ -29,7 +29,7 @@ export const aircraft:Aircraft[]=[
 ];
 export const powerLevel=(g:Sortie)=>clamp((g.player.speed-g.plane.slow)/(g.plane.fast-g.plane.slow),0,1);
 export const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
-  gunInterval:1/18,gunSpeed:1150,gunRange:930,gunDamage:.125};
+  flareReload:6,gunInterval:1/18,gunSpeed:1150,gunRange:930,gunDamage:.125};
 export class Sortie {
   plane:Aircraft;level:number;sky:number;sound:SoundCue;player:Player;
   entities:Unit[];allies:Unit[];units:Unit[];ships:Unit[];objectives:Unit[];
@@ -40,7 +40,9 @@ export class Sortie {
   time:number;combo:number;best:number;kills:number;next:number;safe:number;refill:number;flash:number;last:number;
   assists:number;turn:number;pitchRate:number;warning:number;camYaw:number;camPitch:number;camRoll:number;
   heat:number;gunDelay:number;boost:number;kick:number;hot:boolean;
-  precision=false; pitchHold=0; elevatorTime=0;
+  precision=false;
+  flareCooldown=0;flareActive=0;flarePressed=false;
+  decoys:(Vec & {v:Vec;hp:number;life:number})[]=[];
   lockedBy:Unit[]=[];nextThreat=0;
   scanAt=0;clearance=Infinity;stall=0;
   orbit?:{yaw:number;pitch:number;distance:number}|null;
@@ -309,7 +311,7 @@ export class Sortie {
       if(e.type==='jet')this.maneuver(e,i,target,dist,dt);
       const signature=target===p?this.plane.signature||1:1;
       if(e.type==='jet'&&!e.ally){
-        const aimed=target===p&&dist<1470*signature&&dist>210&&e.cd<1.55&&
+        const aimed=this.flareActive<=0&&target===p&&dist<1470*signature&&dist>210&&e.cd<1.55&&
           dot(norm(sub(p,e)),forward(e.yaw,e.pitch))>.86&&this.visible(e,p);
         e.tracking=aimed?(e.tracking||0)+dt:0;
         if(e.tracking>.22)this.lockedBy.push(e);
@@ -344,6 +346,34 @@ export class Sortie {
       this.sound('threat');this.nextThreat=this.time+1.16;
     }
   }
+  countermeasures(dt:number,pressed:boolean){
+    this.flareCooldown=max(0,this.flareCooldown-dt);
+    this.flareActive=max(0,this.flareActive-dt);
+    const p=this.player;
+    if(pressed&&!this.flarePressed&&!this.flareCooldown){
+      this.flareActive=1.6;this.flareCooldown=rules.flareReload;
+      const right=forward(p.yaw+PI/2),f=forward(p.yaw,p.pitch);
+      for(const side of [-1,1])for(let i=0;i<4;i++){
+        const pos=add(add(p,f,this.plane.tail),right,side*this.plane.tip[0]*.46);
+        const v=add(add(vec(),f,p.speed*.68-i*7),right,side*(36+i*12));
+        v.y+=i*9-9;
+        this.decoys.push({...pos,v,life:1.9+i*.12,hp:1});
+      }
+    }
+    this.flarePressed=pressed;
+    for(const d of this.decoys){
+      d.life-=dt;
+      d.v.y-=dt*14;
+      Object.assign(d,add(d,d.v,dt));
+      if(d.life<=0||d.y<=this.heightAt(d.x,d.z))d.hp=0;
+    }
+    this.decoys=this.decoys.filter(d=>d.hp);
+    if(this.flareActive<=0||!this.decoys.length)return;
+    for(const s of this.shots){
+      if(s.target!==p||(s.kind!=='airMissile'&&s.kind!=='sam'))continue;
+      s.target=this.decoys.reduce((best,d)=>len(sub(d,s.pos))<len(sub(best,s.pos))?d:best);
+    }
+  }
   projectiles(dt:number){
     const p=this.player;
     for(const s of this.shots){
@@ -361,6 +391,9 @@ export class Sortie {
         s.smoke=s.kind==='naval'?.075:.036;
         this.trails.push({pos:old,life:.75,mine:mine||!!s.ally,prev:s.lastSmoke});
         s.lastSmoke=old;
+      }
+      if(s.target&&'life' in s.target&&closest(old,s.pos,s.target)<20){
+        this.burst(s.pos,12,9,'#ffbd66');s.life=0;continue;
       }
       const targets=mine||s.ally?this.entities:this.allies;
       for(const e of targets){
@@ -476,6 +509,7 @@ export class Sortie {
       this.refill+=dt;
       if(this.refill>=rules.refill){p.ammo++;this.refill-=rules.refill}
     }else this.refill=0;
+    this.countermeasures(dt,!!input.flare);
     this.squadron(dt);
     this.projectiles(dt);
     const lock=this.acquire();

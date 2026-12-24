@@ -1,7 +1,7 @@
 import {CombatAudio} from './combatAudio.ts';
 import {warmup,preparePreview} from './assets.ts';
 import {hypot,min,max,PI,clamp} from './math.ts';
-import {missions,aircraft,powerLevel,Sortie} from './sortie.ts';
+import {missions,aircraft,powerLevel,Sortie,rules} from './sortie.ts';
 import {renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette} from './view.js';
 import {FrameBudget} from './performance.ts';
 for(const event of ['selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
@@ -10,8 +10,9 @@ const menu=$('menu'),flight=$('flight'),panel=$('panel');
 let selected=0,mode='menu',game,mouse=false,muted=false;
 const touch=matchMedia('(any-pointer:coarse)').matches;
 const keys=new Set();
-let steerX=0,steerY=0,firing=false,gunning=false,boosting=false,braking=false;
-let tapMissile=false,tapGun=false;
+let steerX=0,steerY=0;
+const pointers=new Map(),taps=new Set();
+const buttons=['gun','fire','brake','boost','flare'];
 let audio,volume,motor;
 let combat;
 const engine=new Audio('sound/turbine.wav');
@@ -68,8 +69,8 @@ function sound(id,combo=1,source){
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
 }
 function resetInput(){
-  keys.clear();steerX=steerY=0;firing=gunning=boosting=braking=false;
-  tapMissile=tapGun=false;
+  keys.clear();taps.clear();pointers.clear();steerX=steerY=0;
+  for(const id of buttons)$(id).classList.remove('held');
   $('stick').firstElementChild.style.transform='';
 }
 function select(i){
@@ -219,11 +220,11 @@ function help(){
   transition('help');
   show('FLIGHT MANUAL','操作方法',
     row('上昇・下降','W / S ・ ↑ / ↓')+row('左旋回・右旋回','A / D ・ ← / →')+
-    row('向きの微調整','Q / E')+row('加速・減速','Shift / Z または Ctrl')+
+    row('向きの微調整','Q / E')+row('加速・減速','＞ / ＜ または Shift / Z')+
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
-    row('機関銃','F / 右クリック')+
+    row('機関銃','F / 右クリック')+row('フレア','C')+
     row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
-    '<p>減速を押しながら上下操作で機首を微調整。上下操作を離すとその角度を保ちます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル。</p><p>左パッドで操縦し、右側のボタンで攻撃・加減速。加減速を離すと巡航に戻ります。水色は味方、金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
+    '<p>上下操作を離すと機首の角度を保持します。水平に戻すには逆方向に操作し、角度を0°に合わせます。減速中は上下左右ともゆっくり動きます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル、Xでフレア。</p><p>左パッドで操縦し、右の大きな弾丸で機関銃、右上でミサイル、右下でフレア。＜で減速、＞で加速。フレアは敵のロックを切り、誘導弾をそらします。再使用まで6秒です。加減速を離すと巡航に戻ります。水色は味方、金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['閉じる',home]]);
   sensitivityControl();
 }
@@ -301,8 +302,9 @@ window.addEventListener('keydown',e=>{
   if(k==='Escape'){pause();return}
   if(k==='KeyM'){mouse=!mouse;resetInput();return}
   if(k==='Space'||k==='KeyF')unlock();
-  if(k==='Space')tapMissile=true;
-  if(k==='KeyF')tapGun=true;
+  if(k==='Space')taps.add('fire');
+  if(k==='KeyF')taps.add('gun');
+  if(k==='KeyC')taps.add('flare');
   keys.add(k);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -310,57 +312,89 @@ function suspend(){if(mode==='play')pause()}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
 window.addEventListener('resize',resize);
-flight.onpointermove=e=>{
-  if(e.pointerType==='mouse'&&flight.hasPointerCapture(e.pointerId)){
-    firing=!!(e.buttons&1);gunning=!!(e.buttons&2);
-  }
-  if(!mouse||e.pointerType!=='mouse')return;
-  steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);
-  steerY=clamp((height/2-e.clientY)/(height*.46),-1,1);
-};
-flight.onpointerdown=e=>{
-  if(e.target===flight&&[0,2].includes(e.button)&&e.pointerType==='mouse'){
-    unlock();flight.setPointerCapture(e.pointerId);firing=e.button===0;gunning=e.button===2;
-    if(firing)tapMissile=true;
-    if(gunning)tapGun=true;
-  }
-};
-flight.oncontextmenu=e=>e.preventDefault();
-flight.onlostpointercapture=e=>{if(e.target===flight)firing=gunning=false};
-function control(id,move,release){
-  const el=$(id);
-  el.onpointerdown=e=>{
-    if(id==='fire'||id==='gun')unlock();
-    if(id==='fire')tapMissile=true;
-    if(id==='gun')tapGun=true;
-    el.setPointerCapture(e.pointerId);move(e);
-  };
-  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId))move(e)};
-  el.onlostpointercapture=release;
-}
-control('fire',()=>firing=true,()=>firing=false);
-control('gun',()=>gunning=true,()=>gunning=false);
-control('boost',()=>boosting=true,()=>boosting=false);
-control('brake',()=>braking=true,()=>braking=false);
-control('stick',e=>{
+// A contact owns only the control it pressed. Capture loss is a fallback:
+// pointerup, cancel and a missing mouse button all terminate a hold directly.
+function updateStick(e){
   const box=$('stick').getBoundingClientRect(),r=box.width*.5;
   const x=(e.clientX-box.x-r)/r,y=(e.clientY-box.y-r)/r;
   const mag=max(1,hypot(x,y));
   steerX=x/mag;steerY=-y/mag;
   $('stick').firstElementChild.style.transform='translate('+steerX*r*.55+'px,'+(-steerY*r*.55)+'px)';
-},()=>{steerX=steerY=0;$('stick').firstElementChild.style.transform=''});
+}
+function endPointer(e){
+  const contact=pointers.get(e.pointerId);
+  if(!contact)return;
+  pointers.delete(e.pointerId);
+  if(contact.id==='stick'){
+    steerX=steerY=0;
+    $('stick').firstElementChild.style.transform='';
+  }
+  if(e.type==='pointercancel')taps.delete(contact.id);
+}
+for(const name of ['pointerup','pointercancel','lostpointercapture']){
+  window.addEventListener(name,endPointer,true);
+}
+flight.onpointerdown=e=>{
+  if(mode!=='play')return;
+  const el=e.target.closest('#touch button,#stick')||e.target;
+  const background=el===flight;
+  if(background&&(e.pointerType!=='mouse'||![0,2].includes(e.button)))return;
+  const id=background?'mouse':el.id;
+  if(id!=='mouse'&&id!=='stick'&&!buttons.includes(id))return;
+  if(id==='stick'&&[...pointers.values()].some(c=>c.id==='stick'))return;
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{id,el,buttons:e.buttons});
+  if(id==='stick')updateStick(e);
+  if(id==='mouse'||id==='fire'||id==='gun')unlock();
+  taps.add(background?(e.button===0?'fire':'gun'):id);
+};
+window.addEventListener('pointermove',e=>{
+  const contact=pointers.get(e.pointerId);
+  if(contact){
+    if(!e.buttons){endPointer(e);return}
+    contact.buttons=e.buttons;
+    if(contact.id==='stick'){updateStick(e);return}
+    if(contact.id!=='mouse'){
+      const r=contact.el.getBoundingClientRect();
+      if(e.clientX<r.left-14||e.clientX>r.right+14||e.clientY<r.top-14||e.clientY>r.bottom+14)endPointer(e);
+      return;
+    }
+  }
+  if(mode!=='play'||!mouse||e.pointerType!=='mouse')return;
+  steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);
+  steerY=clamp((height/2-e.clientY)/(height*.46),-1,1);
+},true);
+flight.oncontextmenu=e=>e.preventDefault();
+function updateControls(input){
+  const status={gun:input.gun,fire:input.fire,flare:input.flare,brake:input.thrust<0,boost:input.thrust>0};
+  for(const id of buttons)$(id).classList.toggle('held',status[id]);
+  const seconds=Math.ceil(game.flareCooldown);
+  $('flare').classList.toggle('cooling',!!seconds);
+  const wait=seconds?String(seconds):'';
+  if($('flare-wait').textContent!==wait)$('flare-wait').textContent=wait;
+  $('flare').style.setProperty('--level',(100-game.flareCooldown*100/rules.flareReload)+'%');
+  $('gun').style.setProperty('--level',(100-game.heat*100)+'%');
+  $('gun').classList.toggle('hot',game.hot);
+  const ammo=String(game.player.ammo);
+  if($('remaining').textContent!==ammo)$('remaining').textContent=ammo;
+}
 function controls(){
   const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard');
   const axis=i=>pad?.axes[i]||0,button=i=>!!pad?.buttons[i]?.pressed;
+  const contacts=[...pointers.values()];
+  const held=(id,mask=0)=>contacts.some(c=>c.id===id||(c.id==='mouse'&&(c.buttons&mask)));
   const down=(...ids)=>Number(ids.some(k=>keys.has(k)));
   return {
     sensitivity,
     x:clamp(axis(0)+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')+steerX,-1,1),
     y:clamp(-axis(1)+down('KeyW','ArrowUp')-down('KeyS','ArrowDown')+steerY,-1,1),
     fine:down('KeyE')-down('KeyQ'),
-    thrust:(boosting||button(7)?1:down('ShiftLeft','ShiftRight'))-(braking||button(6)?1:down('KeyZ','ControlLeft','ControlRight')),
-    fire:!!(button(1)||down('Space')||firing||tapMissile),
-    gun:!!(button(0)||down('KeyF')||gunning||tapGun)
+    thrust:(held('boost')||button(7)?1:down('Period')||(!down('Comma')&&down('ShiftLeft','ShiftRight')))-
+      (held('brake')||button(6)?1:down('Comma','KeyZ','ControlLeft','ControlRight')),
+    fire:!!(button(1)||down('Space')||held('fire',1)),
+    gun:!!(button(0)||down('KeyF')||held('gun',2)),
+    flare:!!(button(2)||down('KeyC')||held('flare'))
   };
 }
 const budget=new FrameBudget();
@@ -375,8 +409,15 @@ function animate(now){
     const input=controls();
     if(mode==='play'){
       lag+=dt;
-      if(lag>=1/120)tapMissile=tapGun=false;
-      while(lag>=1/120){game.step(1/120,input);lag-=1/120}
+      while(lag>=1/120){
+        // A tap shorter than one frame gets exactly one simulation tick.
+        const tick=taps.size?{...input,gun:input.gun||taps.has('gun'),
+          fire:input.fire||taps.has('fire'),flare:input.flare||taps.has('flare')}:input;
+        game.step(1/120,tick);
+        taps.clear();
+        lag-=1/120;
+      }
+      if(touch)updateControls(input);
       updateAudio();
       if(motor){
         motor.low.frequency.setTargetAtTime(120+game.player.speed*4,audio.currentTime,.13);

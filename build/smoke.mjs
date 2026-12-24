@@ -18,7 +18,7 @@ try{
   const models=new Set();
   page.on('requestfinished',r=>{if(r.url().endsWith('.glb'))models.add(r.url().split('/').pop())});
   // Observe real Web Audio starts without replacing decoding or playback.
-  await page.addInitScript(()=>{
+  function trackInputs(){
     window.voices=[];
     const start=AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start=function(...args){
@@ -27,7 +27,57 @@ try{
     };
     const pad={mapping:'standard',axes:[0,0],buttons:[]};
     Object.defineProperty(navigator,'getGamepads',{value:()=>[null,pad]});
-  });
+  }
+  await page.addInitScript(trackInputs);
+  async function checkTouch(url){
+    const mobile=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:844,height:390}});
+    mobile.setDefaultTimeout(10000);
+    mobile.on('pageerror',err=>errors.push(err.message));
+    await mobile.addInitScript(trackInputs);
+    await mobile.goto(url);
+    await mobile.tap('#go');
+    const client=await mobile.context().newCDPSession(mobile);
+    const points={};
+    for(const [i,id] of ['stick','gun','fire','brake','boost'].entries()){
+      const box=await mobile.locator('#'+id).boundingBox();
+      points[id]={x:box.x+box.width*.5,y:box.y+box.height*.5,id:i+1};
+    }
+    for(const id of ['brake','boost']){
+      const box=await mobile.locator('#'+id).boundingBox();
+      const missile=await mobile.locator('#fire').boundingBox();
+      assert.ok(box.y>=0&&box.y+box.height<missile.y&&box.x>=0&&box.x+box.width<=844);
+    }
+    const send=(type,...ids)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:ids.map(k=>points[k])});
+    const expectHeld=ids=>mobile.waitForFunction(expected=>
+      [...document.querySelectorAll('.held')].map(e=>e.id).join(',')===expected,ids);
+    const fired=()=>mobile.evaluate(()=>window.voices.filter(v=>v.offset===.03||v.offset===.117).length);
+    await send('touchStart','stick','gun','fire');
+    await expectHeld('gun,fire');
+    await mobile.waitForFunction(()=>[.03,.117].every(offset=>window.voices.some(v=>v.offset===offset)));
+    await send('touchEnd','gun');
+    await expectHeld('fire');
+    await send('touchEnd');
+    await expectHeld('');
+    const before=await fired();
+    await mobile.waitForTimeout(700);
+    assert.equal(await fired(),before);
+    await send('touchStart','brake','gun','fire');
+    await expectHeld('brake,gun,fire');
+    await send('touchCancel');
+    await expectHeld('');
+    await mobile.tap('#flare');
+    await mobile.waitForSelector('#flare.cooling');
+    await mobile.keyboard.down('Period');
+    await expectHeld('boost');
+    await mobile.keyboard.up('Period');
+    await expectHeld('');
+    await mobile.keyboard.down('Comma');
+    await expectHeld('brake');
+    await mobile.keyboard.up('Comma');
+    await expectHeld('');
+    await mobile.close();
+    console.log('Multi-touch release, cancellation, flare and throttle OK');
+  }
   async function checkControls(){
     await page.click('#help');
     const sensitivity=page.getByRole('slider',{name:'操縦感度'});
@@ -100,6 +150,7 @@ try{
     });
     assert.deepEqual(data,Array(5).fill('glb'));
   }
+  await checkTouch(page.url());
   assert.deepEqual(errors,[]);
   console.log('Five models, missions, persistence and eight GLB downloads OK');
 }finally{

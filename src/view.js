@@ -239,6 +239,19 @@ function scene(g,cam){
     glow(c,q.x,q.y,r,s.mine?'#fffee0':'#ff9364','#fff6de00');
   }
   c.globalAlpha=1;
+  for(const d of g.decoys){
+    const q=project(d),tail=project(add(d,d.v,-.095));
+    if(q.z<6)continue;
+    c.globalAlpha=min(1,d.life*2);
+    const r=clamp(q.s*.94,4,22);
+    if(tail.z>5){
+      c.lineWidth=r*.27;c.strokeStyle='#ffc467bb';
+      c.beginPath();c.moveTo(tail.x,tail.y);c.lineTo(q.x,q.y);c.stroke();
+    }
+    glow(c,q.x,q.y,r*1.6,'#fff','#ffb946bd','#ff601000');
+    glow(c,q.x,q.y,r*.6,'#fff','#ffffc9','#ffbb5000');
+  }
+  c.globalAlpha=1;
   for(const s of g.shots){
     const tracer=s.kind==='cannon';
     const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?-31:-14));
@@ -356,7 +369,7 @@ function instruments(g,cam,touch,mouse){
     c.save();c.setLineDash([3,6]);c.strokeStyle='#e3fff88a';c.lineWidth=1;
     c.beginPath();c.moveTo(bore.x,bore.y);c.lineTo(ret.x,ret.y);c.stroke();c.restore();
   }
-  if(abs(p.pitch)>.09||g.precision){
+  if(abs(p.pitch)>.005||g.precision||abs(g.pitchRate)>.01){
     label((p.pitch>0?'+':'')+Math.round(p.pitch*180/PI)+'°',bore.x-40,bore.y+5,ink,unit-1);
   }
   ring(ret.x,ret.y,radius,colour);
@@ -364,7 +377,7 @@ function instruments(g,cam,touch,mouse){
   for(const s of [-1,1])c.fillRect(ret.x+(radius+3)*s,ret.y,9*s,2);
   if(g.precision){
     const sx=compact?min(169,w*.22):w>610?cx-w*.29:cx;
-    const sy=compact?122:w>610?h*.19+22:48;
+    const sy=compact?122:w>610?h*.19+22:55;
     label('精密照準',sx,sy,gold,unit);
   }
   const left=16;
@@ -384,17 +397,20 @@ function instruments(g,cam,touch,mouse){
     if(g.clearance<100)label('対地  '+Math.round(g.clearance)+' m',cx+w*.29,h*.19+22,g.warning>0?red:gold,unit);
   }else{
     label('ALT '+Math.round(p.y)+' m',cx,23);
+    if(touch)label('SPD '+Math.round(p.speed*3.6)+' km/h',cx,40);
   }
   if(g.result)label(g.result==='win'?'作戦目標達成':(g.reason||'機体喪失'),cx,h*.22,gold,unit+8);
   else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,h*.26,'#ff663e',unit+7);
   else if(g.stall>.04)label('失速注意  加速せよ',cx,h*.25,gold,unit+5);
   else if(missiles.length)label('⚠  ミサイル接近',cx,h*.21,red,unit+5);
   else if(g.lockedBy.length)label('被ロック  BREAK',cx,h*.21,red,unit+5);
+  else if(g.flareActive>0)label('フレア展開',cx,h*.21,blue,unit+3);
+  else if(p.y>=850)label('高度上限  850 m',cx,h*.21,gold,unit);
   else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,h*.22,gold,unit+8);
-  else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     SHIFT  加速',cx,h*.21);
-  const sx=compact?w-161:w<520?cx:108,sy=compact?74:touch?h-160:h-16;
+  else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     C  フレア',cx,h*.21);
+  const sx=compact?w-161:touch?w-92:w<520?cx:108,sy=compact?74:touch?119:h-16;
   c.save();
-  if(compact){
+  if(touch){
     c.translate(sx*.16,sy*.16);
     c.scale(.84,.84);
   }
@@ -405,7 +421,11 @@ function instruments(g,cam,touch,mouse){
   c.fillStyle='#5a6978';c.fillRect(sx-24,sy-11,104,7);
   c.fillStyle=g.hot?red:g.heat>.7?gold:lime;c.fillRect(sx-24,sy-11,104*(1-g.heat),7);
   c.restore();
-  if(!touch&&!small)label(g.plane.name,sx,sy-78,gold,unit+1);
+  if(!touch){
+    const status=g.flareCooldown>0?Math.ceil(g.flareCooldown)+' s':'READY';
+    label('C  フレア  '+status,sx,sy-77,g.flareCooldown>0?gold:blue,unit);
+    if(!small)label(g.plane.name,sx,sy-99,gold,unit+1);
+  }
   if(mouse)label('マウス操縦  ON',cx,h-96,lime);
   c.restore();
 }
