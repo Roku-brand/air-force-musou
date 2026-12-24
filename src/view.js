@@ -1,4 +1,9 @@
-'use strict';
+import {sin,cos,atan2,hypot,abs,min,max,PI,add,clamp,sub,vec,len,dot,aimAngle,wrap,forward} from './math.ts';
+import {rand,noise} from './terrain.ts';
+import {gradient,glow,polygon,palettes} from './landscape.js';
+import {missions,rules,powerLevel} from './sortie.ts';
+import {axes,worldPoint,initWorld} from './world.ts';
+import {falcon} from './aircraft.js';
 const canvas=document.querySelector('#sky'),ctx=canvas.getContext('2d');
 const worldCanvas=document.querySelector('#world'),skyCtx=document.querySelector('#horizon').getContext('2d');
 let renderWorld;
@@ -14,11 +19,16 @@ const skies=['coast','harbor','summit'].map(name=>{
   image.src='art/'+name+'-sky.png';
   return image;
 });
+function setQuality(scale){
+  if(scale===quality)return;
+  quality=scale;
+  worldCanvas.width=Math.round(canvas.width*quality);worldCanvas.height=Math.round(canvas.height*quality);
+}
 function resize(){
   width=innerWidth;height=innerHeight;
-  density=min(devicePixelRatio,1.75,2050/width)*quality;
+  density=min(devicePixelRatio,1.75,2050/width);
   canvas.width=width*density;canvas.height=height*density;
-  worldCanvas.width=canvas.width;worldCanvas.height=canvas.height;
+  worldCanvas.width=Math.round(canvas.width*quality);worldCanvas.height=Math.round(canvas.height*quality);
   skyCtx.canvas.width=canvas.width;skyCtx.canvas.height=canvas.height;
   skyCtx.setTransform(density,0,0,density,0,0);
   ctx.setTransform(density,0,0,density,0,0);
@@ -251,6 +261,15 @@ function scene(g,cam){
   else if(!webgl&&p.hp)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,powerLevel(g),g.time);
   if(p.hp)flightEffects(g,cam,webgl);
   if(!p.hp)glow(c,cx,cy+zoom*.28,h*.32,'#fffbc1','#ff6800cc','#ff320000');
+  // Keep instruments sharp by applying speed and low-lift effects before the HUD.
+  const load=clamp((abs(g.turn)*p.speed-80)/100,0,1);
+  const darken=clamp(.13*g.boost+.18*load+.39*g.stall,0,.55);
+  if(darken>.015){
+    const mask=c.createRadialGradient(cx,cy,h*.23,cx,cy,hypot(w,h)*.54);
+    mask.addColorStop(0,'rgba(2,9,18,0)');
+    mask.addColorStop(1,'rgba(2,9,18,'+darken+')');
+    c.fillStyle=mask;c.fillRect(0,0,w,h);
+  }
   if(g.flash>0){
     const edge=c.createRadialGradient(cx,cy,h*.22,cx,cy,w*.67);
     edge.addColorStop(0,'#ff240000');edge.addColorStop(1,'rgba(255,35,5,'+g.flash*2+')');
@@ -359,6 +378,7 @@ function instruments(g,cam,touch,mouse){
   }
   if(g.result)label(g.result==='win'?'作戦目標達成':(g.reason||'機体喪失'),cx,h*.22,gold,unit+8);
   else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,h*.26,'#ff663e',unit+7);
+  else if(g.stall>.04)label('失速注意  加速せよ',cx,h*.25,gold,unit+5);
   else if(missiles.length)label('⚠  ミサイル接近',cx,h*.21,red,unit+5);
   else if(g.time-g.last<2)label(g.combo>1?g.combo+' 連撃！':'目標撃破',cx,h*.22,gold,unit+8);
   else if(g.time<3.5&&w>500)label(touch?'右のボタンで攻撃':'SPACE  ミサイル     F  機関銃     SHIFT  加速',cx,h*.21);
@@ -467,3 +487,4 @@ function silhouette(c,plane,x,y,scale,bank=0){
   c.fill(shape);c.strokeStyle='#2f4256';c.lineWidth=.6;c.stroke(shape);
   c.restore();
 }
+export {renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette};

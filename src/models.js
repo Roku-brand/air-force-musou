@@ -1,4 +1,7 @@
-'use strict';
+import {sin,cos,hypot,sqrt,PI} from './math.ts';
+import {rand,portLayout} from './terrain.ts';
+import {polygon} from './landscape.js';
+import {buildAirframe} from './airframes.js';
 
 // Author meshes in metres in the game's right/up/forward coordinate space.
 // Batch rigid parts by material so that the number of fasteners, vents and
@@ -418,3 +421,4 @@ function vessel(flagship){
   const airframe=id=>buildAirframe(id,{Assembly,alloy,paintMap,black,steel,iron,glass,pale,amber,red,mint});
   return {jet,vessel,base,harbor,airfield,airframe};
 }
+export {modelFactory};

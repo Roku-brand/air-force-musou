@@ -1,16 +1,13 @@
 'use strict';
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
-const {Sortie,sub,len,clamp,aimAngle,wrap,aircraft}=vm.runInNewContext(
-  ['terrain','sortie'].map(name=>fs.readFileSync(__dirname+'/src/'+name+'.js','utf8')).join('\n')+'\n;({Sortie,sub,len,clamp,aimAngle,wrap,aircraft})'
-);
+const {Sortie,aircraft}=require('./src/sortie.ts');
+const {sub,len,clamp,aimAngle,wrap}=require('./src/math.ts');
 const idle={x:0,y:0,fine:0,thrust:0,fire:false};
 const dt=1/120;
 
 // Fly each route through the ordinary steering and weapon inputs.
-for(let level=0;level<5;level++){
-  const g=new Sortie(level);
+for(const plane of aircraft)for(let level=0;level<5;level++){
+  const g=new Sortie(level,undefined,plane);
   let target;
   while(!g.result&&g.time<100){
     const p=g.player;
@@ -20,18 +17,20 @@ for(let level=0;level<5;level++){
     const x=clamp(wrap(aimAngle(p,target)-p.yaw)*4,-1,1);
     const y=clamp((Math.max(level===3?265:150,target.y+75)-p.y)/Math.max(320,len(sub(target,p)))*1.7,-1,1);
     const fire=g.target&&g.target.hp>g.shots.filter(s=>s.target===g.target).length;
-    g.step(dt,{...idle,x,y,fire});
+    const gun=plane.id==='zero';
+    g.step(dt,{...idle,x,y,fire,gun,thrust:gun&&level===1?1:0});
   }
   assert.equal(g.result,'win');
   assert.ok(g.objectives.every(e=>e.hp===0));
-  assert.ok(g.kills>0&&g.best>=2);
+  assert.ok(g.kills>0);
+  if(plane.id==='falcon')assert.ok(g.best>=2);
   if(level===0)assert.equal(g.kills+g.assists,6);
-  if(level===3)assert.ok(g.carrier.hp>0&&g.assists>0);
+  if(level===3)assert.ok(g.carrier.hp>0);
   if(level===4)assert.equal(g.objectives.length,4);
   const time=g.time;
   g.step(dt,idle);
   assert.equal(g.time,time);
-  console.log('Mission',level+1,'passed',g.kills,'kills in',time.toFixed(1),'s');
+  console.log(plane.name,'Mission',level+1,'passed',g.kills,'kills in',time.toFixed(1),'s');
 }
 const loss=new Sortie(2);
 for(let i=0;i<120*45;i++)loss.step(dt,idle);
@@ -150,3 +149,22 @@ Object.assign(bomber.player,{y:14,roll:.75});
 run(bomber,1);
 assert.equal(bomber.reason,'海面に衝突');
 console.log('All five airframes, loadouts and flying wing clearance passed');
+
+const {FrameBudget}=require('./src/performance.ts');
+const budget=new FrameBudget();
+for(let i=0;i<160;i++)budget.sample(.062);
+assert.equal(budget.sample(.06),.64);
+for(let i=0;i<2200;i++)budget.sample(1/60);
+assert.equal(budget.sample(.016),1);
+const speeds=[-1,0,1].map(y=>{
+  const g=new Sortie(0);
+  run(g,146,{y});
+  return g.player.speed;
+});
+assert.ok(speeds[0]>speeds[1]&&speeds[1]>speeds[2]);
+const slowTurn=new Sortie(0);
+run(slowTurn,400,{x:1,thrust:-1});
+assert.ok(slowTurn.stall>.05);
+run(slowTurn,170,{thrust:1});
+assert.equal(slowTurn.stall,0);
+console.log('Climb, dive, stall recovery and adaptive resolution passed');

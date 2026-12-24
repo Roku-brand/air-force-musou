@@ -2,11 +2,25 @@
   "name": "sky-dominion",
   "private": true,
   "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "check": "tsc --noEmit",
     "test": "node test.cjs",
-    "vendor": "esbuild build/three.js --bundle --minify --format=iife --global-name=THREE --outfile=vendor/three.min.js"
+    "build": "npm run check && vite build",
+    "models": "node build/models.mjs",
+    "smoke": "node build/smoke.mjs"
   },
   "dependencies": {
-    "esbuild": "0.25.11",
     "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/three": "0.180.0",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
   }
 }

@@ -1,21 +1,31 @@
-'use strict';
+import {min,max,hypot,abs,clamp} from './math.ts';
+import type {Unit} from './types.ts';
+
+type Height=(x:number,z:number)=>number;
+export interface Tile {
+  x:number;z:number;w:number;width:number;depth:number;h:number;steps:number;
+  heights:Float32Array;seed:number;base:boolean;fort:boolean;at:Height;
+}
+export interface Terrain {tiles:Tile[];heightAt:Height}
+export interface Obstacle {x:number;z:number;rx:number;rz:number;y:number}
+
 // The simulation, Three.js and the fallback renderer share the same height samples.
-function rand(seed){
+export function rand(seed:number){
   return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 }
-const field=Float32Array.from({length:256*256},rand(7319));
-const sample=(x,z)=>field[(x&255)+((z&255)<<8)];
-const lerp=(a,b,v)=>a+(b-a)*v;
-const curve=a=>a*a*(3-2*a);
-function noise(x,z){
+export const field=Float32Array.from({length:256*256},rand(7319));
+const sample=(x:number,z:number)=>field[(x&255)+((z&255)<<8)];
+export const lerp=(a:number,b:number,v:number)=>a+(b-a)*v;
+export const curve=(a:number)=>a*a*(3-2*a);
+export function noise(x:number,z:number){
   const i=Math.floor(x),j=Math.floor(z),u=curve(x-i),v=curve(z-j);
   return lerp(lerp(sample(i,j),sample(i+1,j),u),lerp(sample(i,j+1),sample(i+1,j+1),u),v);
 }
-const landscapes=[];
-function landscape(level,entities){
+const landscapes:Terrain[]=[];
+export function landscape(level:number,entities:Unit[]):Terrain{
   if(landscapes[level])return landscapes[level];
-  const tiles=[],rng=rand(313+level);
-  function island(x,z,w,d,h,seed,base=false,fort=false){
+  const tiles:Tile[]=[],rng=rand(313+level);
+  function island(x:number,z:number,w:number,d:number,h:number,seed:number,base=false,fort=false){
     const steps=fort?168:base?42:w>300?82:54;
     const heights=new Float32Array((steps+1)**2);
     const width=w*2.7,depth=d*2.7;
@@ -49,7 +59,7 @@ function landscape(level,entities){
       heights[i]=max(-18,y);
     }
     // Interpolate across the same diagonal as Three.PlaneGeometry.
-    const at=(px,pz)=>{
+    const at=(px:number,pz:number)=>{
       const u=((px-x)/width+.5)*steps,v=((pz-z)/depth+.5)*steps;
       if(u<0||u>=steps||v<0||v>=steps)return 0;
       const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j;
@@ -80,23 +90,25 @@ function landscape(level,entities){
       if(e.type==='hq')island(e.x,e.z,420,380,e.y,88,true);
     }
   }
-  const heightAt=(x,z)=>{
+  const heightAt=(x:number,z:number)=>{
     let surface=0;
-    for(const tile of tiles)surface=max(surface,tile.at(x,z));
+    for(const tile of tiles){
+      if(abs(x-tile.x)*2<tile.width&&abs(z-tile.z)*2<tile.depth)surface=max(surface,tile.at(x,z));
+    }
     return surface;
   };
   return landscapes[level]={tiles,heightAt};
 }
 
 // Fixed scenery in world metres. The port in the fortress map is a smaller copy.
-function portLayout(level){
+export function portLayout(level:number){
   const rng=rand(332);
   const blocks=Array.from({length:26},(_,i)=>({x:i*110,z:3660+rng()*228,h:rng()*61+24}));
   return {blocks,scale:level===4?.46:1,x:level===4?600:0,z:level===4?1250:0};
 }
-function scenery(level){
-  const boxes=[];
-  const box=(x,z,w,d,y)=>boxes.push({x,z,rx:w/2,rz:d/2,y});
+export function scenery(level:number){
+  const boxes:Obstacle[]=[];
+  const box=(x:number,z:number,w:number,d:number,y:number)=>boxes.push({x,z,rx:w/2,rz:d/2,y});
   if(level===1||level===4){
     const {blocks,scale:s,x,z}=portLayout(level);
     box(x+1250*s,z+3780*s,3150*s,560*s,8.5*s);

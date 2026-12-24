@@ -1,4 +1,8 @@
-'use strict';
+import {warmup,preparePreview} from './assets.ts';
+import {hypot,min,max,PI,clamp} from './math.ts';
+import {missions,aircraft,powerLevel,Sortie} from './sortie.ts';
+import {renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette} from './view.js';
+import {FrameBudget} from './performance.ts';
 for(const event of ['selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
 const $=id=>document.getElementById(id);
 const menu=$('menu'),flight=$('flight'),panel=$('panel');
@@ -84,6 +88,7 @@ function resetInput(){
 }
 function select(i){
   selected=i;
+  if(renderWorld)warmup(i,chosen);
   [...$('art').children].forEach((el,j)=>el.classList.toggle('active',i===j));
   $('objective').textContent=missions[i][1];
   [...$('missions').children].forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
@@ -97,7 +102,6 @@ missions.forEach(([title],i)=>{
   button.onclick=()=>{unlock();select(i);sound('select')};
   $('missions').append(button);
 });
-select(0);
 function transition(next){
   resetInput();
   mode=next;
@@ -118,13 +122,13 @@ function start(i){
   unlock();
   select(i);
   game=new Sortie(i,sound,chosen);
-  lag=0;budget=0;outro=0;
+  lag=0;budget.reset();outro=0;setQuality(1);
   transition('play');
   sound(game.target?'lock':'select');
 }
 function home(){
   transition('menu');game=null;
-  quality=1;resize();
+  setQuality(1);
 }
 function show(kicker,title,content,actions){
   panel.querySelector('.kicker').textContent=kicker;
@@ -164,10 +168,13 @@ function browse(i){
 aircraft.forEach((plane,i)=>{
   const button=document.createElement('button');
   button.innerHTML='<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="'+plane.shape+'"/></svg>'+plane.name;
+  if(renderWorld){
+    button.onpointerenter=button.onfocus=()=>preparePreview(plane.id);
+  }
   button.onclick=()=>browse(i);
   $('roster').append(button);
 });
-updateChoice();
+updateChoice();select(0);
 $('open-hangar').onclick=()=>{
   unlock();transition('hangar');browse(aircraft.indexOf(chosen));
   $('roster').children[candidate].focus();
@@ -343,7 +350,8 @@ function controls(){
     gun:!!(down('KeyF')||gunning||tapGun)
   };
 }
-let before=performance.now(),lag=0,budget=0,outro=0;
+const budget=new FrameBudget();
+let before=performance.now(),lag=0,outro=0;
 function animate(now){
   const dt=clamp((now-before)*.001,0,.1);
   before=now;
@@ -369,8 +377,7 @@ function animate(now){
     scene(game,cam);
     instruments(game,cam,touch,mouse);
     if(outro>.9)report();
-    budget=max(0,budget+(dt>.032?1:-1));
-    if(budget>36&&quality>.7){quality*=.81;resize();budget=0}
+    if(mode==='play')setQuality(budget.sample(dt));
   }
   requestAnimationFrame(animate);
 }

@@ -1,5 +1,8 @@
-'use strict';
-const missions = [
+import {PI,abs,cos,sin,max,min,hypot,clamp,vec,add,sub,norm,len,forward,dot,aimAngle,closest,wrap} from './math.ts';
+import {scenery,landscape} from './terrain.ts';
+import {advanceFlight,approach} from './physics.ts';
+import type {Aircraft,Vec,Player,Unit,Target,Shot,Trail,Wreck,Spark,PilotInput,SoundCue} from './types.ts';
+export const missions = [
   ['沿岸迎撃戦','敵機と沿岸SAMを全滅'],
   ['港湾強襲','主艦オケアノスを撃沈'],
   ['山岳司令部','司令本部バスティオンを破壊'],
@@ -7,7 +10,7 @@ const missions = [
   ['二〇三高地要塞戦','SAM 3基と山頂司令部を破壊']
 ];
 // Arcade flight envelopes, engine outlets and contact probes in game metres.
-const aircraft=[
+export const aircraft:Aircraft[]=[
   {id:'falcon',name:'F-07',title:'ファルコン',role:'双発戦闘機',info:'安定した旋回と加速。初めての出撃に。',
     slow:70,cruise:112,fast:205,turn:.77,hp:3,size:1,tip:[8.4,-4.8],nose:12,tail:-8.7,engines:[-1.18,1.18],exhaust:-8.69,
     shape:'M0 -44 Q6 -36 7 -14 L37 13 37 22 15 16 23 35 7 32 0 36 -7 32 -23 35 -15 16 -37 22 -37 13 -7 -14 Q-6 -36 0 -44'},
@@ -24,26 +27,22 @@ const aircraft=[
     slow:75,cruise:120,fast:238,turn:.74,hp:3,size:1.1,tip:[9.9,-4.7],nose:12.5,tail:-8,engines:[-1.38,1.38],exhaust:-7.66,signature:.62,
     shape:'M0 -44 11 -16 40 12 38 20 23 17 10 32 0 26 -10 32 -23 17 -38 20 -40 12 -11 -16Z'}
 ];
-const powerLevel=g=>(g.player.speed-g.plane.slow)/(g.plane.fast-g.plane.slow);
-const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
+export const powerLevel=(g:Sortie)=>clamp((g.player.speed-g.plane.slow)/(g.plane.fast-g.plane.slow),0,1);
+export const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:1500, safe:2.3,
   gunInterval:1/18,gunSpeed:1150,gunRange:930,gunDamage:.125};
-const {sin,cos,atan2,hypot,abs,min,max,sqrt,PI}=Math;
-const clamp=(x,l,h)=>min(h,max(l,x));
-const wrap=a=>atan2(sin(a),cos(a));
-const vec=(x=0,y=0,z=0)=>({x,y,z});
-const sub=(a,b)=>vec(a.x-b.x,a.y-b.y,a.z-b.z);
-const add=(a,b,k=1)=>vec(a.x+b.x*k,a.y+b.y*k,a.z+b.z*k);
-const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
-const len=a=>hypot(a.x,a.y,a.z);
-const norm=a=>add(vec(),a,1/(len(a)||1));
-const forward=(yaw,pitch=0)=>vec(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));
-const aimAngle=(a,b)=>atan2(b.x-a.x,b.z-a.z);
-function closest(a,b,p){
-  const d=sub(b,a);
-  return len(sub(add(a,d,clamp(dot(sub(p,a),d)/(dot(d,d)||1),0,1)),p));
-}
-class Sortie {
-  constructor(level,sound=()=>{},plane=aircraft[0]){
+export class Sortie {
+  plane:Aircraft;level:number;sky:number;sound:SoundCue;player:Player;
+  entities:Unit[];allies:Unit[];units:Unit[];ships:Unit[];objectives:Unit[];
+  boss?:Unit;carrier?:Unit;target:Unit|null;
+  shots:Shot[];trails:Trail[];wrecks:Wreck[];sparks:Spark[];
+  result?:'loss'|'win';reason?:string;
+  terrain:ReturnType<typeof landscape>;heightAt:ReturnType<typeof landscape>['heightAt'];boxes:ReturnType<typeof scenery>;
+  time:number;combo:number;best:number;kills:number;next:number;safe:number;refill:number;flash:number;last:number;
+  assists:number;turn:number;pitchRate:number;warning:number;camYaw:number;camPitch:number;camRoll:number;
+  heat:number;gunDelay:number;boost:number;kick:number;hot:boolean;
+  scanAt=0;clearance=Infinity;stall=0;
+  orbit?:{yaw:number;pitch:number;distance:number}|null;
+  constructor(level:number,sound:SoundCue=()=>{},plane=aircraft[0]){
     this.plane=plane;
     this.level=level;
     this.sky=[0,1,2,1,0][level];
@@ -62,7 +61,7 @@ class Sortie {
     this.camYaw=this.camPitch=this.camRoll=0;
     this.heat=this.gunDelay=this.boost=this.kick=0;
     this.hot=false;
-    const enemy=(type,name,x,y,z,hp=1,primary=false)=>{
+    const enemy=(type:Unit["type"],name:string,x:number,y:number,z:number,hp=1,primary=false)=>{
       const i=this.entities.length;
       const e={...vec(x,y,z),type,name,hp,maxHp:hp,primary,yaw:PI,cd:4+i*.95,hit:0,r:{jet:24,sam:25,ship:56,hq:70}[type]};
       if(type==='sam')e.cd=4+i%3;
@@ -98,7 +97,7 @@ class Sortie {
     ][level];
     formation.forEach(([x,y,z],i)=>{
       enemy('jet','敵戦闘機 0'+(i+1),x,y,z);
-      this.entities.at(-1).yaw=PI+(i%2?.55:-.55);
+      this.entities.at(-1)!.yaw=PI+(i%2?.55:-.55);
     });
     const sites=[[[-1240,1980],[1490,2390]],[[260,1540],[1300,1730]],[[-730,1610],[430,1720],[-1220,3030],[-2040,2800]],[],[[-407,2040,94],[286,2170,119],[239,3000,149]]][level];
     sites.forEach(([x,z,y],i)=>enemy('sam','SAM 0'+(i+1),x,y??(level===2?48:16),z,level===4?2:1));
@@ -107,7 +106,7 @@ class Sortie {
     for(const e of this.entities){
       if(e.type==='sam'||e.type==='hq')e.y=max(e.y,this.heightAt(e.x,e.z)+3);
     }
-    const ally=(type,name,x,y,z,hp,primary=false)=>{
+    const ally=(type:Unit["type"],name:string,x:number,y:number,z:number,hp:number,primary=false)=>{
       const unit={...vec(x,y,z),type,name,hp,maxHp:hp,primary,ally:true,hit:0,
         yaw:0,cd:2+this.allies.length*1.25,r:type==='jet'?22:56};
       this.allies.push(unit);
@@ -139,13 +138,13 @@ class Sortie {
     }
     return pick;
   }
-  burst(pos,count,size,color){
+  burst(pos:Vec,count:number,size:number,color:string){
     for(let i=0;i<count;i++){
       const r=Math.random;
       this.sparks.push({pos:vec(pos.x,pos.y,pos.z),v:vec(r()-.5,r()-.32,r()-.5),life:.36+r()*.86,size:size*(.3+r()),color:i%3?color:'#343841'});
     }
   }
-  hit(e,damage=rules.damage,byPlayer=true){
+  hit(e:Unit,damage=rules.damage,byPlayer=true){
     e.hp=max(0,e.hp-damage);
     e.hit=.23;
     this.burst(e,e.hp?6:26,e.hp?7:23,'#ffae39');
@@ -180,7 +179,7 @@ class Sortie {
     }
     return dir;
   }
-  cannon(dt,pressed){
+  cannon(dt:number,pressed=false){
     this.gunDelay-=dt;
     this.kick=max(0,this.kick-dt*16);
     if(!pressed||this.hot){
@@ -194,16 +193,16 @@ class Sortie {
     this.heat=min(1,this.heat+.019);
     if(this.heat>=1)this.hot=true;
     const pos=this.muzzle(),dir=this.gunSolution();
-    this.shots.push({pos,dir,kind:'cannon',speed:rules.gunSpeed,life:rules.gunRange/rules.gunSpeed});
+    this.shots.push({pos,dir,kind:'cannon',smoke:0,speed:rules.gunSpeed,life:rules.gunRange/rules.gunSpeed});
     this.sound('cannon');
   }
-  launch(from,target,kind){
+  launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'){
     const player=kind==='fox',p=this.player;
     const pos=player?add(p,forward(p.yaw+PI/2),(p.ammo%2?1:-1)*min(9,this.plane.tip[0]*.8)):vec(from.x,from.y+4,from.z);
-    const dir=player?forward(p.yaw,p.pitch):norm(sub(target,pos));
+    const dir=player?forward(p.yaw,p.pitch):norm(sub(target!,pos));
     this.shots.push({pos,dir,target,kind,speed:player?565:kind==='gun'?395:248,life:player?5:7,smoke:0});
   }
-  squadron(dt){
+  squadron(dt:number){
     const p=this.player;
     for(const [i,e] of this.units.entries()){
       if(!e.hp||e.type==='hq')continue;
@@ -228,7 +227,7 @@ class Sortie {
           e.salvo=11+i%3;
         }
       }
-      let target=e.ally?null:p;
+      let target:Target|null=e.ally?null:p;
       let dist=target?len(sub(target,e)):Infinity;
       for(const o of opponents){
         if(!o.hp||o.type!=='jet')continue;
@@ -242,7 +241,7 @@ class Sortie {
       }
       if(e.type==='jet'){
         if(dist<184)e.breakUntil=this.time+2.3;
-        const away=e.breakUntil>this.time;
+        const away=(e.breakUntil||0)>this.time;
         const heading=away?e.yaw+.16:aimAngle(e,target)+.26*sin(this.time+i);
         const turn=clamp(wrap(heading-e.yaw)/dt,-.72,.72);
         e.bank=(e.bank||0)+(turn*1.3-(e.bank||0))*dt*3;
@@ -266,14 +265,14 @@ class Sortie {
           ally:true,target,speed:374,life:5,smoke:0});
       }else{
         for(let j=-1;j<=1;j++){
-          const lead=add(target,forward(target.yaw,target.pitch),max(0,dist/480*(target.speed||110)+j*55));
+          const lead=add(target,forward(target.yaw??0,target.pitch),max(0,dist/480*(target.speed||110)+j*55));
           lead.y+=j*12;
           this.launch(e,lead,'gun');
         }
       }
     }
   }
-  projectiles(dt){
+  projectiles(dt:number){
     const p=this.player;
     for(const s of this.shots){
       const old=s.pos;
@@ -288,7 +287,7 @@ class Sortie {
       s.life-=dt;
       if(missile&&(s.smoke-=dt)<=0){
         s.smoke=s.kind==='naval'?.075:.036;
-        this.trails.push({pos:old,life:.75,mine:mine||s.ally,prev:s.lastSmoke});
+        this.trails.push({pos:old,life:.75,mine:mine||!!s.ally,prev:s.lastSmoke});
         s.lastSmoke=old;
       }
       const targets=mine||s.ally?this.entities:this.allies;
@@ -313,7 +312,7 @@ class Sortie {
     this.trails=this.trails.filter(t=>(t.life-=dt)>0);
     this.effects(dt);
   }
-  effects(dt){
+  effects(dt:number){
     this.wrecks=this.wrecks.filter(w=>{
       w.age+=dt;
       w.smoke-=dt;
@@ -333,7 +332,7 @@ class Sortie {
       return (s.life-=dt)>0;
     });
   }
-  surface(x,z){
+  surface(x:number,z:number){
     let y=this.heightAt(x,z),name=y>0?'地面':'海面';
     for(const b of this.boxes){
       if(abs(x-b.x)<=b.rx&&abs(z-b.z)<=b.rz&&b.y>y){y=b.y;name='施設'}
@@ -355,7 +354,7 @@ class Sortie {
     }
     return {y,name};
   }
-  contact(dir){
+  contact(dir:Vec){
     const p=this.player;
     const right=forward(p.yaw+PI/2),up=forward(p.yaw,p.pitch+PI/2);
     // Probe fuselage, nose, tail and both banked wing tips at 120 Hz.
@@ -386,38 +385,17 @@ class Sortie {
       }
     }
   }
-  step(dt,input){
+  step(dt:number,input:PilotInput){
     if(this.result)return;
     this.time+=dt;
     const p=this.player;
-    const approach=(a,b,s)=>a+(b-a)*(1-Math.exp(-dt*s));
-    const stick=v=>Math.sign(v)*clamp((abs(v)-.065)/.935,0,1)**1.35;
-    const bank=stick(input.x);
-    p.roll=approach(p.roll,bank*.81,3.8);
-    this.turn=approach(this.turn,bank*this.plane.turn+input.fine*.235,bank?3.6:6.3);
-    p.yaw+=dt*this.turn;
-    // Critically damped pitch: preserve angular velocity as the stick is
-    // released, but let an explicit pull-up override the slower auto-level.
-    const elevator=stick(input.y),maxPitch=PI/3;
-    const ceiling=clamp((850-p.y)/max(110,p.speed*1.1),0,1);
-    const angle=elevator*maxPitch*(elevator>0?ceiling:1);
-    const response=elevator?4.6:2.4;
-    const error=clamp(angle-p.pitch,-.46,.46);
-    this.pitchRate+=(response*response*error-2*response*this.pitchRate)*dt;
-    p.pitch=clamp(p.pitch+this.pitchRate*dt,-maxPitch,maxPitch);
-    if(abs(p.pitch)>=maxPitch)this.pitchRate=0;
-    this.boost=approach(this.boost,input.thrust>0?1:0,3);
-    const desired=input.thrust>0?this.plane.fast:input.thrust<0?this.plane.slow:this.plane.cruise;
-    p.speed=approach(p.speed,desired,input.thrust ? .86 : .62);
-    const dir=forward(p.yaw,p.pitch);
-    Object.assign(p,add(p,dir,dt*p.speed));
-    if(p.y>=850){p.y=850;p.pitch=min(0,p.pitch);this.pitchRate=min(0,this.pitchRate)}
+    const dir=advanceFlight(this,dt,input);
     this.warning=max(0,this.warning-dt);
     this.contact(dir);
     if(this.result)return;
-    this.camYaw=approach(this.camYaw,p.yaw,10);
-    this.camPitch=approach(this.camPitch,p.pitch,11);
-    this.camRoll=approach(this.camRoll,p.roll*.43,6);
+    this.camYaw=approach(dt,this.camYaw,p.yaw,10);
+    this.camPitch=approach(dt,this.camPitch,p.pitch,11);
+    this.camRoll=approach(dt,this.camRoll,p.roll*.43,6);
     this.safe-=dt;this.flash-=dt;this.next-=dt;
     if(p.ammo<rules.ammo){
       this.refill+=dt;

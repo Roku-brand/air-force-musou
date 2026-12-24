@@ -1,4 +1,5 @@
-'use strict';
+import {sin,cos,atan2,hypot,abs,PI} from './math.ts';
+import {gradient,glow,polygon} from './landscape.js';
 // Local aircraft coordinates: span, distance aft, height above the wing.
 function falcon(c,x,y,scale,bank,sweep,power,time){
   c.save();
@@ -107,3 +108,4 @@ function falcon(c,x,y,scale,bank,sweep,power,time){
   }
   c.restore();
 }
+export {falcon};

@@ -1,4 +1,3 @@
-'use strict';
 function polygon(c,pts,fill,stroke,width=1){
   c.beginPath();
   pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
@@ -21,3 +20,4 @@ const palettes=[
   ['#062c60','#237ec0','#87c9e6','#d5edef','#cbecfc','#287799','#03345b'],
   ['#1b1b49','#605c94','#ac91b4','#f1b2a2','#ffdec5','#66628a','#243654']
 ];
+export {polygon,gradient,glow,palettes};

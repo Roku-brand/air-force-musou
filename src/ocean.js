@@ -1,4 +1,6 @@
-'use strict';
+import {distantTerrain} from './detail.ts';
+import {sin,cos,abs,max,sqrt,PI,clamp} from './math.ts';
+import {rand,field,noise} from './terrain.ts';
 function seaAndLand(T,scene){
   const side=256;
   const pixels=new Uint8Array(side*side*4);
@@ -78,17 +80,20 @@ function seaAndLand(T,scene){
     uniforms,side:T.DoubleSide,transparent:true,depthWrite:true,
     vertexShader:`
       varying vec3 world,normalW;
+      attribute float ambient;
+      varying float exposure;
       varying float altitude;
       void main(){
         world=(modelMatrix*vec4(position,1.)).xyz;
         normalW=normal;
+        exposure=ambient;
         altitude=world.y;
         world.y=max(.15,world.y);
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
         world.z=-world.z;
       }`,
     fragmentShader:shared+`
-      varying vec3 normalW; varying float altitude;
+      varying vec3 normalW; varying float altitude,exposure;
       void main(){
         vec3 v=cameraPosition*vec3(1.,1.,-1.)-world;
         vec3 N=normalize(normalW);
@@ -109,6 +114,8 @@ function seaAndLand(T,scene){
         float sunlit=clamp(dot(N,sun)+.25,0.,1.);
         C*=mix(vec3(.49,.57,.75),vec3(1.24,1.16,1.05),sunlit);
         C*=.47+.3*d.r+.24*fine.g+.33*m.b+.2*d.g;
+        float clouds=texture2D(grain,world.xz*.000116+vec2(time*.00095,.0)).b;
+        C*=exposure*mix(1.05,.78,smoothstep(.38,.74,clouds));
         if(altitude<.8){
           vec3 waves=wind(world.xz);
           float edge=altitude+waves.y*.56+sin(time*1.6+d.b*4.)*.35;
@@ -141,11 +148,28 @@ function seaAndLand(T,scene){
     new T.PlaneGeometry(2,2).rotateY(PI/2),new T.PlaneGeometry(1.95,1.95).rotateX(-PI/2).translate(0,.38,0)]);
   const leaves=new T.MeshBasicMaterial({map:treeTex,alphaTest:.48,side:T.DoubleSide,toneMapped:false});
   const dummy=new T.Object3D(),tint=new T.Color();
-  function island(group,{x,z,w,width,depth,heights,steps,seed,base,fort,at}){
+  function island(group,tile){
+    const {x,z,w,width,depth,heights,steps,seed,base,fort,at}=tile;
     const grid=new T.PlaneGeometry(width,depth,steps,steps);
     grid.rotateX(-PI/2);
     const pts=grid.attributes.position,random=rand(seed*147);
-    const forest=[];
+    const forest=[],ambient=new Float32Array(heights.length);
+    // Estimate sky visibility from neighbouring ridges once per terrain tile.
+    // The far and near meshes share this attribute, including at LOD transitions.
+    const row=steps+1;
+    for(let j=0;j<heights.length;j++){
+      const col=j%row,line=Math.floor(j/row),h=heights[j];
+      let obstruction=0;
+      for(const [stride,limit,run] of [[1,steps-col,width],[-1,col,width],[row,steps-line,depth],[-row,line,depth]]){
+        let slope=0;
+        for(let step=1;step<=limit&&step<=8;step*=2){
+          slope=max(slope,(heights[j+stride*step]-h)*steps/(step*run));
+        }
+        obstruction+=slope/sqrt(1+slope*slope);
+      }
+      ambient[j]=1-.145*obstruction;
+    }
+    grid.setAttribute('ambient',new T.Float32BufferAttribute(ambient,1));
     for(let j=0;j<pts.count;j++){
       const xx=pts.getX(j),zz=pts.getZ(j);
       const y=heights[j];
@@ -160,6 +184,8 @@ function seaAndLand(T,scene){
     grid.computeVertexNormals();
     const mesh=new T.Mesh(grid,ground);
     mesh.position.set(x,0,z);mesh.renderOrder=-3;group.add(mesh);
+    const patch={mesh,grid,coarse:distantTerrain(grid,tile),radius:Math.max(width,depth)*.39};
+    group.userData.patches.push(patch);
     if(forest.length){
       const trees=new T.InstancedMesh(foliage,leaves,forest.length);
       const size=fort?12:clamp(w/39,2.8,7.8);
@@ -174,12 +200,13 @@ function seaAndLand(T,scene){
         trees.setColorAt(i,tint);
       });
       trees.position.set(x,0,z);
-      group.add(trees);
+      group.add(trees);patch.trees=trees;
     }
   }
   const terrain=[];
   function build(g){
     const group=new T.Group();
+    group.userData.patches=[];
     for(const tile of g.terrain.tiles)island(group,tile);
     scene.add(group);return group;
   }
@@ -187,6 +214,12 @@ function seaAndLand(T,scene){
     terrain[g.level]??=build(g);
     const sky=g.sky;
     terrain.forEach((land,i)=>land.visible=i===g.level);
+    for(const patch of terrain[g.level].userData.patches){
+      const {mesh,grid,coarse,radius,trees}=patch;
+      const range=Math.hypot(mesh.position.x-g.player.x,mesh.position.z-g.player.z)-radius;
+      mesh.geometry=range>(mesh.geometry===grid?1630:1400)?coarse:grid;
+      if(trees)trees.visible=range<(trees.visible?1700:1450);
+    }
     ocean.position.set(g.player.x,0,g.player.z);
     uniforms.snow.value=g.level===2?1:0;
     uniforms.time.value=g.time;
@@ -200,3 +233,4 @@ function seaAndLand(T,scene){
     });
   };
 }
+export {seaAndLand};

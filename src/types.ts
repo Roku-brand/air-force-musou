@@ -1,0 +1,21 @@
+export interface Vec {x:number; y:number; z:number}
+export interface PilotInput {x:number; y:number; fine:number; thrust:number; fire:boolean; gun?:boolean}
+export interface Aircraft {
+  id:'falcon'|'f35'|'b2'|'zero'|'shade'; name:string; title:string; role:string; info:string;
+  slow:number; cruise:number; fast:number; turn:number; hp:number; size:number;
+  tip:[number,number]; nose:number; tail:number; engines:number[]; exhaust?:number; signature?:number; shape:string;
+}
+export interface Player extends Vec {yaw:number; pitch:number; roll:number; speed:number; hp:number; ammo:number}
+export interface Unit extends Vec {
+  type:'jet'|'ship'|'sam'|'hq';name:string;hp:number;maxHp:number;primary:boolean;ally?:boolean;required?:boolean;
+  cd:number;hit:number;r:number;yaw:number;pitch?:number;speed?:number;salvo?:number;volley?:number;bank?:number;breakUntil?:number;
+}
+export type Target=Vec & {hp?:number; yaw?:number; pitch?:number; speed?:number};
+export interface Shot {
+  pos:Vec;dir:Vec;kind:'cannon'|'fox'|'sam'|'gun'|'naval'|'support';target?:Target|null;
+  speed:number;life:number;ally?:boolean;smoke:number;lastSmoke?:Vec;
+}
+export interface Trail {pos:Vec;life:number;mine:boolean;prev?:Vec}
+export interface Spark {pos:Vec;v:Vec;life:number;size:number;color:string}
+export type Wreck=Unit & {age:number;smoke:number};
+export type SoundCue=(event:'damage'|'fire'|'alert'|'lock'|'hit'|'kill'|'cannon',combo?:number)=>void;

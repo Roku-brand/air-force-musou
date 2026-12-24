@@ -1,0 +1,2 @@
+*.glb binary
+dist/sky.js -text -diff linguist-generated=true

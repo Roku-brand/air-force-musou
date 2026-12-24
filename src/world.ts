@@ -1,17 +1,29 @@
-'use strict';
+import type {Vec,Aircraft} from './types.ts';
+import type {Sortie} from './sortie.ts';
+import type {Material,Texture} from 'three';
+type Basis=[Vec,Vec,Vec];
+type CameraView={eye:Vec;basis:Basis;cx:number;cy:number;zoom:number};
+type Actor={actor:T.Group;copy:T.Group;proxy?:T.Group;range:number};
+import {model} from './assets.ts';
+import {distantUnit} from './detail.ts';
+import * as T from '../build/three.js';
+import {sin,cos,abs,min,max,PI,add,vec,forward} from './math.ts';
+import {portLayout} from './terrain.ts';
+import {modelFactory} from './models.js';
+import {seaAndLand} from './ocean.js';
 // Geometry uses game-space metres: X starboard, Y up, Z forward.
-function axes(yaw,pitch=0,roll=0){
+function axes(yaw:number,pitch=0,roll=0):Basis{
   const r=forward(yaw+PI/2),u=forward(yaw,pitch+PI/2);
-  const mix=(a,b,ca,cb)=>add(add(vec(),a,ca),b,cb);
+  const mix=(a:Vec,b:Vec,ca:number,cb:number)=>add(add(vec(),a,ca),b,cb);
   return [mix(r,u,cos(roll),-sin(roll)),mix(r,u,sin(roll),cos(roll)),forward(yaw,pitch)];
 }
-const xyz=v=>[v.x,v.y,v.z];
-function worldPoint(pos,basis,x,y,z){
+
+function worldPoint(pos:Vec,basis:Basis,x:number,y:number,z:number){
   return add(add(add(pos,basis[0],x),basis[1],y),basis[2],z);
 }
 // Specular sky for aircraft paint, polished metal and the cockpit glazing.
 // A generated HDR probe works on file:// without a cross-origin image request.
-function flightProbe(T,renderer){
+function flightProbe(renderer:T.WebGLRenderer){
   const w=256,h=128,rgb=new Float32Array(w*h*4);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const angle=(x/w-.5)*PI*2,elevation=(y/h-.5)*PI;
@@ -32,9 +44,9 @@ function flightProbe(T,renderer){
   return target;
 }
 
-function initWorld(el){
-  const T=window.THREE;
-  if(!T||!el.getContext('webgl2',{antialias:true,alpha:true}))return null;
+function initWorld(el:HTMLCanvasElement){
+
+  if(!el.getContext('webgl2',{antialias:true,alpha:true}))return null;
   const renderer=new T.WebGLRenderer({canvas:el,alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.setClearColor(0,0);
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
@@ -43,9 +55,10 @@ function initWorld(el){
   const root=new T.Group();
   // The simulation looks down +Z. Three's camera looks down -Z.
   root.scale.z=-1;scene.add(root);
-  const probe=flightProbe(T,renderer);
+  const probe=flightProbe(renderer);
   scene.environment=probe.texture;scene.environmentIntensity=.72;
-  scene.fog=new T.FogExp2(0x8091ae,.00019);
+  const fog=new T.FogExp2(0x8091ae,.00019);
+  scene.fog=fog;
   const skyLight=new T.HemisphereLight(0xcce4ff,0x4b667a,1.03);
   const sun=new T.DirectionalLight(0xffdfae,3.45);
   sun.castShadow=true;
@@ -54,12 +67,18 @@ function initWorld(el){
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00025;sun.shadow.normalBias=.016;
   scene.add(sun,sun.target,skyLight);
   const models=modelFactory(T);
-  const falcon=models.jet(),enemy=models.jet(true);
-  const templates={jet:enemy},fleet={falcon};
-  falcon.scale.x=.9;
-  let own;
-  function playerModel(plane,time){
-    const model=fleet[plane.id]??=models.airframe(plane.id);
+  const templates:Record<string,T.Group>={},fleet:Record<string,T.Group>={},proxies:Record<string,T.Group>={};
+  function aircraftModel(id:Aircraft["id"]){
+    if(!fleet[id]){
+      const airframe=model(id,()=>id==='falcon'?models.jet():models.airframe(id));
+      if(id==='falcon')airframe.scale.x=.9;
+      fleet[id]=airframe;
+    }
+    return fleet[id];
+  }
+  let own:T.Group;
+  function playerModel(plane:Aircraft,time:number){
+    const model=aircraftModel(plane.id);
     if(model!==own){
       own?.removeFromParent();
       own=model;
@@ -70,16 +89,16 @@ function initWorld(el){
   }
   const drawTerrain=seaAndLand(T,root);
 
-  let level=-1,units=[],stage,harbor,airfield;
-  function prepare(g){
-    if(level===g.level)return;
+  let level=-1,activePlane:Aircraft|undefined,units:Actor[]=[],stage:T.Group,harbor:T.Group,airfield:T.Group;
+  function prepare(g:Sortie){
+    if(level===g.level&&activePlane===g.plane)return;
+    activePlane=g.plane;
     if(stage)root.remove(stage);
     level=g.level;
     stage=new T.Group();root.add(stage);
-    if(g.ships.length){
-      templates.carrier??=models.vessel(true);
-      templates.ship??=models.vessel(false);
-    }
+    templates.jet??=model('enemy',()=>models.jet(true));
+    if(g.ships.some(e=>e.primary))templates.carrier??=model('carrier',()=>models.vessel(true));
+    if(g.ships.length)templates.ship??=model('ship',()=>models.vessel(false));
     if(level===1||level===4){
       const {x,z,scale}=portLayout(level);
       harbor??=models.harbor();
@@ -93,24 +112,42 @@ function initWorld(el){
     if(level===2||level===4)templates.hq??=models.base(true);
     units=g.units.map(e=>{
       const key=e.type==='ship'&&e.primary?'carrier':e.type;
-      const copy=(key==='jet'&&e.ally?falcon:templates[key]).clone();
+      const copy=(key==='jet'&&e.ally?aircraftModel('falcon'):templates[key]).clone();
       copy.traverse(m=>{m.castShadow=false;m.receiveShadow=false});
       if(e.type==='jet')copy.scale.setScalar(e.ally?1.08:1.4);
-      stage.add(copy);return copy;
+      const actor=new T.Group();
+      actor.add(copy);
+      let proxy;
+      if(e.type==='jet'||e.type==='ship'){
+        const shape=e.type==='jet'?(e.ally?'wingman':'jet'):(e.primary?'carrier':'ship');
+        proxies[shape]??=distantUnit(shape);
+        proxy=proxies[shape].clone();proxy.scale.copy(copy.scale);
+        actor.add(proxy);
+      }
+      stage.add(actor);
+      return {actor,copy,proxy,range:e.type==='jet'?620:1740};
     });
     sun.color.setHex([0xffd398,0xfff5e5,0xffb8a3][g.sky]);
     sun.intensity=[3.5,3.17,2.75][g.sky];
-    scene.fog.color.setHex([0xb79793,0x95ccea,0x9483a6][g.sky]);
+    skyLight.color.setHex([0xffe3da,0xcce4ff,0xbaa7ec][g.sky]);
+    skyLight.groundColor.setHex([0x485876,0x4a8095,0x454963][g.sky]);
+    scene.environmentIntensity=[.64,.78,.57][g.sky];
+    const radius=Math.max(16,g.plane.tip[0]*1.16);
+    Object.assign(sun.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius});
+    sun.shadow.camera.updateProjectionMatrix();
+    fog.color.setHex([0xb79793,0x95ccea,0x9483a6][g.sky]);
   }
   const matrix=new T.Matrix4(),light=new T.Vector3();
-  function rotate(obj,basis){
+  const vx=new T.Vector3(),vy=new T.Vector3(),vz=new T.Vector3();
+  function rotate(obj:T.Object3D,basis:Basis){
     const [x,y,z]=basis;
-    matrix.makeBasis(x,y,z);
+    matrix.makeBasis(vx.set(x.x,x.y,x.z),vy.set(y.x,y.y,y.z),vz.set(z.x,z.y,z.z));
     obj.quaternion.setFromRotationMatrix(matrix);
   }
-  function frame(g,cam){
+  function frame(g:Sortie,cam:CameraView){
     if(renderer.getContext().isContextLost())return false;
     prepare(g);
+    const width=el.clientWidth,height=el.clientHeight;
     renderer.setViewport(0,0,el.width,el.height);
     const eye=cam.eye,p=g.player;
     camera3D.position.set(eye.x,eye.y,-eye.z);
@@ -125,14 +162,20 @@ function initWorld(el){
     if(own.parent!==root)root.add(own);
     own.visible=p.hp>0;
     own.position.set(p.x,p.y,p.z);rotate(own,axes(p.yaw,p.pitch,p.roll));
-    light.copy(forward(g.sky===0?.48:-.68,g.sky===1?.98:.36));
+    const direction=forward(g.sky===0?.48:-.68,g.sky===1?.98:.36);
+    light.set(direction.x,direction.y,direction.z);
     sun.target.position.set(p.x,p.y,-p.z);
     sun.position.set(p.x+light.x*55,p.y+light.y*55,-p.z-light.z*55);
     drawTerrain(g,light);
     g.units.forEach((e,i)=>{
-      const obj=units[i];
+      const {actor:obj,copy,proxy,range}=units[i];
       obj.visible=!!e.hp;
       if(!obj.visible)return;
+      if(proxy){
+        const distance=Math.hypot(e.x-eye.x,e.y-eye.y,e.z-eye.z);
+        copy.visible=distance<range*(copy.visible?1.08:.92);
+        proxy.visible=!copy.visible;
+      }
       const ship=e.type==='ship';
       obj.position.set(e.x,ship?0:e.y,e.z);
       rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,0,e.bank||0));
@@ -148,8 +191,9 @@ function initWorld(el){
   const key=new T.DirectionalLight(0xfff1df,3.6),rim=new T.DirectionalLight(0x92caff,4.5);
   key.position.set(-4,8,3);rim.position.set(3,3,-6);
   hangar.add(mount,key,rim,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
-  frame.preview=(plane,yaw,pitch,t,area)=>{
+  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect)=>{
     if(renderer.getContext().isContextLost())return false;
+    const width=el.clientWidth,height=el.clientHeight;
     renderer.setViewport(0,0,el.width,el.height);
     playerModel(plane,t*.18);
     if(own.parent!==mount)mount.add(own);
@@ -167,14 +211,18 @@ function initWorld(el){
   };
   frame.renderer=renderer;
   frame.dispose=()=>{
-    const geometries=new Set(),materials=new Set(),maps=new Set();
-    for(const object of [scene,...Object.values(fleet),...Object.values(templates),harbor,airfield])object?.traverse(m=>{
-      if(m.geometry)geometries.add(m.geometry);
-      if(m.material)materials.add(m.material);
-      if(m.material?.map)maps.add(m.material.map);
-      if(m.material?.uniforms?.grain)maps.add(m.material.uniforms.grain.value);
+    const geometries=new Set<T.BufferGeometry>(),materials=new Set<Material>(),maps=new Set<Texture>();
+    for(const object of [scene,...Object.values(fleet),...Object.values(templates),...Object.values(proxies),harbor,airfield])object?.traverse(m=>{
+      if(!(m instanceof T.Mesh))return;
+      geometries.add(m.geometry);
+      for(const mat of Array.isArray(m.material)?m.material:[m.material]){
+        materials.add(mat);
+        if(mat.map)maps.add(mat.map);
+        if(mat.uniforms?.grain)maps.add(mat.uniforms.grain.value);
+      }
     });
     for(const resource of [...geometries,...materials,...maps,probe,renderer])resource.dispose();
   };
   return frame;
 }
+export {axes,worldPoint,initWorld};

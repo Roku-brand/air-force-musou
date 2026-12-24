@@ -1,4 +1,5 @@
-'use strict';
+import {sin,cos,sqrt,PI} from './math.ts';
+import {rand,lerp} from './terrain.ts';
 // Game-scale models. Loft wing sections from root to tip, including the
 // changes of sweep along the trailing edge of the flying wing.
 function buildAirframe(id,{Assembly,alloy,paintMap,black,steel,iron,glass,pale,amber,red,mint}){
@@ -185,3 +186,4 @@ function buildAirframe(id,{Assembly,alloy,paintMap,black,steel,iron,glass,pale,a
   }
   return a.finish();
 }
+export {buildAirframe};
