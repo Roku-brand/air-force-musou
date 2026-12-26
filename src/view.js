@@ -493,10 +493,20 @@ function instruments(g,cam,touch,mouse){
   }
   if(!decked&&g.clearance<100)label('対地 '+Math.round(g.clearance)+' m',left,row+(touch||small?34:60),g.warning>0?red:gold,unit,'left');
   const messageY=portrait?max(290,h*.34):max(h*.21,small?107:142);
-  if(g.result)label(g.result==='win'?'作戦目標達成':(g.reason||'機体喪失'),cx,messageY,gold,unit+8);
+  if(g.returning&&!g.result){
+    const base=g.carrier??g.beacon;
+    const distance=Math.round(hypot(base.x-p.x,base.z-p.z));
+    const name=g.carrier?'母艦':'帰還ポイント';
+    label('目標達成　'+name+(g.deck?'へ自動帰投中':'へ帰還せよ'),cx,messageY,gold,unit+2);
+    label(distance+' m',cx,messageY+21,blue);
+    const direction=aimAngle(p,base)-p.yaw;
+    c.save();c.translate(cx,messageY+45);c.rotate(direction);
+    polygon(c,[[0,-10],[7,8],[0,4],[-7,8]],blue);c.restore();
+  }
+  else if(g.result)label(g.result==='win'?'帰還成功':(g.reason||'機体喪失'),cx,messageY,gold,unit+8);
   else if(decked){
     const text=g.deck==='parked'?'発艦待機　加速で出撃':g.deck==='launch'?'カタパルト発艦':
-      (p.hp<g.plane.hp||p.ammo<rules.ammo?'修理・補給中':'整備完了　再発艦可能');
+      (p.hp<g.plane.hp||p.ammo<g.capacity?'修理・補給中':'整備完了　再発艦可能');
     label(text,cx,messageY,gold,unit+3);
   }
   else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,messageY+8,'#ff663e',unit+7);
@@ -523,7 +533,7 @@ function instruments(g,cam,touch,mouse){
   if(!touch){
     const sx=w-106,sy=h-22;
     c.fillStyle='#061828bd';c.fillRect(sx-92,sy-66,186,76);
-    label('ミサイル   '+p.ammo+' / '+rules.ammo,sx,sy-44,p.ammo?ink:gold);
+    label('ミサイル   '+p.ammo+' / '+g.capacity,sx,sy-44,p.ammo?ink:gold);
     label(g.hot?'冷却中':'機関銃',sx-80,sy-23,g.hot?red:ink,unit,'left');
     c.fillStyle='#5a6978';c.fillRect(sx-24,sy-32,104,7);
     c.fillStyle=g.hot?red:g.heat>.7?gold:lime;c.fillRect(sx-24,sy-32,104*(1-g.heat),7);

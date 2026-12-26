@@ -248,3 +248,131 @@ nav{font-size:12px}
   .mission:nth-child(4){grid-column:span 3}
   .mission:nth-child(n+5){grid-column:span 4}
 }
+#career{display:grid;grid-template-columns:auto auto;gap:2px 1em;padding:5px 15px;font-size:14px;background:#041324dd}
+#career progress{width:75px;height:6px;accent-color:var(--gold)}
+#money{grid-column:2;grid-row:1/3;color:var(--gold);font-variant-numeric:tabular-nums}
+#base-nav{display:flex;gap:6px;margin-bottom:1.8vh}
+#base-nav button,#briefing,#command{background:#06182ae8;padding:0 1.3em;min-height:36px;font-size:14px}
+#base-nav button:hover,#briefing:hover,#command:hover,.goods:hover{background:#21465e}
+#briefing,#command{font-size:12px;min-height:30px}
+#command{color:var(--gold);border-color:currentColor}
+[hidden]{display:none!important}
+.kit,#orders,#plan{display:flex;gap:6px;margin-top:10px}
+select{background:#112b41;color:white;border:1px solid #98bed383;padding:7px;border-radius:4px;font:inherit;min-width:0;max-width:100%}
+.kit select{flex:1;font-size:13px}
+#part{flex:1.7}
+.brief{width:100%;height:120px;object-fit:cover;border-radius:4px}
+.goods{width:100%;justify-content:space-between;padding:9px 12px;text-align:left;margin:5px 0;color:var(--gold)}
+.goods span{color:white}
+.goods small{display:block;color:#a3bed5;font-size:11px;margin-top:4px}
+.tree details{border-left:2px solid #4a8aab;margin:6px 0 0 8px;padding:7px 14px;font-size:13px;line-height:1.8}
+.tree summary{cursor:pointer;color:var(--gold);font-weight:bold}
+.theater{position:relative;height:274px;background-color:#083352;background-image:linear-gradient(#a2dfff16 1px,transparent 1px),linear-gradient(90deg,#a2dfff16 1px,transparent 1px);background-size:24px 24px}
+.theater svg{width:100%;height:100%;fill:#326054;stroke:#6ca69c}
+.theater button{position:absolute;transform:translate(-50%,-50%);background:#091e32;white-space:nowrap;font-size:11px;min-height:32px;color:#ffd371}
+.theater .secured{color:#6ce6ff}
+#operations{position:fixed;inset:0;background:#061c2b}
+#chart{width:100%;height:calc(100% - 68px)}
+#orders,#plan{justify-content:center;font-size:13px}
+#orders select,#plan select{margin-left:6px}
+.commanding #touch,.commanding #deck-action{display:none!important}
+.commanding #pause{position:fixed;z-index:5}
+@media(orientation:landscape){
+ .brand{top:32%}
+ #select{bottom:4.2%}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #base-nav{position:absolute;bottom:100%;right:0;margin:0}
+ #base-nav button,#briefing,#command{font-size:11px;padding:0 .68em;min-height:30px}
+ #base-nav{bottom:calc(100% - 30px)}
+ .brand{top:31%}
+ #career{font-size:11px;min-height:32px;padding:2px 7px}
+ #career progress{width:46px}
+ #select .section-title{gap:6px}
+ .kit select{font-size:11px;padding:4px}
+ #air-data{top:43%}
+ #air-info{display:none}
+}
+@media(max-width:750px){
+ .unit{font-size:0}
+ .unit svg{width:35px}
+ #career{padding:3px 7px;font-size:11px}
+ #career progress{width:48px}
+ #help{font-size:0;width:36px}
+ #help svg{width:20px;height:20px}
+ #base-nav button{flex:1;white-space:nowrap;font-size:11px;padding:0 .55em}
+}
+@media(orientation:portrait){
+ #base-nav{margin-bottom:8px}
+ #select .section-title{font-size:13px;gap:7px}
+ #briefing,#command{font-size:11px;padding:0 8px}
+ .kit{margin-top:4px}
+ .kit select{font-size:11px;padding:5px}
+ #orders label,#plan label{display:grid}
+ #orders,#plan{font-size:11px;margin:0}
+}
+@media(max-height:680px) and (orientation:portrait){
+ #air-info{display:none}
+ .brand{top:19%}
+ #open-hangar{top:28%}
+ #select{bottom:2%}
+}
+#flight.commanding{z-index:3;pointer-events:none}
+#flight.commanding #pause{pointer-events:auto}
+#orders{margin-top:5px}
+#orders select{touch-action:manipulation}
+@media(max-height:360px) and (orientation:landscape){
+ #base-nav button,#briefing,#command{font-size:10px;padding:0 5px}
+ #select{bottom:2%}
+ .brand{top:30%}
+}
+/* Fixed flight line and collapsible sortie picker */
+#horizon:has(~.showcase:not([hidden])){background:url(art/coast-sky.png) center/cover}
+main.showcase{background:transparent}
+.showcase #art{display:none}
+main:before{background:linear-gradient(#03162be8,transparent 31%,transparent 61%,#031326 100%)}
+#menu{--pad:3.5vw}
+#menu header{top:4vh;flex-wrap:nowrap}
+#menu .brand{top:17%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 3px 12px #04203e}
+#menu h1{font-size:min(4vw,6.5vh)}
+#menu .brand>div{font-size:min(.7vw,1.18vh);margin-top:.55em}
+#base-nav{position:absolute;inset:46% var(--pad) auto;transform:translateY(-50%);display:grid;grid-auto-flow:column;grid-template-rows:auto auto;justify-content:space-between;gap:1.6vh;margin:0}
+#base-nav button{flex-direction:column;gap:.48em;padding:0;width:7em;height:clamp(52px,11vh,110px);font-size:clamp(11px,min(1.1vw,1.9vh),17px);background:linear-gradient(130deg,#041832ef,#103552c9)}
+#base-nav svg{width:2em;height:2em;color:#ffda79;stroke-width:1.5}
+#menu #select{display:flex;align-items:flex-end;bottom:5vh;gap:1vw}
+#stage-toggle{padding:0 1em 0 0;overflow:hidden;background:#071a30;text-align:left;height:clamp(52px,9vh,92px);font-size:clamp(12px,1.3vw,22px);border-left:4px solid var(--gold)}
+#stage-toggle:hover{background:#204465}
+#stage-toggle small{display:block;letter-spacing:.08em;color:var(--gold);margin-bottom:4px;font-size:.7em}
+#stage-photo{height:100%;width:8vw;object-fit:cover;object-position:73% center}
+#stage-toggle svg{width:1.1em}
+#select .launch{margin:0 0 0 auto;flex:none;display:grid;gap:1vh;text-align:right;font-size:clamp(11px,1.1vw,18px);justify-items:end;font-weight:bold}
+#select #go{width:clamp(176px,23vw,430px);height:clamp(52px,9vh,92px)}
+#stages{width:min(940px,95vw)}
+#stages .section-title:after{order:1}
+#close-stages{order:2;padding:0 1em;font-size:14px}
+#stages #missions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#stages .mission{grid-column:auto;height:clamp(84px,23vh,165px)}
+#stages .mission b{font-size:clamp(11px,1.3vw,17px)}
+@media(max-width:900px){
+ #menu .unit{font-size:0}#menu .unit svg{width:37px}
+ #menu #help{font-size:0;width:36px}#menu #help svg{width:20px;height:20px}
+ #menu #open-hangar{padding:0 8px;font-size:11px}
+ #menu header button{min-height:34px}
+ #menu #select{bottom:3vh}
+ #base-nav button{width:6em;gap:.2em}
+ #base-nav svg{height:1.65em}
+}
+@media(orientation:portrait){
+ #menu #open-hangar{position:fixed;top:65%;left:50%;transform:translateX(-50%);font-size:14px;height:44px}
+ #menu h1{font-size:9vw}#menu .brand>div{font-size:1.5vw}
+ #base-nav{top:29%;display:flex;gap:1vw}
+ #base-nav button{height:clamp(43px,8vh,80px)}
+ #menu #select{display:grid;grid-template-columns:1fr 1fr;gap:1vh 2vw}
+ #stage-toggle{grid-column:1/3;justify-content:start;height:7vh}
+ #stage-photo{width:24vw}
+ #stage-toggle svg{margin-left:auto}
+ #select .launch{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;margin:0;text-align:left}
+ #select #go{width:48%;height:7vh;flex-shrink:0}
+ #stages #missions{grid-template-columns:1fr 1fr}
+ #stages .mission{height:15vh}
+}

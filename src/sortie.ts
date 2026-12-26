@@ -40,6 +40,13 @@ export const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:
 export class Sortie {
   deck:DeckPhase=null;deckHeld=false;deckTime=0;
   enemyCarrier?:Unit;
+  returning=false;
+  readonly beacon=vec(0,320,-600);
+  airOrder='自由交戦';
+  fleetOrder='自由交戦';
+  cooling=1;
+  capacity=rules.ammo;
+  paint=0;
   intercepts=0;
   impacts:{lost?:boolean;pos:Vec;age:number;mine:boolean;kind:'hit'|'kill'|'water'|'ground'|'intercept'}[]=[];
   smokeAt=0;smoke:{pos:Vec;size:number;age:number;life:number;drift:number}[]=[];
@@ -275,7 +282,7 @@ export class Sortie {
     this.gunDelay-=dt;
     this.kick=max(0,this.kick-dt*16);
     if(!pressed||this.hot){
-      this.heat=max(0,this.heat-dt*.54);
+      this.heat=max(0,this.heat-dt*.54*this.cooling);
       if(this.heat<.24)this.hot=false;
       return;
     }
@@ -291,7 +298,8 @@ export class Sortie {
   launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'|'airMissile',ally=false){
     const player=kind==='fox',p=this.player;
     const pos=player?add(p,forward(p.yaw+PI/2),(p.ammo%2?1:-1)*min(9,this.plane.tip[0]*.8)):vec(from.x,from.y+4,from.z);
-    const dir=norm(sub(target??this.aim().point,pos));
+    const direct=norm(sub(target??this.aim().point,pos));
+    const dir=player&&target?norm(add(forward(p.yaw,p.pitch),direct,.8)):direct;
     this.shots.push({pos,dir,target,kind,ally,speed:player?565:kind==='gun'?920:kind==='airMissile'?310:248,life:kind==='gun'?1.08:player?5:7,smoke:0});
   }
   maneuver(e:Unit,i:number,target:Target,dist:number,dt:number){
@@ -304,12 +312,19 @@ export class Sortie {
       e.breakUntil=this.time+3.5+i%3*.6;
       e.escapeYaw=dist<spacing?aimAngle(e,target)+side*1.98:e.yaw+side*(.86+i%3*.32);
     }
+    if(e.ally){
+      const near=[this.player,...this.allies].find(o=>o!==e&&o.hp&&(!('type' in o)||o.type==='jet')&&len(sub(o,e))<210);
+      if(near){
+        e.breakUntil=this.time+1.4;
+        e.escapeYaw=aimAngle(near,e);
+      }
+    }
     const away=(e.breakUntil||0)>this.time;
     const flank=phase>9&&phase<15&&dist<1560;
     const chase=aimAngle(e,target);
     let heading=chase+side*(flank?1.08:.12)*sin(phase*.73);
     if(away)heading=e.escapeYaw??chase;
-    if(dist>2100)heading=chase;
+    if(dist>2100&&!away)heading=chase;
     if(dist<340)heading=chase+PI;
     const rate=away?1:flank?.8:.72;
     const requested=clamp(wrap(heading-e.yaw)*2.8,-rate,rate);
@@ -385,15 +400,33 @@ export class Sortie {
         const range=len(sub(o,e));
         if(range<dist*(target===p&&this.level===6?1.24:e.ally?1:.88)){target=o;dist=range}
       }
+      if(e.ally&&e.type==='jet'&&this.carrier){
+        if(this.airOrder==='母艦護衛'){
+          const base=this.carrier;
+          const intruder=this.entities.find(o=>o.hp&&o.type==='jet'&&len(sub(o,base))<1150);
+          target=intruder??add(base,forward(i*2.4+this.time*.18),570);
+          if(!intruder)target.y=250;
+          dist=intruder?len(sub(target,e)):Infinity;
+        }else if(this.airOrder==='艦隊攻撃'){
+          const ship=this.objectives.find(o=>o.hp&&o.type==='ship');
+          if(ship){
+            target=ship;dist=len(sub(ship,e));
+            if(e.cd<=0&&dist<1250&&dist>300){
+              this.launch(e,ship,'airMissile',true);
+              e.cd=9;
+            }
+          }
+        }
+      }
       if(!target){
         if(!e.ally||e.type!=='jet')continue;
-        // Rejoin on the player's wing after clearing the skies.
-        const side=this.allies.indexOf(e)===0?-1:1;
-        target=add(add(p,forward(p.yaw),65),forward(p.yaw+PI/2),side*72);
+        const center=this.objectives.find(o=>o.hp)??this.beacon;
+        target=add(center,forward(i*2.4+this.time*.15),690);
+        target.y=280;
       }
       if(e.type==='jet'){
         this.maneuver(e,i,target,dist,dt);
-        this.engage(e,i,target,dist,dt);
+        if(!('type' in target&&target.type==='ship'))this.engage(e,i,target,dist,dt);
         continue;
       }
       const signature=target===p?this.plane.signature||1:1;
@@ -459,8 +492,16 @@ export class Sortie {
           }
         }
         const toward=norm(sub(goal,old));
-        const turn=mine?14:s.kind==='sam'?.76:s.kind==='airMissile'?.60:4;
-        s.dir=norm(add(s.dir,sub(toward,s.dir),min(1,turn*dt)));
+        // Limit angular travel per tick and lose lock beyond the seeker cone.
+        const angle=Math.acos(clamp(dot(toward,s.dir),-1,1));
+        const limit=mine?1.12:s.kind==='naval'?1.25:s.kind==='sam'?.76:.6;
+        if(angle>1.32)s.target=null;
+        else if(angle<=limit*dt)s.dir=toward;
+        else{
+          const tangent=norm(add(toward,s.dir,-cos(angle)));
+          const step=limit*dt;
+          s.dir=add(add(vec(),s.dir,cos(step)),tangent,sin(step));
+        }
       }
       s.pos=add(old,s.dir,dt*s.speed);
       s.life-=dt;
@@ -631,7 +672,7 @@ export class Sortie {
     if(this.result)return;
     const p=this.player;
     const before=vec(p.x,p.y,p.z);
-    const dir=(this.carrier&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
+    const dir=((this.carrier||this.returning)&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
     if(this.deck==='parked')return;
     this.time+=dt;
     if(!this.deck)tryLanding(this);
@@ -642,11 +683,17 @@ export class Sortie {
     this.camPitch=approach(dt,this.camPitch,p.pitch,this.precision?15:10);
     this.camRoll=approach(dt,this.camRoll,p.roll*.43,6);
     this.safe-=dt;this.flash-=dt;this.next-=dt;
-    if(p.ammo<rules.ammo){
+    if(p.ammo<this.capacity){
       this.refill+=dt;
       if(this.refill>=rules.refill){p.ammo++;this.refill-=rules.refill}
     }else this.refill=0;
     this.countermeasures(dt,!!input.flare);
+    if(this.returning){
+      this.effects(dt);
+      const arrived=this.carrier?this.deck==='landed':hypot(p.x-this.beacon.x,p.z-this.beacon.z)<180;
+      if(arrived)this.result='win';
+      return;
+    }
     this.squadron(dt);
     this.projectiles(dt,sub(p,before));
     const servicing=this.deck==='landed'||this.deck==='launch';
@@ -661,6 +708,13 @@ export class Sortie {
     if(!p.hp)this.result='loss';
     else if(this.carrier&&!this.carrier.hp){
       this.result='loss';this.reason='味方空母が沈没';
-    }else if(this.objectives.every(e=>!e.hp))this.result='win';
+    }else if(this.objectives.every(e=>!e.hp)){
+      this.returning=true;
+      this.target=null;
+      this.lockedBy=[];
+      this.shots=[];
+      if(this.deck==='landed')this.result='win';
+      else if(this.deck!=='final')this.deck='return';
+    }
   }
 }

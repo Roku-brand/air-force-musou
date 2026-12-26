@@ -11,10 +11,16 @@ const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.54));
 for(const plane of aircraft)for(let level=0;level<7;level++){
   const g=new Sortie(level,undefined,plane);
   let target;
-  for(let frame=0;!g.result&&frame<(level===6?18000:12000);frame++){
+  for(let frame=0;!g.result&&frame<30000;frame++){
     const p=g.player;
+    if(g.returning){g.step(dt,idle);continue}
     if(!target?.hp){
       target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
+    }
+    // Extend before another pass if a low target is inside the turning circle.
+    if(level===0&&g.time>45&&g.time%18<6){
+      g.step(dt,{...idle,y:stick((.12-p.pitch)*2-g.pitchRate*.6),thrust:1});
+      continue;
     }
     // Avoid flying straight into overlapping ship fire in the unarmoured Zero.
     const weave=plane.id!=='zero'?0:level===5?.15*Math.sin(g.time*1.6):level===3?-.4*Math.cos(g.time*1.5):0;
@@ -30,6 +36,8 @@ for(const plane of aircraft)for(let level=0;level<7;level++){
     g.step(dt,{x,y,fire,flare,deck:g.deck==='parked',thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
   }
   assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
+  assert.ok(g.returning);
+  if(g.carrier)assert.equal(g.deck,'landed');
   assert.ok(g.objectives.every(e=>e.hp===0));
   assert.ok(g.kills>0);
   if(plane.id==='falcon'&&level===4)assert.ok(g.best>=2);
@@ -127,9 +135,10 @@ assert.ok(!fleet.acquire()?.ally);
 run(fleet,120*20);
 assert.ok(fleet.ships.some(s=>s.ally&&s.hp<s.maxHp));
 assert.ok(fleet.ships.some(s=>!s.ally&&s.hp<s.maxHp));
-fleet.carrier.hp=0;
-run(fleet,1);
-assert.equal(fleet.reason,'味方空母が沈没');
+const sunk=new Sortie(3);
+sunk.carrier.hp=0;
+run(sunk,1);
+assert.equal(sunk.reason,'味方空母が沈没');
 const siege=new Sortie(4);
 siege.boss.hp=0;
 run(siege,1);

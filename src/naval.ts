@@ -188,6 +188,11 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
     if(nearby.length)target=nearby[(i+n)%min(5,nearby.length)];
   }else if(g.level===5)target=escorts.length?escorts[(i+n)%escorts.length]:flagship;
   else target=n%2===1&&flagship?.hp?flagship:fleet[i%fleet.length];
+  if(e.ally&&g.fleetOrder==='集中攻撃')target=g.objectives.find(o=>o.hp&&o.type==='ship')??target;
+  if(e.ally&&g.fleetOrder==='母艦護衛'){
+    const base=g.carrier;
+    target=fleet.sort((a,b)=>len(sub(a,base))-len(sub(b,base)))[0];
+  }
   if(target?.hp){
     g.sound('salvo',1,e);
     const pos=vec(e.x,e.y+18,e.z);

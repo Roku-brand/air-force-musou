@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=13">
+<link rel="stylesheet" href="flight.css?v=15">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -31,24 +31,30 @@
 </div>
 <header>
 <div class="unit"><svg viewBox="0 0 72 40" aria-hidden="true"><path d="M0 3h25l11 12L47 3h25l-7 7H50L36 26 22 10H7zm11 11h10l15 17 15-17h10L36 40zM31 2h10l-5 8z"/></svg>第07飛行隊</div>
-<nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>機体選択 <b id="current-plane"></b></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
+<button id="career"><span id="rank"></span><progress id="progress" max="500"></progress><b id="money"></b></button><nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>整備工場 <b id="current-plane"></b></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
 </header>
 <div class="brand"><h1>空軍無双</h1><div><i></i>SKY DOMINION<i></i></div></div>
+<div id="base-nav">
+<button id="shop"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6M9 20h1m8 0h1" /></svg>ショップ</button>
+<button id="org"><svg viewBox="0 0 24 24"><path d="M9 2h6v6H9zM12 8v4H5v4m7-4h7v4M2 16h6v6H2zm14 0h6v6h-6z"/></svg>組織図</button>
+<button id="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/></svg>情勢マップ</button>
+<button id="staff"><svg viewBox="0 0 24 24"><path d="M2 9l10-6 10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>参謀本部</button>
+</div>
 <section id="select">
-<div class="section-title"><b>作戦選択</b><small>MISSION SELECT</small></div>
-<div class="deck"><div id="missions"></div>
-<div class="launch"><div class="target"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v6m0 10v6"/></svg><span id="objective"></span></div>
-<button class="primary" id="go">出撃する<svg><use href="#arrow"/></svg></button></div></div>
+<button id="stage-toggle" aria-haspopup="dialog"><img id="stage-photo" alt=""><span><small id="stage-code"></small><b id="stage-name"></b></span><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+<button id="briefing">作戦詳細</button><button id="command" hidden>指揮監督</button>
+<div class="launch"><span id="objective"></span><button class="primary" id="go">出撃する<svg><use href="#arrow"/></svg></button></div>
 </section>
 </main>
+<dialog id="stages" aria-label="ステージ選択"><div class="section-title"><b>ステージ選択</b><button id="close-stages">閉じる</button></div><div id="missions"></div></dialog>
 <section id="hangar" hidden aria-label="機体選択">
-  <div class="bay-head"><div class="section-title"><b>機体選択</b><small>HANGAR</small></div><button id="back-menu">作戦選択へ戻る</button></div>
+  <div class="bay-head"><div class="section-title"><b>整備工場</b><small>HANGAR</small></div><button id="back-menu">ホームへ戻る</button></div>
   <div id="turntable" aria-label="ドラッグで機体を回転"></div>
   <div id="air-data" aria-live="polite">
     <div class="kicker" id="role"></div>
     <h2 id="air-name"></h2>
     <b id="air-title"></b><p id="air-info"></p>
-    <div id="air-stats"></div>
+    <div id="air-stats"></div><div class="kit"><select aria-label="塗装" id="paint"><option value="0">標準塗装</option><option value="1">洋上迷彩色</option><option value="2">砂漠色</option></select><select aria-label="追加装備" id="part"></select></div>
   </div>
   <div id="hangar-bottom">
     <div id="roster"></div>
@@ -91,7 +97,8 @@
   <button id="return-flight">飛行を再開</button>
   <div>ドラッグで視点移動　<button id="closer" aria-label="拡大">＋</button><button id="farther" aria-label="縮小">−</button></div>
 </section>
+<section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=13"></script>
+<script src="dist/sky.js?v=15"></script>
 </body>
 </html>

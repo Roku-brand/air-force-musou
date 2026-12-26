@@ -1,3 +1,5 @@
+import {refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
+import {orders,autoPilot,chart} from './command.js';
 import {CombatAudio} from './combatAudio.ts';
 import {warmup,preparePreview} from './assets.ts';
 import {activePad,bindPointers,buttons} from './input.ts';
@@ -76,18 +78,24 @@ function resetInput(){
 }
 function select(i){
   selected=i;
+  $('stage-name').textContent=missions[i][0];
+  $('stage-code').textContent='ステージ選択　/　0'+(i+1);
+  $('stage-photo').src=$('art').children[i].src;
+  $('command').hidden=!canCommand(i);
   if(renderWorld)warmup(i,chosen);
   [...$('art').children].forEach((el,j)=>el.classList.toggle('active',i===j));
   $('objective').textContent=missions[i][1];
   [...$('missions').children].forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
 }
+$('stage-toggle').onclick=()=>$('stages').showModal();
+$('close-stages').onclick=()=>$('stages').close();
 missions.forEach(([title],i)=>{
   const button=document.createElement('button');
   button.className='mission';
   button.innerHTML='<em>0'+(i+1)+'</em><b>'+title+'</b>';
   const image=$('art').children[i].cloneNode();
   button.append(image);
-  button.onclick=()=>{unlock();select(i);sound('select')};
+  button.onclick=()=>{unlock();select(i);$('stages').close();sound('select')};
   $('missions').append(button);
 });
 function transition(next){
@@ -97,6 +105,8 @@ function transition(next){
   bay.hidden=next!=='hangar';
   menu.hidden=next!=='menu'&&next!=='help';
   flight.hidden=next!=='play';
+  $('operations').hidden=next!=='play'||!game?.command;
+  flight.classList.toggle('commanding',!!game?.command);
   $('inspection').hidden=next!=='inspect';
   if(game&&next!=='inspect')game.orbit=null;
   if(next==='play'&&!muted){engine.volume=.52;playClip(engine)}
@@ -104,18 +114,24 @@ function transition(next){
   if(['paused','menu','inspect'].includes(next))combat?.stop();
   if(motor)motor.gain.gain.setTargetAtTime(next==='play'?.145:0,audio.currentTime,.05);
 }
-function start(i){
+function start(i,command=false){
   unlock();
   select(i);
   combat?.stop();
   game=new Sortie(i,sound,chosen);
+  equip(game);
+  game.command=command&&canCommand(i);
+  if(game.command){
+    Object.assign(game,plan);
+    orders(game);
+  }
   lag=0;budget.reset();outro=0;setQuality(1);
   transition('play');
   updateDeck();
   sound(game.target?'lock':'select');
 }
 function home(){
-  transition('menu');game=null;
+  transition('menu');game=null;showAircraft();
   setQuality(1);
 }
 function show(kicker,title,content,actions){
@@ -143,6 +159,9 @@ function updateChoice(){
 function browse(i){
   candidate=(i+aircraft.length)%aircraft.length;
   const plane=aircraft[candidate];
+  const saved=kit(plane.id);
+  $('part').value=saved.part;
+  $('paint').value=saved.paint;
   $('air-name').textContent=plane.name;
   $('air-title').textContent=plane.title;
   $('air-info').textContent=plane.info;
@@ -162,14 +181,37 @@ aircraft.forEach((plane,i)=>{
   button.onclick=()=>browse(i);
   $('roster').append(button);
 });
-updateChoice();select(0);
-$('open-hangar').onclick=()=>{
-  unlock();transition('hangar');browse(aircraft.indexOf(chosen));
+const plan={airOrder:'自由交戦',fleetOrder:'自由交戦'};
+function openBay(i){
+  unlock();transition('hangar');browse(i);
   $('roster').children[candidate].focus();
-};
+}
+function order(i){
+  select(i);
+  show('COMMAND',missions[i][0],'<p>自機は自動操縦。戦闘中も部隊の任務を変更できます。</p><div id="plan"></div>',
+    [['指揮を開始',()=>start(i,true)],['戻る',home]]);
+  orders(plan,$('plan'));
+}
+setupBase({show,home,select,current:()=>selected,plane:()=>chosen,order,openBay});
+function showAircraft(){
+  const plane=chosen;
+  Promise.resolve(renderWorld&&preparePreview(plane.id)).then(()=>{
+    if(menu.hidden||plane!==chosen)return;
+    ctx.clearRect(0,0,width,height);
+    skyCtx.clearRect(0,0,width,height);
+    const area=new DOMRect(width*.08,height*.094,width*.84,height*.85);
+    const active=renderWorld?.preview(plane,-2.21,plane.id==='b2'?.75:.42,0,area,kit(plane.id).paint);
+    menu.classList.toggle('showcase',!!active);
+  });
+}
+updateChoice();select(0);showAircraft();
+$('open-hangar').onclick=()=>openBay(aircraft.indexOf(chosen));
 $('back-menu').onclick=home;
 $('choose').onclick=()=>{
-  chosen=aircraft[candidate];updateChoice();
+  chosen=aircraft[candidate];
+  Object.assign(kit(chosen.id),{paint:Number($('paint').value),part:Number($('part').value)});
+  refresh();
+  updateChoice();
   try{localStorage.setItem('sky.plane',chosen.id)}catch{}
   sound('select');home();$('go').focus();
 };
@@ -195,7 +237,7 @@ function turntable(now){
   for(const size of [.44,.47]){
     skyCtx.beginPath();skyCtx.ellipse(x,y,r*size,r*size,0,0,2*PI);skyCtx.stroke();
   }
-  const active=renderWorld?.preview(plane,spin,tilt,now*.001,area);
+  const active=renderWorld?.preview(plane,spin,tilt,now*.001,area,Number($('paint').value));
   bay.classList.toggle('flat',!active);
   if(!active)silhouette(ctx,plane,x,y,r*.0086);
 }
@@ -234,7 +276,7 @@ function pause(){
   if(mode==='paused'||mode==='inspect'){transition('play');unlock();return}
   if(mode!=='play')return;
   transition('paused');
-  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['作戦選択へ',home]]);
+  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected,game?.command)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['作戦選択へ',home]]);
   sensitivityControl();
 }
 function inspect(){
@@ -274,9 +316,9 @@ function report(){
   const win=game.result==='win',next=win&&selected<missions.length-1;
   if(win)sound('win');
   show(win?'MISSION COMPLETE':'MISSION FAILED',win?(selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
-    row('作戦',missions[selected][0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
+    row('獲得報酬',reward(game))+row('作戦',missions[selected][0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
     row('ミサイル迎撃',game.intercepts+' 発')+row('最大連撃',game.best)+row('作戦時間',game.time.toFixed(1)+' 秒'),
-    [...(next?[['次の作戦へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected)],['作戦選択へ',home]]);
+    [...(next?[['次の作戦へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected,game?.command)],['作戦選択へ',home]]);
 }
 $('go').onclick=()=>start(selected);
 $('sound').onclick=toggleAudio;
@@ -299,7 +341,7 @@ window.addEventListener('keydown',e=>{
   if(mode==='inspect'&&['KeyV','KeyP','Escape'].includes(k)){pause();return}
   if(k==='KeyV'){inspect();return}
   if((mode==='play'||mode==='paused')&&k==='KeyP'){pause();return}
-  if(k==='KeyR'&&game){start(selected);return}
+  if(k==='KeyR'&&game){start(selected,game?.command);return}
   if(mode!=='play')return;
   if(k==='Escape'){pause();return}
   if(k==='KeyM'){mouse=!mouse;resetInput();return}
@@ -314,7 +356,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 function suspend(){if(mode==='play')pause()}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
-window.addEventListener('resize',resize);
+window.addEventListener('resize',()=>{resize();if(!menu.hidden)showAircraft()});
 window.addEventListener('pointermove',e=>{
   if(mode!=='play'||!mouse||e.pointerType!=='mouse'||e.target!==flight)return;
   steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);
@@ -338,8 +380,8 @@ function updateControls(input){
 const deckButton=$('deck-action');
 deckButton.onclick=()=>{if(mode==='play'){deckTap=true;deckButton.blur()}};
 function updateDeck(){
-  deckButton.hidden=!game.carrier;
-  if(!game.carrier)return;
+  deckButton.hidden=!game.carrier&&!game.returning;
+  if(deckButton.hidden)return;
   const depart=game.deck==='parked'||game.deck==='landed';
   deckButton.disabled=game.deck==='launch';
   deckButton.classList.toggle('depart',depart);
@@ -375,12 +417,13 @@ function animate(now){
   }else if(mode==='play'||mode==='outro'){
     const input=controls();
     if(mode==='play'){
-      lag+=dt;
+      lag+=dt*(game.returning&&game.deck?3:1);
       while(lag>=1/120){
         // A tap shorter than one frame gets exactly one simulation tick.
         const tick=taps.size?{...input,gun:input.gun||taps.has('gun'),
           fire:input.fire||taps.has('fire'),flare:input.flare||taps.has('flare')}:input;
-        game.step(1/120,tick);
+        if(game.result){lag=0;break}
+        game.step(1/120,game.command?autoPilot(game):tick);
         pointers.consume();deckTap=false;
         lag-=1/120;
       }
@@ -395,9 +438,12 @@ function animate(now){
       outro+=dt;
       game.effects(dt*.6);
     }
-    const cam=camera(game);
-    scene(game,cam);
-    instruments(game,cam,touch,mouse);
+    if(game.command&&mode==='play')chart(game);
+    else{
+      const cam=camera(game);
+      scene(game,cam);
+      instruments(game,cam,touch,mouse);
+    }
     if(outro>.9)report();
     if(mode==='play')setQuality(budget.sample(dt));
   }

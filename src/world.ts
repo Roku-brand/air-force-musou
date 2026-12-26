@@ -84,8 +84,20 @@ function initWorld(el:HTMLCanvasElement){
   }
   root.add(gear);
   let own:T.Group;
-  function playerModel(plane:Aircraft,time:number){
-    const model=aircraftModel(plane.id);
+  const painted=new Map<string,T.Group>();
+  function playerModel(plane:Aircraft,time:number,paint=0){
+    const key=plane.id+'-'+paint;
+    let model=painted.get(key);
+    if(!model){
+      model=aircraftModel(plane.id).clone();
+      if(paint)model.traverse(part=>{
+        if(part instanceof T.Mesh&&part.material.map){
+          part.material=part.material.clone();
+          part.material.color.setHex(paint===1?0x639ee5:0xffbf7c);
+        }
+      });
+      painted.set(key,model);
+    }
     if(model!==own){
       own?.removeFromParent();
       own=model;
@@ -195,7 +207,7 @@ function initWorld(el:HTMLCanvasElement){
     const projection=camera3D.projectionMatrix;
     projection.elements[8]=1-2*cam.cx/width;projection.elements[9]=2*cam.cy/height-1;
     camera3D.projectionMatrixInverse.copy(projection).invert();
-    playerModel(g.plane,g.time);
+    playerModel(g.plane,g.time,g.paint);
     if(own.parent!==root)root.add(own);
     own.visible=p.hp>0;
     own.position.set(p.x,p.y,p.z);rotate(own,axes(p.yaw,p.pitch,p.roll));
@@ -234,11 +246,11 @@ function initWorld(el:HTMLCanvasElement){
   const key=new T.DirectionalLight(0xfff1df,3.6),rim=new T.DirectionalLight(0x92caff,4.5);
   key.position.set(-4,8,3);rim.position.set(3,3,-6);
   hangar.add(mount,key,rim,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
-  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect)=>{
+  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0)=>{
     if(renderer.getContext().isContextLost())return false;
     const width=el.clientWidth,height=el.clientHeight;
     renderer.setViewport(0,0,el.width,el.height);
-    playerModel(plane,t*.18);
+    playerModel(plane,t*.18,paint);
     if(own.parent!==mount)mount.add(own);
     own.visible=true;own.position.set(0,0,0);own.rotation.set(0,yaw,0);
     const extent=max(plane.tip[0],plane.nose,abs(plane.tail));
@@ -255,7 +267,7 @@ function initWorld(el:HTMLCanvasElement){
   frame.renderer=renderer;
   frame.dispose=()=>{
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<Material>(),maps=new Set<Texture>();
-    for(const object of [scene,...Object.values(fleet),...Object.values(templates),...Object.values(proxies),harbor,airfield])object?.traverse(m=>{
+    for(const object of [scene,...Object.values(fleet),...painted.values(),...Object.values(templates),...Object.values(proxies),harbor,airfield])object?.traverse(m=>{
       if(!(m instanceof T.Mesh))return;
       geometries.add(m.geometry);
       for(const mat of Array.isArray(m.material)?m.material:[m.material]){

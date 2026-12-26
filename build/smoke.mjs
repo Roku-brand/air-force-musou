@@ -162,6 +162,7 @@ try{
     await page.click('#open-hangar');
     await page.click('#roster button:nth-child('+(i+1)+')');
     await page.click('#choose');
+    await page.click('#stage-toggle');
     await page.click('#missions button:nth-child('+(i+1)+')');
     await page.click('#go');
     await page.keyboard.down('w');await page.keyboard.down('f');
@@ -189,6 +190,7 @@ try{
   for(let i=0;i<5;i++){
     await sortie(i);console.log('Sortie OK',await page.textContent('#current-plane'));
   }
+  await page.click('#stage-toggle');
   await page.click('#missions button:nth-child(6)');
   await page.click('#go');
   const deck=page.locator('#deck-action');
@@ -204,6 +206,7 @@ try{
   console.log('Naval raid, deck launch and return controls OK');
   await page.reload();
   assert.equal(await page.textContent('#current-plane'),'X-01');
+  await page.click('#stage-toggle');
   await page.click('#missions button:nth-child(7)');
   await page.waitForFunction(()=>document.querySelector('#art img.active')?.naturalWidth>0);
   assert.match(await page.textContent('#objective'),/指揮巡洋艦/);
@@ -215,6 +218,31 @@ try{
   await page.keyboard.press('p');
   await page.click('#actions button:last-child');
   console.log('Strait fleet and WebGL OK');
+  assert.equal(await page.isVisible('#stages'),false);
+  await page.click('#stage-toggle');
+  await page.click('#close-stages');
+  assert.equal(await page.isVisible('#missions'),false);
+  await page.click('#shop');
+  await page.click('[data-item="5"]');
+  assert.equal(await page.inputValue('#part'),'1');
+  await page.selectOption('#paint','2');
+  await page.click('#choose');
+  await page.reload();
+  await page.click('#open-hangar');
+  assert.equal(await page.inputValue('#paint'),'2');
+  assert.equal(await page.inputValue('#part'),'1');
+  await page.click('#back-menu');
+  await page.click('#map');
+  await page.click('[data-site="6"]');
+  await page.click('#actions button:first-child');
+  await page.click('#command');
+  await page.selectOption('#plan label:first-child select','艦隊攻撃');
+  await page.click('#actions button:first-child');
+  assert.equal(await page.inputValue('#orders label:first-child select'),'艦隊攻撃');
+  await page.selectOption('#orders label:last-child select','集中攻撃');
+  await page.click('#pause');
+  await page.click('#actions button:last-child');
+  console.log('Equipment persistence, map, command orders and pause OK');
   assert.equal(models.size,8,[...models].join(', '));
   if(!process.env.GAME_URL){
     const data=await page.evaluate(async()=>{
