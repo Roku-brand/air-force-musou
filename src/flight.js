@@ -64,13 +64,28 @@ function sound(id,combo=1,source){
     osc.connect(env);env.connect(volume);osc.start(t+delay);osc.stop(t+delay+duration);
   }
   if(id==='lock')note(960,1380,.16,.19);
-  if(id==='select')note(500,850,.13,.17);
+  if(id==='open')note(430,730,.095,.15);
+  if(id==='back')note(570,285,.085,.13);
+  if(id==='switch')note(920,680,.046,.115);
+  if(id==='confirm'){
+    note(460,515,.075,.15);
+    note(765,790,.125,.12,'sine',.06);
+  }
+  if(id==='launch'){
+    note(155,53,.32,.27,'triangle');
+    note(260,880,.38,.085,'sine',.035);
+  }
   if(id==='alert'){note(850,750,.21,.2,'square');note(850,750,.21,.2,'square',.24)}
   if(id==='hit')note(150,44,.18,.37,'triangle');
   if(id==='damage'||id==='kill'){
     if(id==='kill')note(min(1600,420*1.2**combo),880,.36,.25,'sine',.11);
   }
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
+}
+function uiCue(id){
+  if(muted)return;
+  unlock();
+  sound(id);
 }
 function resetInput(){
   deckTap=false;keys.clear();pointers.reset();steerX=steerY=0;
@@ -87,15 +102,16 @@ function select(i){
   $('objective').textContent=missions[i][1];
   [...$('missions').children].forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
 }
-$('stage-toggle').onclick=()=>$('stages').showModal();
-$('close-stages').onclick=()=>$('stages').close();
+$('stage-toggle').onclick=()=>{uiCue('open');$('stages').showModal()};
+$('close-stages').onclick=()=>{uiCue('back');$('stages').close()};
+$('stages').oncancel=()=>uiCue('back');
 missions.forEach(([title],i)=>{
   const button=document.createElement('button');
   button.className='mission';
   button.innerHTML='<em>0'+(i+1)+'</em><b>'+title+'</b>';
   const image=$('art').children[i].cloneNode();
   button.append(image);
-  button.onclick=()=>{unlock();select(i);$('stages').close();sound('select')};
+  button.onclick=()=>{uiCue('confirm');select(i);$('stages').close()};
   $('missions').append(button);
 });
 function transition(next){
@@ -128,13 +144,16 @@ function start(i,command=false){
   lag=0;budget.reset();outro=0;setQuality(1);
   transition('play');
   updateDeck();
-  sound(game.target?'lock':'select');
+  sound('launch');
+  if(game.target)sound('lock');
 }
-function home(){
+function home(confirmed=false){
+  uiCue(confirmed===true?'confirm':'back');
   transition('menu');game=null;showAircraft();
   setQuality(1);
 }
 function show(kicker,title,content,actions){
+  if(mode==='menu'||mode==='help')uiCue('open');
   panel.querySelector('.kicker').textContent=kicker;
   panel.querySelector('h2').textContent=title;
   $('info').innerHTML=content;
@@ -170,7 +189,7 @@ function browse(i){
     row('旋回性能',Math.round(plane.turn*180/PI)+'° / 秒')+row('耐久','<span class="armor" role="meter" aria-label="装甲強度" aria-valuemin="0" aria-valuemax="5" aria-valuenow="'+plane.hp+'" style="--armor:'+plane.hp*20+'%"></span>');
   [...$('roster').children].forEach((button,j)=>button.setAttribute('aria-pressed',j===candidate));
   spin=-2.42;tilt=plane.id==='b2' ? .73 : .51;
-  sound('select');
+  uiCue('switch');
 }
 aircraft.forEach((plane,i)=>{
   const button=document.createElement('button');
@@ -183,7 +202,7 @@ aircraft.forEach((plane,i)=>{
 });
 const plan={airOrder:'自由交戦',fleetOrder:'自由交戦'};
 function openBay(i){
-  unlock();transition('hangar');browse(i);
+  transition('hangar');browse(i);
   $('roster').children[candidate].focus();
 }
 function order(i){
@@ -207,13 +226,14 @@ function showAircraft(){
 updateChoice();select(0);showAircraft();
 $('open-hangar').onclick=()=>openBay(aircraft.indexOf(chosen));
 $('back-menu').onclick=home;
+$('paint').onchange=$('part').onchange=()=>uiCue('switch');
 $('choose').onclick=()=>{
   chosen=aircraft[candidate];
   Object.assign(kit(chosen.id),{paint:Number($('paint').value),part:Number($('part').value)});
   refresh();
   updateChoice();
   try{localStorage.setItem('sky.plane',chosen.id)}catch{}
-  sound('select');home();$('go').focus();
+  home(true);$('go').focus();
 };
 table.onpointerdown=e=>{
   table.setPointerCapture(e.pointerId);
@@ -309,7 +329,7 @@ function toggleAudio(){
   $('sound').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').setAttribute('aria-pressed',String(!muted));
   if(mode==='paused')$('actions').children[2].textContent='音声を'+(muted?'オン':'オフ');
-  sound('select');
+  sound('confirm');
 }
 function report(){
   transition('result');

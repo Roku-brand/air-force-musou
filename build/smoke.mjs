@@ -20,6 +20,12 @@ try{
   // Observe real Web Audio starts without replacing decoding or playback.
   function trackInputs(){
     window.voices=[];
+    window.tones=0;
+    const tone=OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start=function(...args){
+      tone.apply(this,args);
+      window.tones++;
+    };
     const print=CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText=function(...args){
       if(this.canvas.id==='sky'&&args[0]==='ミサイル  命中')window.missileHit=true;
@@ -128,6 +134,18 @@ try{
     console.log('Multi-touch release, cancellation, flare and throttle OK');
   }
   async function checkControls(){
+    const tones=()=>page.evaluate(()=>window.tones);
+    await page.click('#stage-toggle');
+    assert.equal(await tones(),1);
+    await page.click('#close-stages');
+    assert.equal(await tones(),2);
+    await page.click('#sound');
+    await page.click('#stage-toggle');
+    await page.click('#close-stages');
+    assert.equal(await tones(),2);
+    await page.click('#sound');
+    assert.equal(await tones(),4);
+    console.log('Home sounds and mute OK');
     await page.click('#help');
     const sensitivity=page.getByRole('slider',{name:'操縦感度'});
     assert.equal(await sensitivity.inputValue(),'65');

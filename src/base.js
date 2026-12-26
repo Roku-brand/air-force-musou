@@ -54,7 +54,7 @@ export function setupBase({show,home,select,current,plane,order,openBay}){
     facility(missions[i][0],'<img class="brief" src="'+$('art').children[i].src+'"><p>'+missions[i][1]+'</p>'+
       line('搭乗機',plane().name+' ／ '+supplies[kit(plane().id).part])+line('出撃',i===5?'空母甲板':'作戦空域')+line('帰還先',g.carrier?.name??'南方の帰還ポイント')+
       line('味方（自機を除く）',count(g.allies))+line('敵',count(g.entities))+line('戦績',record(i)),
-      [['この作戦を選択',()=>{select(i);home()}],['情勢マップ',map]]);
+      [['この作戦を選択',()=>{select(i);home(true)}],['情勢マップ',map]]);
   }
   function map(){
     const points=[[19,76],[40,63],[27,29],[62,78],[49,18],[81,31],[64,49]];
