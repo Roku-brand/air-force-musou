@@ -25,7 +25,7 @@ function setQuality(scale){
   worldCanvas.width=Math.round(canvas.width*quality);worldCanvas.height=Math.round(canvas.height*quality);
 }
 function resize(){
-  width=innerWidth;height=innerHeight;
+  width=canvas.clientWidth;height=canvas.clientHeight;
   density=min(devicePixelRatio,1.75,2050/width);
   canvas.width=width*density;canvas.height=height*density;
   worldCanvas.width=Math.round(canvas.width*quality);worldCanvas.height=Math.round(canvas.height*quality);
@@ -398,7 +398,8 @@ function instruments(g,cam,touch,mouse){
       if(q.z>28&&x>15&&x<w-15&&y>70&&y<h-45){
         const top=y-clamp(q.s*(e.type==='ship'?54:5),10,64);
         polygon(c,[[x-6,top-5],[x,top],[x+6,top-5]],null,blue,2);
-        if(e.primary||range<370)label(e.name,x,top-10,blue,unit-1);
+        if((e.primary||range<370)&&(x>rx+radarR+80||top>ry+radarR+26))
+          label(e.name,x,top-10,blue,unit-1);
       }
       return;
     }

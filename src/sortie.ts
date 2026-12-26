@@ -42,6 +42,8 @@ export class Sortie {
   enemyCarrier?:Unit;
   returning=false;
   readonly beacon=vec(0,320,-600);
+  aircraftKills=0;
+  shipKills=0;
   airOrder='自由交戦';
   fleetOrder='自由交戦';
   cooling=1;
@@ -236,6 +238,8 @@ export class Sortie {
       return;
     }
     this.kills++;
+    if(e.type==='jet')this.aircraftKills++;
+    if(e.type==='ship')this.shipKills++;
     this.combo=this.time-this.last<rules.combo?this.combo+1:1;
     this.best=max(this.best,this.combo);
     this.last=this.time;

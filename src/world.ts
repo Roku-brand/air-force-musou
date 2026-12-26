@@ -1,3 +1,4 @@
+import {apron} from './apron.js';
 import type {Vec,Aircraft} from './types.ts';
 import type {Sortie} from './sortie.ts';
 import type {Material,Texture} from 'three';
@@ -246,7 +247,8 @@ function initWorld(el:HTMLCanvasElement){
   const key=new T.DirectionalLight(0xfff1df,3.6),rim=new T.DirectionalLight(0x92caff,4.5);
   key.position.set(-4,8,3);rim.position.set(3,3,-6);
   hangar.add(mount,key,rim,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
-  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0)=>{
+  let display:ReturnType<typeof apron>|undefined;
+  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0,site=-1,light=1)=>{
     if(renderer.getContext().isContextLost())return false;
     const width=el.clientWidth,height=el.clientHeight;
     renderer.setViewport(0,0,el.width,el.height);
@@ -254,6 +256,11 @@ function initWorld(el:HTMLCanvasElement){
     if(own.parent!==mount)mount.add(own);
     own.visible=true;own.position.set(0,0,0);own.rotation.set(0,yaw,0);
     const extent=max(plane.tip[0],plane.nose,abs(plane.tail));
+    if(site>=0)display??=apron(hangar,gear,aircraftModel('falcon'));
+    display?.(site,t,yaw,extent);
+    key.intensity=3.6*light;rim.intensity=4.5*light;
+    key.color.setHex(site<0?0xfff1df:light<.55?0x8bbfff:light<1?0xffc185:0xfff1df);
+    hangar.environmentIntensity=1.26*light;
     const distance=extent*4.22*height/min(area.width,area.height*1.17);
     lens.position.set(0,distance*sin(pitch),distance*cos(pitch));
     lens.lookAt(0,0,0);
@@ -267,7 +274,7 @@ function initWorld(el:HTMLCanvasElement){
   frame.renderer=renderer;
   frame.dispose=()=>{
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<Material>(),maps=new Set<Texture>();
-    for(const object of [scene,...Object.values(fleet),...painted.values(),...Object.values(templates),...Object.values(proxies),harbor,airfield])object?.traverse(m=>{
+    for(const object of [scene,hangar,...Object.values(fleet),...painted.values(),...Object.values(templates),...Object.values(proxies),harbor,airfield])object?.traverse(m=>{
       if(!(m instanceof T.Mesh))return;
       geometries.add(m.geometry);
       for(const mat of Array.isArray(m.material)?m.material:[m.material]){

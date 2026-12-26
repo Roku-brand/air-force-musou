@@ -327,7 +327,7 @@ select{background:#112b41;color:white;border:1px solid #98bed383;padding:7px;bor
  .brand{top:30%}
 }
 /* Fixed flight line and collapsible sortie picker */
-#horizon:has(~.showcase:not([hidden])){background:url(art/coast-sky.png) center/cover}
+#horizon:has(~.showcase:not([hidden])){background:var(--sky) center/cover;filter:brightness(var(--light))}
 main.showcase{background:transparent}
 .showcase #art{display:none}
 main:before{background:linear-gradient(#03162be8,transparent 31%,transparent 61%,#031326 100%)}
@@ -375,4 +375,121 @@ main:before{background:linear-gradient(#03162be8,transparent 31%,transparent 61%
  #select #go{width:48%;height:7vh;flex-shrink:0}
  #stages #missions{grid-template-columns:1fr 1fr}
  #stages .mission{height:15vh}
+}
+/* Keep the HUD, WebGL camera and touch targets in the same safe rectangle. */
+:root{
+ --top:max(var(--manual-top,0px),env(safe-area-inset-top,0px));--left:env(safe-area-inset-left,0px);
+ --right:env(safe-area-inset-right,0px);--bottom-safe:env(safe-area-inset-bottom,0px);
+ --vh:calc(100dvh - var(--top) - var(--bottom-safe));
+ --vw:calc(100vw - var(--left) - var(--right));
+}
+#horizon,#world,#sky,#menu,#flight,#hangar,#inspection,#operations{
+ inset:var(--top) var(--right) var(--bottom-safe) var(--left);width:var(--vw);height:var(--vh)
+}
+dialog{inset:var(--top) var(--right) var(--bottom-safe) var(--left);max-height:calc(var(--vh) - 16px);max-width:calc(var(--vw) - 16px)}
+#flight.commanding #pause{top:calc(var(--top) + 10px);right:calc(var(--right) + 12px)}
+#flight #deck-action{right:15px}
+#touch{--bottom:max(5vh,10px);--inset:max(3.6vw,12px)}
+#stick{left:5.5vw}
+#touch .throttle{right:max(6px,calc(var(--inset) + var(--diam)*.404 - var(--step)*1.12 - 2.5px))}
+.lefty #stick{left:auto;right:5.5vw}
+.lefty .weapons{left:var(--inset);right:auto}
+.lefty #touch .throttle{left:calc(var(--inset) + var(--diam)*1.326 - var(--step)*1.12 - 2.5px);right:auto}
+#apron{position:absolute;inset:21% 13% 30%;cursor:grab}
+#apron:active{cursor:grabbing}
+#base-nav{pointer-events:none;grid-template-rows:repeat(3,auto);top:48%}
+#base-nav button{pointer-events:auto;height:clamp(42px,10vh,88px);border-left:2px solid #fdd67d99}
+#menu #map{grid-column:2;grid-row:1}
+#menu #staff{grid-column:2;grid-row:2}
+#menu #history{grid-column:2;grid-row:3}
+#menu header{top:3%;gap:6px}
+#menu nav{gap:6px}
+#menu nav button:not(#open-hangar):not(#help){width:42px}
+#menu #loadout{position:absolute;top:71%;left:50%;transform:translateX(-50%);font-size:clamp(11px,1vw,16px);min-height:32px;padding:.5em 1.2em;white-space:nowrap;background:#051628c9;border-bottom:2px solid var(--gold)}
+#menu .brand{top:16%}
+#menu #select{bottom:4%}
+#mods{display:flex;gap:9px;font-size:13px;align-items:center;margin-top:6px}
+#mods label{display:flex;align-items:center}
+#mods input{accent-color:var(--gold)}
+.setting{align-items:center}
+.setting input,.setting select{max-width:56%;accent-color:var(--gold)}
+.setting input[type=text]{border:1px solid #b4d6f866;background:#102b40;color:white;padding:8px;user-select:text;-webkit-user-select:text}
+.theater button:not(.secured){border-color:#e36f65}
+@media(orientation:landscape){
+ #menu #base-nav #open-hangar{position:static;transform:none;grid-row:3;grid-column:1;min-width:0}
+ #base-nav #current-plane{display:none}
+}
+@media(max-height:510px),(max-width:920px){
+ #menu #loadout{min-height:24px;font-size:10px;padding:4px 9px;top:69%}
+ #menu nav button:not(#open-hangar):not(#help){width:32px}
+ #menu #base-nav button{font-size:10px;padding:0;gap:2px;width:6em}
+ #menu #base-nav svg{height:16px}
+ #menu .brand{top:18%}
+ #mods{font-size:10px;gap:3px}
+ #air-data{max-height:56%;overflow-y:auto;touch-action:pan-y}
+ #air-info{display:none}
+ #hangar #air-name{font-size:24px}
+ #hangar #air-stats .row{padding:2px 0}
+ #hangar #air-title{font-size:12px}
+ #hangar #air-data .kicker{display:none}
+}
+@media(orientation:portrait){
+ #menu .unit{display:none}
+ #menu #base-nav{display:flex;top:28%}
+ #menu #base-nav button{min-width:0;min-height:44px;height:7vh}
+ #menu #base-nav #open-hangar{position:static;transform:none;font-size:10px;min-width:0}
+ #menu #base-nav #current-plane{display:none}
+ #menu #base-nav button{font-size:9px;white-space:normal;line-height:1.1}
+ #menu #base-nav{gap:3px}
+ #menu #loadout{top:62%;font-size:12px;min-height:34px}
+ #menu #select{bottom:2%}
+ #menu #stage-toggle{height:7%;min-height:44px}
+ #menu #go{min-height:40px}
+ #menu #career{padding:3px 5px;gap:2px 5px}
+ #menu nav{gap:3px}
+ #menu #help{width:30px}
+ #hangar #air-data{max-height:27%;top:42%}
+ #hangar #air-title{display:none}
+ #hangar #air-name{font-size:18px}
+}
+@media(max-height:390px) and (orientation:landscape){
+ #menu .brand{top:15%}
+ #menu .brand>div{display:none}
+ #menu #select{bottom:2%}
+ #select #go,#menu #stage-toggle{height:44px}
+ #select #go{width:150px}
+ #menu #loadout{top:68%}
+ #menu #select .launch{font-size:10px}
+}
+#menu #pilot{max-width:15vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menu #base-nav #open-hangar{grid-column:1;grid-row:3}
+#menu #base-nav button:hover{background:#254360}
+#menu #base-nav svg{stroke-width:1.6}
+#hangar #air-data{overscroll-behavior:contain}
+@media(orientation:landscape) and (max-height:500px){
+ #menu .brand{top:21%}
+ #menu h1{font-size:min(4vw,5.8vh)}
+ #menu .brand>div{display:none}
+ #menu header{top:2%}
+ #menu #career{margin-right:auto;margin-left:2vw}
+ #select .launch{min-width:0;flex:1}
+ #select #objective{white-space:nowrap;font-size:clamp(8px,1.36vw,12px)}
+ #menu #select #stage-toggle{padding-right:4px;gap:4px}
+}
+@media(orientation:portrait){
+ #menu #base-nav #open-hangar{order:-1}
+ #select #objective{flex:1;min-width:0}
+ #menu #stage-toggle{height:6vh}
+ #menu #loadout{top:60%}
+ #menu #select:not(:has(#command:not([hidden]))) #briefing{grid-column:1/3}
+}
+@media(orientation:portrait) and (max-width:360px){
+ #menu #base-nav button{font-size:8px}
+ #menu #select .launch{font-size:10px}
+ #menu #loadout{top:59%}
+}
+@media(orientation:landscape) and (max-width:680px){
+ #select #objective{white-space:normal;line-height:1.12}
+ #stage-photo{display:none}
+ #menu #stage-toggle{padding-left:4px}
 }

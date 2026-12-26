@@ -36,6 +36,7 @@ export class CombatAudio {
     this.voices.clear();
     this.nextGun=0;
   }
+  setVolume(level:number){this.bus.gain.value=level}
   private async play(id:Sample,{gain,pitch=1,start=0,length,pan=0}:Options){
     const epoch=this.epoch;
     const clip=await this.clips.get(id);
