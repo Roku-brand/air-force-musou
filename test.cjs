@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {Sortie,aircraft}=require('./src/sortie.ts');
+const {autoPilot}=require('./src/command.js');
 const {sub,len,clamp,aimAngle,wrap}=require('./src/math.ts');
 const idle={x:0,y:0,fine:0,thrust:0,fire:false};
 const dt=1/120;
@@ -14,6 +15,7 @@ for(const plane of aircraft)for(let level=0;level<7;level++){
   for(let frame=0;!g.result&&frame<30000;frame++){
     const p=g.player;
     if(g.returning){g.step(dt,idle);continue}
+    if(level===6){g.step(dt,autoPilot(g));continue}
     if(!target?.hp){
       target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
     }
@@ -524,3 +526,18 @@ assert.ok(channel.ships.some(e=>e.hp&&!e.ally&&e.z<1800));
 assert.ok(channel.ships.every(e=>!channel.heightAt(e.x,e.z)));
 assert.ok(channel.ships.some(e=>e.hp<e.maxHp));
 console.log('Strait crossings, fire while defending, CIWS and player interceptions passed');
+for(const side of [channel.allies,channel.entities]){
+  const hulls=side.filter(e=>e.type==='ship');
+  assert.ok(hulls.reduce((n,e)=>n+e.hp,0)>.7*hulls.reduce((n,e)=>n+e.maxHp,0));
+  assert.ok(side.some(e=>e.site==='fortress'&&e.hp<e.maxHp));
+  assert.ok(side.some(e=>e.site==='battery'&&e.hp<e.maxHp));
+  const front=hulls.filter(e=>e.screen),rear=hulls.filter(e=>e.commandShip);
+  const position=group=>group.reduce((n,e)=>n+e.z*(e.ally?1:-1),0)/group.length;
+  assert.ok(position(front)>position(rear)+500);
+}
+const orders=new Sortie(6);
+orders.focus=orders.entities.find(e=>e.site==='fortress');
+const pair=orders.ships.filter(o=>o.ally&&o.screen).slice(0,2);
+for(const e of pair){e.salvo=0;navalActions(orders,e,0,dt)}
+assert.equal(orders.shots.filter(s=>s.target===orders.focus).length,1);
+console.log('Fleet spacing, shore strikes, coordinated salvos and opening attrition passed');

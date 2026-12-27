@@ -10,7 +10,7 @@ export interface Unit extends Vec {
   type:'jet'|'ship'|'sam'|'hq';name:string;hp:number;maxHp:number;primary:boolean;ally?:boolean;required?:boolean;
   cd:number;hit:number;r:number;yaw:number;pitch?:number;speed?:number;salvo?:number;volley?:number;bank?:number;breakUntil?:number;velocity?:Vec;escapeYaw?:number;tracking?:number;
   site?:'battery'|'magazine'|'fortress'|'hangar'|'warehouse';
-  helm?:number;origin?:Vec;course?:number;lane?:number;heading?:number;cruise?:number;
+  screen?:boolean;commandShip?:boolean;nextStrike?:number;helm?:number;origin?:Vec;course?:number;lane?:number;heading?:number;cruise?:number;
   scan?:number;dodge?:number;gunReady?:number;defending?:Shot;
   moored?:boolean;damagedAt?:number;nextLaunch?:number;lastLaunch?:number;launchTime?:number;
   gunWait?:number;rounds?:number;gunTarget?:Target;tracked?:Target;turnRate?:number;

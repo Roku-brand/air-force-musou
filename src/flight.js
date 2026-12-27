@@ -211,8 +211,14 @@ function start(i,command=false,demo=null){
   $('chart').onclick=e=>{
     const rect=$('chart').getBoundingClientRect(),scale=Math.min((rect.width-42)/4200,(rect.height-65)/4950);
     const x=(e.clientX-rect.left-rect.width/2)/scale,z=1570-(e.clientY-rect.top-rect.height/2)/scale;
-    const obj=game.objectives.find(o=>o.hp&&Math.hypot(o.x-x,o.z-z)*scale<16);
+    let obj=null,nearest=16;
+    for(const o of game.entities){
+      if(!o.hp||o.type==='jet')continue;
+      const distance=Math.hypot(o.x-x,o.z-z)*scale;
+      if(distance<nearest){nearest=distance;obj=o}
+    }
     game.route=obj?[]:[{x,y:350,z}];game.priority=game.focus=obj||null;
+    game.extendUntil=0;
   };
   $('watch').onclick=()=>{
     const jets=game.allies.filter(o=>o.hp&&o.type==='jet');

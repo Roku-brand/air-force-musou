@@ -74,7 +74,7 @@ function guard(g:Sortie,e:Unit,i:number){
   if(nearest>440)return;
   if(e.defending!==threat&&g.time<(e.gunReady??0))return;
   if(e.defending!==threat){
-    e.defending=threat;e.rounds=4;e.gunReady=g.time+7+i%4;
+    e.defending=threat;e.rounds=4;e.gunReady=g.time+10+i%4;
     g.sound('shipGun',1,e);
   }
   const mount=add(e,forward(e.yaw),e.primary?85:52);
@@ -106,6 +106,37 @@ function clearWater(g:Sortie,e:Unit,x:number,z:number,yaw:number){
   return true;
 }
 
+// Hold a moving station. The advance line passes through the channel;
+// the rear line stays between the carrier and the fighting.
+function station(g:Sortie,e:Unit,dir:number){
+  const base=e.ally?g.carrier:g.enemyCarrier;
+  if(!base?.hp)return;
+  const escort=e.ally&&g.fleetOrder==='母艦護衛';
+  const strait=g.level===6;
+  const advance=strait&&e.screen&&!escort;
+  const start=e.origin!;
+  const lane=e.lane??start.x;
+  const x=lane+dir*(strait?96:48);
+  const offset=strait?Math.abs(lane)/435:Math.abs(lane-base.x)/500;
+  const depth=strait?(escort?(e.screen?1250:660):1320)-offset*115:780-offset*225;
+  const z=advance?1800+dir*(min(930,g.time*24-475)-offset*72):
+    base.z+dir*(escort?depth*.78:depth);
+  const rate=advance?(g.time<59?24:0):carrierSpeed(g.level,g.time);
+  const error=(z-e.z)*dir;
+  if(escort&&error< -160)return {speed:16,heading:aimAngle(e,vec(x,0,z))};
+  // Reduce way near the assigned station instead of circling the flagship.
+  const speed=clamp(rate+error*.066,0,advance?26:17);
+  const heading=aimAngle(e,vec(x,0,e.z+dir*max(170,speed*15)));
+  // Once on station, patrol across the screen instead of stopping dead.
+  if(rate===0&&error<145){
+    const phase=(g.time-(advance?59:g.level===3?54:g.level===5?90:110))*.052;
+    const sweep=sin(phase)*dir;
+    const point=vec(x+175*sweep,0,z+dir*88*cos(phase));
+    return {speed:clamp(hypot(point.x-e.x,point.z-e.z)*.095,4,12),heading:aimAngle(e,point)};
+  }
+  return {speed,heading};
+}
+
 function navigate(g:Sortie,e:Unit,i:number,dt:number){
   if(e.moored)return;
   if(e.primary&&g.carrier){
@@ -127,7 +158,10 @@ function navigate(g:Sortie,e:Unit,i:number,dt:number){
     const lane=e.lane??e.origin.x;
     const targetX=lane+sign*(strait?92:75)+sin(g.time*.13+i*2.2)*55;
     let heading=aimAngle(e,vec(targetX,0,e.z+sign*280));
-    if((e.dodge??0)>g.time)heading+=i%2?.51:-.51;
+    const slot=station(g,e,dir);
+    if(slot)heading=slot.heading;
+    const dodging=(e.dodge??0)>g.time;
+    if(dodging)heading+=i%2?.51:-.51;
     const ahead=add(e,forward(e.yaw),180);
     if(g.heightAt(ahead.x,ahead.z)>0||g.heightAt(ahead.x+52,ahead.z)>0||g.heightAt(ahead.x-52,ahead.z)>0){
       // Commit to the turn until clear of the headland instead of
@@ -139,23 +173,26 @@ function navigate(g:Sortie,e:Unit,i:number,dt:number){
     if(e.escapeYaw!==undefined&&g.time<(e.breakUntil??0)){
       heading=e.escapeYaw;
     }
-    let brake=false;
+    let brake=false,avoiding=false,closest=Infinity;
     for(const other of g.ships){
       if(other===e||!other.hp)continue;
       const gap=hypot(other.x-e.x,other.z-e.z);
-      if(gap>(other.primary?360:295))continue;
+      if(gap>closest||gap>(other.primary?405:340))continue;
       const bearing=wrap(aimAngle(e,other)-e.yaw);
       if(abs(bearing)>(other.primary&&gap<170?1.65:1.16))continue;
-      heading=e.yaw+(bearing>.02?-1:1)*.92;
-      brake=gap<220;
+      closest=gap;avoiding=true;
+      // Both give way to starboard in a head-on encounter.
+      const headOn=abs(bearing)<.32&&cos(other.yaw-e.yaw)<-.7;
+      heading=e.yaw+(headOn||bearing<0?1:-1)*.78;
+      brake=gap<245;
     }
     e.heading=heading;
-    e.cruise=brake?5:strait?21+i%6:12+i%4;
+    e.cruise=brake?4:avoiding||dodging||g.time<(e.breakUntil??0)?12:slot?.speed??(strait?19:12+i%4);
   }
   const turn=wrap((e.heading??e.yaw)-e.yaw);
   const yaw=e.yaw+clamp(turn,-.17*dt,.17*dt);
   const speed=(e.cruise??12)*max(.35,cos(turn))*(e.hp<e.maxHp*.35?.66:1);
-  e.speed=(e.speed??speed)+(speed-(e.speed??speed))*dt*1.8;
+  e.speed=(e.speed??speed)+(speed-(e.speed??speed))*dt*.42;
   const v=add(vec(),forward(yaw),e.speed);
   const bow=add(e,forward(yaw),e.primary?160:112);
   const x=e.x+v.x*dt,z=e.z+v.z*dt;
@@ -175,31 +212,43 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
     guard(g,e,i);
   }
   if(!g.carrier||e.moored)return;
-  e.salvo=(e.salvo??(coastal?10+i%4*3:3+i%4*1.45))-dt;
+  e.salvo=(e.salvo??(coastal?13+i%4*4:4+i%4*1.6))-dt;
   if(e.salvo>0)return;
-  const fleet=g.ships.filter(o=>o.hp&&!!o.ally!==!!e.ally);
-  const flagship=e.ally?g.enemyCarrier:g.carrier;
-  const escorts=fleet.filter(o=>!o.primary);
   const n=e.volley??0;
-  let target:Unit|undefined;
-  if(g.level===6){
-    const active=escorts.length?escorts:fleet;
-    const nearby=active.filter(o=>len(sub(o,e))<4000).sort((a,b)=>len(sub(a,e))-len(sub(b,e)));
-    if(nearby.length)target=nearby[(i+n)%min(5,nearby.length)];
-  }else if(g.level===5)target=escorts.length?escorts[(i+n)%escorts.length]:flagship;
-  else target=n%2===1&&flagship?.hp?flagship:fleet[i%fleet.length];
-  if(e.ally&&g.fleetOrder==='集中攻撃')target=g.objectives.find(o=>o.hp&&o.type==='ship')??target;
-  if(e.ally&&g.fleetOrder==='母艦護衛'){
-    const base=g.carrier;
-    target=fleet.sort((a,b)=>len(sub(a,base))-len(sub(b,base)))[0];
+  const opponents=e.ally?g.entities:g.allies;
+  const base=e.ally?g.carrier:g.enemyCarrier;
+  const guardBase=e.ally&&g.fleetOrder==='母艦護衛'&&base?.hp;
+  const focus=e.ally?g.focus:null;
+  const order=e.ally&&g.fleetOrder==='集中攻撃';
+  // Rotate fire missions between the sea and the coast. Keep a shared
+  // target clock so nearby ships don't all expend a salvo on one contact.
+  const shoreTurn=!coastal&&!guardBase&&(i+n)%3===0;
+  let target:Unit|undefined,best=Infinity;
+  for(const o of opponents){
+    if(!o.hp||o.type==='jet'||(coastal&&o.type!=='ship'))continue;
+    const land=o.type!=='ship';
+    const explicit=focus===o;
+    if(land&&!explicit&&o.site!=='fortress'&&o.site!=='battery'&&o.type!=='sam')continue;
+    if((o.nextStrike??0)>g.time)continue;
+    const range=len(sub(o,e));
+    if(range>3950||range<210)continue;
+    let score=guardBase?len(sub(o,base!)):range;
+    if(shoreTurn!==land)score+=4400;
+    if(land&&o.type==='sam'&&!o.site)score+=840;
+    if(o.primary&&!guardBase)score+=n%3===1?-1550:950;
+    if(o.commandShip&&n%3===2)score-=1400;
+    if(order&&g.objectives.includes(o))score-=6000;
+    if(explicit)score-=12000;
+    if(score<best){best=score;target=o}
   }
-  if(e.ally&&g.focus?.hp&&g.focus.type==='ship')target=g.focus;
-  if(target?.hp){
-    g.sound('salvo',1,e);
-    const pos=vec(e.x,e.y+18,e.z);
-    g.shots.push({pos,dir:norm(sub(target,pos)),kind:'naval',ally:!!e.ally,
-      target,speed:205,life:22,smoke:0});
-  }
+  if(!target){e.salvo=1.5+i%4*.4;return}
+  target.nextStrike=g.time+(target===focus||order?3:coastal?6:4.5);
+  g.sound('salvo',1,e);
+  const pos=vec(e.x,e.y+18,e.z);
+  const direction=sub(target,pos);
+  if(target.type!=='ship')direction.y+=min(260,len(direction)*.26);
+  g.shots.push({pos,dir:norm(direction),kind:'naval',ally:!!e.ally,
+    target,speed:205,life:22,smoke:0});
   e.volley=n+1;
-  e.salvo=(coastal?(g.level===6?13:25):g.level===6?9:11)+i%3;
+  e.salvo=(coastal?29:e.primary?32:g.level===6?17:16)+(i+n)%5;
 }

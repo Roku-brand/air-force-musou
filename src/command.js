@@ -22,10 +22,16 @@ export function autoPilot(g){
     g.priority=g.objectives.filter(o=>o.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
   }
   const target=g.priority;
+  if(!target)return {x:0,y:0,thrust:0,fine:0};
   const r=len(sub(target,p));
   const floor=r>1600||!g.visible(p,target)?(g.level===3?135:290):90;
   const pitch=g.clearance<90||g.warning>0?.28:clamp((Math.max(floor,target.y+35)-p.y)/Math.max(380,r),-.36,.45);
   const stick=v=>Math.sign(v)*(.105+.895*Math.abs(clamp(v,-1,1))**(1/1.54));
+  // A tight orbit inside the turning circle never restores the sight line.
+  if(g.level===6&&target.primary&&r<360&&g.time>=(g.extendUntil??0))
+    g.extendUntil=g.time+7;
+  if(g.time<g.extendUntil)
+    return {x:0,y:stick((.12-p.pitch)*2-g.pitchRate*.6),thrust:1,fine:0,fire:false};
   const weave=g.plane.id!=='zero'?0:g.level===3?-.4*Math.cos(g.time*1.5):0;
   return {
     x:stick(weave+wrap(aimAngle(p,target)-p.yaw)*2.5-g.turn*.55),

@@ -68,6 +68,7 @@ export class Sortie {
   precision=false;
   flareCooldown=0;flareActive=0;flarePressed=false;
   decoys:(Vec & {v:Vec;hp:number;life:number})[]=[];
+  gunReady=new WeakMap<Target,number>();
   missileReady=new WeakMap<Target,number>();
   lockedBy:Unit[]=[];nextThreat=0;
   scanAt=0;clearance=Infinity;stall=0;
@@ -318,7 +319,7 @@ export class Sortie {
     const spacing=435+max(0,-closing)*230;
     const breaking=dist<spacing||e.hit>.19||this.shots.some(s=>s.target===e&&len(sub(s.pos,e))<310);
     if(breaking&&this.time>(e.breakUntil||0)+.75){
-      e.breakUntil=this.time+3.5+i%3*.6;
+      e.breakUntil=this.time+(target===this.player?3.5:5.4)+i%3*.6;
       e.escapeYaw=dist<spacing?aimAngle(e,target)+side*1.98:e.yaw+side*(.86+i%3*.32);
     }
     if(e.ally){
@@ -368,9 +369,9 @@ export class Sortie {
     if(target===p&&e.tracking>.22)this.lockedBy.push(e);
     if(e.tracking>=1.45&&e.cd<=0){
       this.launch(e,target,'airMissile',!!e.ally);
-      this.missileReady.set(target,this.time+2.8);
+      this.missileReady.set(target,this.time+(target===p?3.8:6));
       this.sound('launch',1,e);
-      e.tracking=0;e.cd=10+i%4;e.gunWait=1.1;
+      e.tracking=0;e.cd=15+i%4;e.gunWait=1.1;
       return;
     }
     e.gunWait=(e.gunWait??1.4+i%3*.24)-dt;
@@ -380,13 +381,15 @@ export class Sortie {
     }
     if(e.gunWait>0)return;
     if(!e.rounds||e.gunTarget!==target){
+      if(this.time<(this.gunReady.get(target)??0))return;
+      this.gunReady.set(target,this.time+3.5);
       e.rounds=5;e.gunTarget=target;
       this.sound('airGun',1,e);
     }
     const lead=add(target,forward(target.yaw??0,target.pitch),(target.speed||0)*dist/920);
     this.launch(e,lead,'gun',!!e.ally);
     e.rounds--;
-    e.gunWait=e.rounds>0 ? .075 : 2.6+i%3*.35;
+    e.gunWait=e.rounds>0 ? .075 : 4.6+i%3*.45;
   }
   squadron(dt:number){
     this.lockedBy.length=0;
@@ -420,10 +423,6 @@ export class Sortie {
           const ship=this.objectives.find(o=>o.hp&&o.type==='ship');
           if(ship){
             target=ship;dist=len(sub(ship,e));
-            if(e.cd<=0&&dist<1250&&dist>300){
-              this.launch(e,ship,'airMissile',true);
-              e.cd=9;
-            }
           }
         }
       }
@@ -431,9 +430,6 @@ export class Sortie {
         target=add(this.waypoint,forward(i*2.4),190);dist=Infinity;
       }else if(e.type==='jet'&&e.ally&&this.focus?.hp){
         target=this.focus;dist=len(sub(target,e));
-        if(this.focus.type!=='jet'&&e.cd<=0&&dist<1250&&dist>300){
-          this.launch(e,target,'airMissile',true);e.cd=9;
-        }
       }
       if(!target){
         if(!e.ally||e.type!=='jet')continue;
@@ -443,17 +439,29 @@ export class Sortie {
       }
       if(e.type==='jet'){
         this.maneuver(e,i,target,dist,dt);
-        if(!('type' in target&&target.type==='ship'))this.engage(e,i,target,dist,dt);
+        if('type' in target&&target.type!=='jet'){
+          if(e.cd<=0&&dist<1250&&dist>300&&this.time>=(this.missileReady.get(target)??0)
+            &&dot(norm(sub(target,e)),forward(e.yaw,e.pitch))>.76&&this.visible(e,target)){
+            this.launch(e,target,'airMissile',true);
+            this.sound('launch',1,e);
+            this.missileReady.set(target,this.time+4);
+            e.cd=15+i%4;
+          }
+        }else this.engage(e,i,target,dist,dt);
         continue;
       }
       const signature=target===p?this.plane.signature||1:1;
       if(e.cd>0||dist>1350*signature||dist<130)continue;
-      if(ship&&dist>960)continue;
-      e.cd=(ship?10:7)+(i%4)*1.3;
+      if(ship&&(dist>960||dot(sub(target,e),forward(target.yaw??0,target.pitch))>dist*.45))continue;
+      if(ship&&this.time<(this.gunReady.get(target)??0))continue;
+      if(this.time<(this.missileReady.get(target)??0)||!this.visible(e,target))continue;
+      e.cd=(ship?15:13)+(i%4)*1.5;
+      this.missileReady.set(target,this.time+(ship?1.6:5));
       if(e.type==='sam'){
         this.launch(e,target,'sam',!!e.ally);this.sound('launch',1,e);
         if(target===p)this.sound('alert');
       }else{
+        this.gunReady.set(target,this.time+4);
         this.sound('shipGun',1,e);
         const lead=add(target,forward(target.yaw??0,target.pitch),dist/920*(target.speed||110));
         this.launch(e,lead,'gun',!!e.ally);
@@ -501,6 +509,10 @@ export class Sortie {
       const missile=s.kind!=='gun'&&s.kind!=='cannon';
       if(missile&&s.target?.hp){
         let goal:Vec=s.target;
+        if(s.kind==='naval'&&'type' in s.target&&s.target.type!=='ship'){
+          const distance=hypot(goal.x-old.x,goal.z-old.z);
+          goal=vec(goal.x,goal.y+3+min(260,distance*.26),goal.z);
+        }
         if(mine&&'velocity' in s.target){
           const v=(s.target as Unit).velocity;
           if(v){

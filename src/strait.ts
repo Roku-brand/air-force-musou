@@ -19,8 +19,10 @@ export function straitFleet(spawn:Spawn,ally:boolean){
     const e=spawn('ship',side+name+' '+(i+1).toString().padStart(2,'0'),x,12,z,command?6:5);
     e.required=command&&!ally;
     e.lane=(lane-2.5)*435;
-    e.speed=front?26:22;
-    e.salvo=1.25+i*.52;
+    e.screen=front;
+    e.commandShip=command;
+    e.speed=front?24:14;
+    e.salvo=2.5+i*1.16;
   }
   // Both banks have four interconnected, independently destructible batteries.
   const bank=ally?-1:1;
