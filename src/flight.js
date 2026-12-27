@@ -1,6 +1,6 @@
 import {layout} from './options.js';
 import {createStation} from './station.js';
-import {config,plan,stock,loadout,owned,refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
+import {config,plan,stock,allocate,capacity,loadout,owned,refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
 import {orders,autoPilot,chart} from './command.js';
 import {CombatAudio} from './combatAudio.ts';
 import {warmup,preparePreview} from './assets.ts';
@@ -279,17 +279,56 @@ const bay=$('hangar'),table=$('turntable');
 let shoppingDraft=null;
 let spin=-2.42,tilt=.51,grab=null,zoom=1;
 function modifications(){
-  const quantity=id=>clamp(Math.floor(+$(id).value)||0,0,+$(id).max);
-  return {paint:+$('paint').value,ammo:quantity('ammo'),bullets:quantity('bullets')};
+  return {...loadout(aircraft[candidate].id),paint:+$('paint').value};
 }
 function fillMod(m){
   $('paint').value=m.paint;
-  for(const [id,total,limit] of [['ammo',stock.missiles,26],['bullets',stock.bullets,1200]]){
-    const max=Math.min(total,limit);
-    $(id).max=max;$(id).value=Math.min(m[id],max);
-    $(id+'-stock').textContent='/ '+max+' 発';
-    $(id).onchange=()=>$(id).value=modifications()[id];
+  renderAmmo();
+}
+const armament=[['ammo','ミサイル','missiles',1],['bullets','機関銃弾','bullets',20]];
+function renderAmmo(){
+  const id=aircraft[candidate].id,m=loadout(id);
+  for(const [key,,pool,step] of armament){
+    const value=m[key],limit=capacity[id][key],max=Math.min(limit,value+stock[pool]);
+    $('stock-'+pool).textContent=stock[pool].toLocaleString('ja-JP')+'発';
+    $(key+'-limit').textContent='最大 '+limit.toLocaleString('ja-JP')+'発';
+    const slider=$(key);
+    slider.setAttribute('aria-valuemax',max);
+    slider.setAttribute('aria-valuenow',value);
+    slider.setAttribute('aria-valuetext',value+'発');
+    const [prev,next]=slider.parentNode.querySelectorAll('button');
+    prev.disabled=!value;next.disabled=value===max;
+    slider.children[0].textContent=value?Math.max(0,value-step):'';
+    slider.children[1].textContent=value;
+    slider.children[2].textContent=value<max?Math.min(max,value+step):'';
   }
+}
+for(const [key,title,pool,step] of armament){
+  const row=$(key+'-row');
+  row.innerHTML='<div class="ammo-caption">'+title+'<small id="'+key+'-limit"></small></div>'+
+    '<div class="carousel"><button aria-label="'+title+'を減らす">‹</button><div id="'+key+'" tabindex="0" role="slider" aria-label="'+title+'" aria-valuemin="0"><small></small><b></b><small></small></div><button aria-label="'+title+'を増やす">›</button></div>';
+  const slider=$(key);
+  const change=steps=>{
+    const id=aircraft[candidate].id,now=loadout(id)[key];
+    const next=clamp(now+step*steps,0,Math.min(capacity[id][key],now+stock[pool]));
+    if(next===now||!allocate(id,key,next))return;
+    renderAmmo();uiCue('switch');
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+      slider.animate([{transform:'translateX('+(steps>0?12:-12)+'px)'},{transform:'none'}],{duration:125});
+  };
+  const [left,right]=row.querySelectorAll('button');
+  left.onclick=()=>change(-1);right.onclick=()=>change(1);
+  let origin;
+  slider.onpointerdown=e=>{slider.setPointerCapture(e.pointerId);origin=e.clientX};
+  slider.onpointermove=e=>{
+    if(!slider.hasPointerCapture(e.pointerId))return;
+    const steps=Math.trunc((origin-e.clientX)/22);
+    if(steps){change(steps);origin-=22*steps}
+  };
+  slider.onkeydown=e=>{
+    const steps={ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key];
+    if(steps){e.stopPropagation();e.preventDefault();change(steps)}
+  };
 }
 function updateChoice(){
   $('current-plane').textContent=chosen.name;
@@ -300,7 +339,7 @@ function browse(i){
   const plane=aircraft[candidate];
   $('air-data').scrollTop=0;fillMod(loadout(plane.id));
   $('air-name').textContent=plane.name;
-  $('air-title').textContent=owned(plane.id)?'本番搭載':'練習専用';
+  $('air-title').textContent=owned(plane.id)?'保有機':'練習専用';
   [...$('roster').children].forEach((button,j)=>button.setAttribute('aria-pressed',j===candidate));
   spin=plane.id==='b2'?-2.91:-2.32;tilt=plane.id==='b2'?.72:.45;zoom=plane.id==='b2'?1.37:1.12;
 
@@ -308,7 +347,7 @@ function browse(i){
 }
 aircraft.forEach((plane,i)=>{
   const button=document.createElement('button');
-  button.innerHTML='<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="'+plane.shape+'"/></svg>'+plane.name;
+  button.innerHTML='<svg aria-hidden="true" viewBox="-50 -50 100 100"><path d="'+plane.shape+'"/></svg>'+plane.name+'<small>'+capacity[plane.id].ammo+' / '+capacity[plane.id].bullets+'</small>';
   if(renderWorld){
     button.onpointerenter=button.onfocus=()=>preparePreview(plane.id);
   }
@@ -359,7 +398,7 @@ function showcase(now){
   previous=now;
   const hour=new Date().getHours();
   const time=config.time||(hour<5||hour>=19?4:hour<9?1:hour<16?2:3);
-  const light=[1,.98,1.13,.87,.56][time];
+  const light=[1.15,1.12,1.24,1.06,.86][time];
   const sky=$('horizon');
   if(sky.dataset.time!==String(time)||sky.dataset.site!==String(config.site)){
     sky.dataset.site=config.site;
@@ -404,8 +443,8 @@ $('resupply').onclick=()=>{
 };
 $('choose').onclick=()=>{
   chosen=aircraft[candidate];
-  const {paint,ammo,bullets}=modifications();
-  Object.assign(kit(chosen.id),{paint,loaded:ammo,bullets});
+  const {paint}=modifications();
+  kit(chosen.id).paint=paint;
   refresh();
   updateChoice();updateLoadout();
   try{localStorage.setItem('sky.plane',chosen.id)}catch{}
@@ -566,6 +605,34 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.code));
 function suspend(){if(mode==='play')pause()}
 window.addEventListener('blur',suspend);
+// Browsers that reserve orientation lock for fullscreen still get a landscape-only play area.
+const portraitPhone=matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 767px)');
+const rotatePhone=$('rotate-phone');
+const lockLandscape=async()=>{
+  if(!screen.orientation?.lock)return;
+  try{await screen.orientation.lock('landscape')}catch{}
+};
+function checkOrientation(){
+  if(portraitPhone.matches){
+    suspend();
+    if(!rotatePhone.open)rotatePhone.showModal();
+    $('rotate-start').hidden=!document.fullscreenEnabled||!screen.orientation?.lock;
+  }else if(rotatePhone.open)rotatePhone.close();
+}
+rotatePhone.oncancel=e=>e.preventDefault();
+$('rotate-start').onclick=async()=>{
+  try{
+    if(!document.fullscreenElement)await document.documentElement.requestFullscreen();
+    await lockLandscape();
+  }catch{}
+  if(portraitPhone.matches)rotatePhone.querySelector('p').textContent='端末の回転ロックを解除し、横向きにしてください。';
+};
+if(matchMedia('(pointer: coarse)').matches){
+  portraitPhone.addEventListener('change',checkOrientation);
+  checkOrientation();
+  lockLandscape();
+  document.addEventListener('pointerdown',lockLandscape,{once:true});
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();mix()});
 function fitViewport(){resize();if(!flight.hidden){layout(config);measureHud()}if(!menu.hidden)showAircraft()}
 window.addEventListener('resize',fitViewport);

@@ -8,7 +8,7 @@ const future=[
   ['XF-09','白鷺','M0 3L12 32 39 60 38 68 8 57 4 73 -4 73 -8 57 -38 68 -39 60 -12 32Z'],
   ['X-12','雷光','M0 0L6 31 21 21 20 31 12 40 39 67 10 60 0 76 -10 60 -39 67 -12 40 -20 31 -21 21 -6 31Z']
 ];
-const price=n=>n.toLocaleString('ja-JP')+' CR';
+const price=n=>n.toLocaleString('ja-JP')+'円';
 export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}){
   function shop(){
     facility('ショップ','<div class="shop-index"><button id="fighters-link"><small>01</small><img alt="" src="art/f35.webp"><b>戦闘機　›</b><span>保有 '+a.owned.length+' / '+aircraft.length+' 機</span></button>'+
@@ -50,8 +50,8 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}
     });
   }
   function cheats(holder,editor){
-    holder.innerHTML='<h3>プレビュー版</h3><label class="row">チート開放<input id="cheat" type="checkbox"></label><p>変更はこの端末のセーブデータに反映されます。</p>';
-    editor.innerHTML='<label class="row">資金（CR）<input id="balance" type="number" inputmode="numeric" min="0" max="999999999"></label><label class="row">階級<select id="grade"></select></label><button id="apply-preview" class="primary">変更を保存</button><span id="saved" role="status"></span>';
+    holder.innerHTML='<h3>プレビュー版</h3><label class="row">チート解放<input id="cheat" type="checkbox"></label><p>変更はこの端末のセーブデータに反映されます。</p>';
+    editor.innerHTML='<label class="row">資金（円）<input id="balance" type="number" inputmode="numeric" min="0" max="999999999"></label><label class="row">階級<select id="grade"></select></label><button id="apply-preview" class="primary">変更を保存</button><span id="saved" role="status"></span>';
     ranks.forEach((name,i)=>$('grade').add(new Option(name,i)));
     const toggle=$('cheat');toggle.checked=!!a.cheats;
     const draw=()=>{editor.hidden=!toggle.checked;$('balance').value=a.cash;$('grade').value=rank();$('saved').textContent=''};

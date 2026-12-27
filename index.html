@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="flight.css?v=19">
-<link rel="stylesheet" href="daylight.css?v=23">
+<link rel="stylesheet" href="daylight.css?v=24">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -32,7 +33,7 @@
 </div>
 <header>
 <div class="unit"><svg viewBox="0 0 72 40" aria-hidden="true"><path d="M0 3h25l11 12L47 3h25l-7 7H50L36 26 22 10H7zm11 11h10l15 17 15-17h10L36 40zM31 2h10l-5 8z"/></svg><span id="pilot"></span></div>
-<button id="career"><span id="rank"></span><progress id="progress" max="500"></progress><b id="money"></b></button><nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>整備工場 <b id="current-plane"></b></button><button id="notice" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zm6 3h4M12 1v2"/></svg></button><button id="settings" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
+<b id="money"></b><button id="career"><span id="rank"></span><span id="post"></span><progress id="progress" max="500"></progress></button><nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>整備工場 <b id="current-plane"></b></button><button id="notice" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zm6 3h4M12 1v2"/></svg></button><button id="settings" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
 </header>
 <div class="brand"><h1>空軍無双</h1><div><i></i>SKY DOMINION<i></i></div></div>
 <div id="apron" aria-label="ドラッグで機体を回転"></div>
@@ -52,16 +53,15 @@
 </main>
 <section id="station" hidden aria-labelledby="page-title">
   <div class="station-bar">
-    <button id="page-back" aria-label="前のページへ">‹ 戻る</button>
-    <button id="base-home">ホーム</button>
-    <b id="bar-title"></b><button id="base-profile"></button>
+    <button id="page-back" aria-label="一つ上に戻る">‹ 戻る</button>
+    <b id="bar-title"></b><div id="inventory" aria-live="polite"><span>ミサイル <b id="stock-missiles"></b></span><span>機関銃弾 <b id="stock-bullets"></b></span></div><button id="base-profile"></button>
     <button id="base-audio" aria-label="音声切替"><svg><use href="#audio"/></svg></button>
   </div>
   <div id="directory" aria-label="基地内の移動"></div>
   <div id="page-scroll">
     <article id="page">
       <div class="page-heading"><div><small id="section-code"></small><h2 id="page-title" tabindex="-1"></h2></div><span id="page-context"></span></div>
-      <section id="stages" hidden><div id="missions"></div><button id="close-stages">戻る</button></section>
+      <section id="stages" hidden><div id="missions"></div></section>
       <div id="page-content"></div>
     </article>
   </div>
@@ -70,13 +70,13 @@
   <div id="air-data">
     <h2 id="air-name"></h2><span id="air-title"></span>
     <label>カラーリング<select id="paint"><option value="0">標準</option><option value="1">洋上ブルー</option><option value="2">サンド</option></select></label>
-    <label>ミサイル<input id="ammo" type="number" inputmode="numeric" step="1" min="0"><small id="ammo-stock"></small></label>
-    <label>機関銃弾<input id="bullets" type="number" inputmode="numeric" step="1" min="0"><small id="bullets-stock"></small></label>
-    <button id="resupply">弾薬を購入　›</button><button id="test-flight">試験飛行</button>
+    <div id="ammo-row"></div>
+    <div id="bullets-row"></div>
+    <button id="resupply">弾薬を購入　›</button>
   </div>
   <div id="hangar-bottom">
     <div id="roster"></div>
-    <button class="primary" id="choose">選択・保存<svg><use href="#arrow"/></svg></button>
+    <div class="bay-actions"><button class="primary" id="choose">選択・保存</button><button id="test-flight">試験飛行</button></div>
   </div>
 </div></section>
 <div id="flight" hidden>
@@ -117,6 +117,7 @@
 </section>
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button><button id="take-control" hidden>自機を操縦</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=23"></script>
+<dialog id="rotate-phone"><svg viewBox="0 0 100 80" width="100" fill="none" stroke="currentColor" stroke-width="3"><rect x="8" y="13" width="84" height="54" rx="8"/><path d="M82 31v18M23 41h49m-12-12 12 12-12 12"/></svg><h2>横向きでプレイ</h2><p>スマホを横にしてください。</p><button class="primary" id="rotate-start">全画面で横向きにする</button></dialog>
+<script src="dist/sky.js?v=24"></script>
 </body>
 </html>

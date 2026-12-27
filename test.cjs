@@ -622,16 +622,26 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
 {
   const base=require('./src/base.js');
   Object.assign(base.stock,{missiles:4,bullets:200});
-  Object.assign(base.kit('falcon'),{paint:1,loaded:2,bullets:8,wing:true,part:3});
+  Object.assign(base.kit('falcon'),{paint:1,wing:true,part:3});
+  assert.equal(base.role('二等兵'),'第一機動隊員');
+  assert.equal(base.role('中尉'),'第一機動隊副隊長');
+  assert.equal(base.role('少将'),'空軍司令部参謀長');
+  assert.ok(base.allocate('falcon','ammo',3));
+  assert.ok(!base.allocate('f35','ammo',2));
+  assert.ok(base.allocate('falcon','ammo',2));
+  assert.ok(base.allocate('falcon','bullets',8));
+  assert.ok(!base.allocate('falcon','bullets',-1));
+  assert.deepEqual(base.stock,{missiles:2,bullets:192});
   const practice=new Sortie(0);
   base.equip(practice);
   assert.equal(practice.plane.hp,aircraft[0].hp);
   assert.equal(practice.player.ammo,20);
   assert.equal(practice.paint,1);
-  assert.deepEqual(base.stock,{missiles:4,bullets:200});
+  assert.deepEqual(base.stock,{missiles:2,bullets:192});
   const live=new Sortie(0);
   assert.equal(base.equip(live,undefined,true),true);
   assert.equal(base.issue(live),false);
+  assert.equal(base.loadout('falcon').ammo,0);
   assert.deepEqual(base.stock,{missiles:2,bullets:192});
   for(let i=0;i<480;i++)live.step(dt,{...idle,gun:true,fire:true});
   assert.deepEqual(live.rounds,[8,2]);

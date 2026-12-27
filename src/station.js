@@ -7,13 +7,20 @@ const sections={
 };
 export function createStation({transition,mode,home,uiCue,selected,mission,plane,planeIndex,toggleAudio}){
   const station=$('station'),buttons=new Map();
-  let routes;
+  let routes,current;
+  const parents={product:'fighters',fighters:'shop',gear:'shop',briefing:'stages',command:'stages'};
   const active=()=>['station','hangar'].includes(mode());
   function visit(key,n=key==='hangar'||key==='gear'?planeIndex():selected(),restore=false){
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=mission.length)return;
     const hash='#base/'+key+'/'+n;
-    if(!restore&&location.hash!==hash){
-      history.pushState({base:true,depth:(history.state?.depth||0)+1},'',hash);
+    const parent=restore?history.state?.parent??parents[key]:
+      key==='gear'&&mode()==='hangar'?'hangar':
+      key==='briefing'&&active()&&['map','history','notice'].includes(current?.key)?current.key:parents[key];
+    current={key,n,parent};
+    if(!restore){
+      // One browser entry for the whole base, even when switching tabs.
+      const method=location.hash.startsWith('#base/')?'replaceState':'pushState';
+      history[method]({base:true,parent},'',hash);
     }
     transition(key==='hangar'?'hangar':'station');
     uiCue('open');
@@ -35,14 +42,14 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     buttons.get(key)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function back(){
-    if(history.state?.base&&history.state.depth)history.back();
+    if(current?.parent)visit(current.parent,current.n);
     else home();
   }
   function restore(){
     if(!active()&&mode()!=='menu')return;
     const match=location.hash.match(/^#base\/([a-z]+)\/(\d+)$/);
     if(match)visit(match[1],Number(match[2]),true);
-    else if(active())home();
+    else if(active())back();
   }
   function leave(){
     if(location.hash.startsWith('#base/'))history.replaceState(null,'',location.href.split('#')[0]);
@@ -58,10 +65,9 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
         buttons.set(id,button);$('directory').append(button);
       }
     }
-    $('base-home').onclick=home;
     $('base-profile').onclick=()=>visit('career');
     $('base-audio').onclick=toggleAudio;
-    $('page-back').onclick=$('close-stages').onclick=back;
+    $('page-back').onclick=back;
     $('stage-toggle').onclick=()=>visit('stages');
     $('briefing').onclick=()=>visit('briefing');
     $('command').onclick=()=>visit('command');

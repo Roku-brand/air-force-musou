@@ -303,3 +303,92 @@ body[data-mode=menu] #world{filter:brightness(1.14)}
  #menu #base-nav button{min-width:6.3em;height:44px}
  #station #hangar #air-data label{padding:1px 0}
 }
+/* Bright apron and centred service insignia */
+#menu.showcase:before{background:linear-gradient(0deg,#fff3,transparent 55%)}
+#horizon:has(~#menu.showcase:not([hidden])){filter:brightness(var(--light)) saturate(1.12) contrast(.93)}
+#menu #base-nav button{background:#f8fcffde;color:#14395a;text-shadow:none;box-shadow:0 3px 12px #13345428;border-color:white}
+#menu #base-nav button svg{color:#1a537b;filter:none}
+#menu #base-nav button:hover{background:#fff}
+#menu #base-nav button:hover svg{color:#cc5b14}
+#menu #money{font-style:normal;color:#112e48;background:#fffe;padding:5px 10px;border-radius:16px;white-space:nowrap;text-shadow:none;font-size:clamp(12px,1.3vw,19px)}
+#menu #money:before{color:#dd8206}
+#menu #pilot{max-width:10vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#menu header{min-height:42px}
+#menu header #career{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:0;align-items:center;min-width:clamp(195px,30vw,460px);padding:3px 16px;background:linear-gradient(90deg,transparent,#123553d9 22%,#123553ed 50%,#123553d9 78%,transparent);text-shadow:0 1px 3px #142b40;margin:0}
+#menu #rank{display:flex;align-items:center;gap:12px;font-weight:950;line-height:1.15;color:#ffdf87;letter-spacing:.12em;font-size:clamp(19px,min(3vw,5.5vh),40px)}
+#rank:before,#rank:after{content:"";width:1.65em;height:.35em;border-block:2px solid #ffdb78;transform:skew(38deg);box-shadow:0 1px 2px #432b0140}
+#rank:after{transform:skew(-38deg)}
+#menu #career[data-seniority=general] #rank{color:#ffedaa;text-shadow:0 0 9px #f59616,0 2px 2px #805317}
+#menu #post{font-size:clamp(11px,min(1.55vw,3.2vh),20px);color:white;letter-spacing:.06em;line-height:1.35}
+#menu #career progress{width:58%;height:3px;margin-top:2px}
+#inventory{display:none}
+#station[data-screen=hangar] #inventory{margin-left:auto;display:flex;gap:1.6vw;align-items:center;font-weight:600;font-size:clamp(11px,1.3vw,17px);white-space:nowrap}
+#inventory b{font-size:1.16em;color:#0c6595}
+#station[data-screen=hangar] #base-profile{margin-left:0}
+#station #hangar #air-data{top:1.5%;max-height:74%;width:39%;padding:clamp(6px,1.1vw,16px)}
+#station #air-data .ammo-caption{display:flex;align-items:center;justify-content:space-between;font-size:clamp(11px,1.2vw,17px);font-weight:bold;margin:3px 0}
+#station #air-data .ammo-caption small{font-weight:500;color:#4e6b80}
+.carousel{display:flex;align-items:center;background:#e5eef4;border-radius:4px;overflow:hidden}
+#station #hangar .carousel button{display:flex;width:20%;height:clamp(30px,8vh,48px);min-height:0;margin:0;border:none;background:white;color:#084c7a;font-size:24px}
+#station #hangar .carousel button:disabled{opacity:.35}
+.carousel [role=slider]{display:grid;grid-template-columns:1fr 1.3fr 1fr;flex:1;text-align:center;align-items:center;touch-action:none;cursor:ew-resize;align-self:stretch;overflow:hidden}
+#station #air-data .carousel small{color:#5c768c;font-size:clamp(10px,1.1vw,14px)}
+.carousel b{font-size:clamp(16px,2.1vw,27px);color:#0a4a74}
+#station #hangar #resupply{width:100%;min-height:29px}
+.bay-actions{display:flex;gap:6px}
+#station #hangar #test-flight{background:#123c5d;color:#fff;padding:0 12px;font-size:clamp(12px,1.4vw,19px)}
+#station #hangar #roster button{gap:1px;height:clamp(47px,15vh,100px)}
+#station #hangar #roster button svg{height:41%}
+#station #roster small{font-size:clamp(9px,.95vw,14px);color:#345673}
+#rotate-phone{text-align:center;color:white;max-width:90vw;padding:26px 16px}
+#rotate-phone::backdrop{background:#0d273e}
+#rotate-phone svg{color:#ffc475}
+#rotate-phone p{margin:12px 0 18px}
+#rotate-start{margin:auto;padding:0 12px}
+@media(orientation:landscape) and (max-width:900px){
+ #menu #pilot,#menu .unit:after{display:none}
+ #menu header{gap:6px}
+ #menu header nav{gap:1px}
+ #menu header nav button:not(#open-hangar){width:clamp(30px,5.5vw,42px)}
+ #station #hangar #choose,#station #hangar #test-flight{padding:0 9px}
+ #station #hangar #air-data{padding:6px 10px}
+ #station #hangar #air-data label{padding:1px 0}
+ #station #hangar #air-data #paint{height:26px}
+ #station #hangar #air-data .ammo-caption{margin:2px 0}
+ #station #hangar #resupply{min-height:26px}
+ #station #hangar #air-name{margin-bottom:2px}
+}
+@media(orientation:landscape) and (max-height:355px){
+ #station #hangar #air-data{top:1%;max-height:75%;padding:4px 8px}
+ #station #hangar #air-data .ammo-caption{margin:0}
+ #station #hangar .carousel button{height:26px}
+ #station #hangar #resupply{margin-top:2px;min-height:24px}
+ #station #hangar #roster button{height:42px}
+ #station #hangar #air-name{font-size:16px}
+ #station #hangar-bottom{bottom:2%}
+}
+@media(max-width:740px){
+ #station[data-screen=hangar] #base-profile{display:none}
+ #station #hangar #choose,#station #hangar #test-flight{font-size:11px;padding:0 6px}
+ #menu header #career{min-width:180px}
+}
+#station #hangar #choose{width:auto;white-space:nowrap}
+#station #hangar .bay-actions{flex:none}
+#station #hangar #test-flight{white-space:nowrap}
+#station .sensitivity{color:var(--ink);font-size:inherit;gap:6px;margin:5px 0}
+#station .sensitivity input{width:40%;min-width:0}
+#menu header nav{background:#143a5b73;border-radius:20px;padding-inline:4px}
+#station #hangar #roster button{letter-spacing:0}
+#station #hangar #roster button[aria-pressed=true]{box-shadow:inset 0 -1px var(--orange)}
+#station #inventory:before{content:"在庫";font-size:.9em;color:#426680}
+@media(orientation:landscape) and (max-height:355px){
+ #station #hangar #roster button svg{height:33%}
+ #station #hangar #roster button{gap:0}
+}
+@media(max-width:600px){
+ #menu #money{padding:4px 6px;font-size:10px}
+ #menu .unit{display:none}
+ #menu header #career{min-width:154px}
+ #menu header nav button:not(#open-hangar){width:30px}
+ #station #inventory:before{display:none}
+}

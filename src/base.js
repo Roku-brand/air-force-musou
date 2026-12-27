@@ -14,7 +14,7 @@ export const config=account.preferences??={
 config.inset??=0;
 for(const [k,v] of Object.entries(defaults))config[k]??=v;
 account.team??={morale:90,skill:0,damage:[],pilot:0,xp:[0,0,0,0],order:[0,1,2,3]};
-account.favorites??=[];
+if(account.last)account.last=account.last.replace(/\s*CR/g,'円');
 account.owned??=['falcon'];
 export const gradeAt=i=>account.records[i]?.grade??(account.records[i]?'CLEAR':'—');
 export const firstBonus=i=>account.records[i]?0:1000*(i+1);
@@ -23,27 +23,62 @@ export const stock=account.stock??={missiles:0,bullets:0};
 account.formations??={};
 export const owned=id=>account.owned.includes(id);
 export const kit=id=>account.kits[id]??={paint:0};
+// These are gameplay limits, independent of training ammunition.
+export const capacity={
+  falcon:{ammo:20,bullets:1000},f35:{ammo:16,bullets:600},b2:{ammo:26,bullets:800},
+  zero:{ammo:6,bullets:400},shade:{ammo:22,bullets:1200}
+};
 export const loadout=id=>{
   const m=kit(id);
-  return {paint:m.paint||0,ammo:Math.min(stock.missiles,m.loaded||0,26),bullets:Math.min(stock.bullets,m.bullets||0,1200)};
+  return {paint:m.paint||0,ammo:m.loaded||0,bullets:m.bullets||0};
 };
-// Only issued orders can spend inventory. Training always uses loan ammunition.
+export function allocate(id,key,value,save=true){
+  const field=key==='ammo'?'loaded':'bullets',pool=key==='ammo'?'missiles':'bullets';
+  const m=kit(id),current=m[field]||0;
+  if(!Number.isSafeInteger(value)||value<0||value>capacity[id][key]||value-current>stock[pool])return false;
+  stock[pool]+=current-value;
+  m[field]=value;
+  if(save)refresh();
+  return true;
+}
+// The previous save stored requested counts, not reservations. Allocate once,
+// prioritising the current aircraft and never spending the same round twice.
+if(!account.reserved){
+  let selected;
+  try{selected=localStorage.getItem('sky.plane')}catch{}
+  for(const {id} of [...aircraft].sort((a,b)=>Number(b.id===selected)-Number(a.id===selected))){
+    const m=loadout(id);
+    kit(id).loaded=kit(id).bullets=0;
+    allocate(id,'ammo',Math.min(stock.missiles,m.ammo,capacity[id].ammo),false);
+    allocate(id,'bullets',Math.min(stock.bullets,m.bullets,capacity[id].bullets),false);
+  }
+  account.reserved=true;
+}
 export function issue(g){
   const id=g.plane.id;
   if(!owned(id)||g.limited)return false;
   const m=loadout(id);
-  stock.missiles-=m.ammo;stock.bullets-=m.bullets;
+  kit(id).loaded=kit(id).bullets=0;
   g.limited=true;g.player.ammo=g.capacity=m.ammo;g.gunAmmo=m.bullets;
   refresh();return true;
 }
 export const plan=account.plan??={airOrder:'自由交戦',fleetOrder:'自由交戦'};
 const rank=()=>Math.min(18,Math.floor(account.xp/500));
-const funds=()=>account.cash.toLocaleString('ja-JP')+' CR';
+const yen=n=>n.toLocaleString('ja-JP')+'円';
+const funds=()=>yen(account.cash);
+const roles={
+  中尉:'第一機動隊副隊長',大尉:'第一機動隊長',少佐:'中央航空連隊作戦主任',中佐:'中央航空連隊副連隊長',
+  大佐:'中央航空連隊長',准将:'空軍司令部作戦部長',少将:'空軍司令部参謀長',中将:'空軍司令官',
+  大将:'参謀総長',元帥:'統合司令官'
+};
+export const role=name=>roles[name]||'第一機動隊員';
 const commandLevels=[3,6];
 export const canCommand=i=>commandLevels.includes(i);
 export function refresh(){
   if(typeof document==='undefined')return;
   $('rank').textContent=ranks[rank()];
+  $('post').textContent='（'+role(ranks[rank()])+'）';
+  $('career').dataset.seniority=rank()>=14?'general':rank()>=8?'officer':'crew';
   $('progress').value=rank()===18?500:account.xp%500;
   $('money').textContent=funds();
   $('base-profile').textContent=ranks[rank()]+'　 '+funds();
@@ -97,9 +132,9 @@ export function reward(g){
   const previous=account.records[g.level];
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
   archive(account,g,old,rank(),ranks);
-  account.last=missions[g.level][0]+(win?'　帰還成功':'　作戦失敗')+'　+'+pay+' CR';
+  account.last=missions[g.level][0]+(win?'　帰還成功':'　作戦失敗')+'　+'+yen(pay);
   refresh();
-  return '+'+pay+' CR'+(bonus?'（初回 '+bonus+' 含む）':'')+'　+'+xp+' 評価'+(rank()>old?'　昇進 '+ranks[rank()]:'');
+  return '+'+yen(pay)+(bonus?'（初回 '+yen(bonus)+' 含む）':'')+'　+'+xp+' 評価'+(rank()>old?'　昇進 '+ranks[rank()]:'');
 }
 export function setupBase({show,home,select,current,plane,visit,orders,sensitivityControl,apply,start,trial}){
   function facility(title,content,actions=[]){
@@ -187,7 +222,7 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     options.insertAdjacentHTML('beforeend','<button class="primary">練習詳細 ›</button>');
     for(const [j,b] of [...deck.children].entries()){
       b.querySelector('small')?.remove();
-      b.insertAdjacentHTML('beforeend','<small>'+gradeAt(j)+'　推奨 '+aircraft[recommendation[j]].name+'　初回 ＋'+firstBonus(j)+' CR</small>');
+      b.insertAdjacentHTML('beforeend','<small>'+gradeAt(j)+'　推奨 '+aircraft[recommendation[j]].name+'　初回 ＋'+yen(firstBonus(j))+'</small>');
     }
     const distance=b=>Math.abs(b.offsetLeft+b.offsetWidth/2-deck.scrollLeft-deck.clientWidth/2);
     const nearest=()=>[...deck.children].sort((a,b)=>distance(a)-distance(b))[0];

@@ -1,0 +1,16 @@
+{
+  "name": "空軍無双",
+  "short_name": "空軍無双",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#e2f3fd",
+  "background_color": "#e2f3fd",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
