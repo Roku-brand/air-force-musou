@@ -1,0 +1,78 @@
+const $=id=>document.getElementById(id);
+const sections={
+  stages:['作戦選択','MISSIONS'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
+  org:['組織図','SQUADRON'],map:['情勢マップ','THEATER'],staff:['参謀本部','OPERATIONS'],
+  history:['戦績','RECORDS'],settings:['設定','SYSTEM'],career:['階級','SERVICE'],
+  notice:['通知','DISPATCH'],briefing:['作戦詳細','BRIEFING'],help:['操作方法','MANUAL'],command:['指揮監督','COMMAND']
+};
+export function createStation({transition,mode,home,uiCue,selected,mission,plane,planeIndex,toggleAudio}){
+  const station=$('station'),buttons=new Map();
+  let routes;
+  const active=()=>['station','hangar'].includes(mode());
+  function visit(key,n=key==='hangar'?planeIndex():selected(),restore=false){
+    if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=mission.length)return;
+    const hash='#base/'+key+'/'+n;
+    if(!restore&&location.hash!==hash){
+      history.pushState({base:true,depth:(history.state?.depth||0)+1},'',hash);
+    }
+    if(key==='hangar'){
+      transition('hangar');
+      routes.hangar(n);
+      return;
+    }
+    transition('station');
+    uiCue('open');
+    station.dataset.screen=key;
+    $('page-content').append($('info'),$('actions'));
+    $('stages').hidden=key!=='stages';
+    $('page-content').hidden=key==='stages';
+    $('section-code').textContent=sections[key][1]+'   /   07';
+    $('page-title').textContent=sections[key][0];
+    $('base-profile').textContent=$('rank').textContent+'　 '+$('money').textContent;
+    $('page-context').textContent=plane().name+'　/　'+mission[selected()][0];
+    for(const [id,button] of buttons)button.setAttribute('aria-current',id===key?'page':'false');
+    routes[key]?.(n);
+    $('bar-title').textContent=$('page-title').textContent;
+    $('page-scroll').scrollTop=0;
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+      $('page').animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:145});
+    $('page-title').focus({preventScroll:true});
+    buttons.get(key)?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function back(){
+    if(history.state?.base&&history.state.depth)history.back();
+    else home();
+  }
+  function restore(){
+    if(!active()&&mode()!=='menu')return;
+    const match=location.hash.match(/^#base\/([a-z]+)\/(\d+)$/);
+    if(match)visit(match[1],Number(match[2]),true);
+    else if(active())home();
+  }
+  function leave(){
+    if(location.hash.startsWith('#base/'))history.replaceState(null,'',location.href.split('#')[0]);
+  }
+  function init(handlers){
+    routes=handlers;
+    for(const [id,[name]] of Object.entries(sections)){
+      if(!['briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
+      if(!['career','notice','briefing','command','help'].includes(id)){
+        const button=document.createElement('button');
+        button.textContent=name;
+        button.onclick=()=>visit(id);
+        buttons.set(id,button);$('directory').append(button);
+      }
+    }
+    $('base-home').onclick=home;
+    $('base-profile').onclick=()=>visit('career');
+    $('base-audio').onclick=toggleAudio;
+    $('page-back').onclick=$('close-stages').onclick=$('back-menu').onclick=back;
+    $('stage-toggle').onclick=()=>visit('stages');
+    $('briefing').onclick=()=>visit('briefing');
+    $('command').onclick=()=>visit('command');
+    $('open-hangar').onclick=$('loadout').onclick=()=>visit('hangar');
+    window.addEventListener('popstate',restore);
+    restore();
+  }
+  return {visit,back,init,leave};
+}

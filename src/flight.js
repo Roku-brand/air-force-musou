@@ -1,3 +1,4 @@
+import {createStation} from './station.js';
 import {config,plan,training,supplies,refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
 import {orders,autoPilot,chart} from './command.js';
 import {CombatAudio} from './combatAudio.ts';
@@ -5,7 +6,7 @@ import {warmup,preparePreview} from './assets.ts';
 import {activePad,bindPointers,buttons} from './input.ts';
 import {min,max,PI,clamp} from './math.ts';
 import {missions,aircraft,powerLevel,Sortie,rules} from './sortie.ts';
-import {renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette} from './view.js';
+import {measureHud,renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette} from './view.js';
 import {FrameBudget} from './performance.ts';
 for(const event of ['selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
 const $=id=>document.getElementById(id);
@@ -25,7 +26,7 @@ function mix(){
   combat?.setVolume(level);
   if(!level)window.speechSynthesis?.cancel();
   if(baseNoise){
-    const active=(!menu.hidden||mode==='hangar')&&!document.hidden;
+    const active=(!menu.hidden||mode==='hangar'||mode==='station')&&!document.hidden;
     const gain=active?config.ambient*.01:0;
     baseNoise.wind.gain.setTargetAtTime(gain*(config.site===0?.2:.075),audio.currentTime,.15);
     baseNoise.jet.gain.setTargetAtTime(.22*gain,audio.currentTime,.12);
@@ -146,26 +147,27 @@ function select(i){
   [...$('art').children].forEach((el,j)=>el.classList.toggle('active',i===j));
   [...$('missions').children].forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
 }
-$('stage-toggle').onclick=()=>{uiCue('open');$('stages').showModal()};
-$('close-stages').onclick=()=>{uiCue('back');$('stages').close()};
-$('stages').oncancel=()=>uiCue('back');
 missions.forEach(([title],i)=>{
   const button=document.createElement('button');
   button.className='mission';
   button.innerHTML='<em>0'+(i+1)+'</em><b>'+title+'</b>';
   const image=$('art').children[i].cloneNode();
   button.append(image);
-  button.onclick=()=>{uiCue('confirm');select(i);$('stages').close()};
+  button.onclick=()=>{select(i);home(true)};
   $('missions').append(button);
 });
 function transition(next){
   resetInput();
   mode=next;
   panel.close();
+  $('station').hidden=next!=='station';
+  if(next!=='station')panel.append($('info'),$('actions'));
+  if(next==='menu'||next==='play')pages.leave();
   bay.hidden=next!=='hangar';
-  menu.hidden=next!=='menu'&&next!=='help';
+  menu.hidden=next!=='menu';
   mix();
   flight.hidden=next!=='play';
+  if(!flight.hidden)measureHud();
   $('operations').hidden=next!=='play'||!game?.command;
   flight.classList.toggle('commanding',!!game?.command);
   $('inspection').hidden=next!=='inspect';
@@ -198,9 +200,11 @@ function home(confirmed=false){
   setQuality(1);
 }
 function show(kicker,title,content,actions){
-  if(mode==='menu'||mode==='help')uiCue('open');
-  panel.querySelector('.kicker').textContent=kicker;
-  panel.querySelector('h2').textContent=title;
+  if(mode==='station')$('page-title').textContent=title;
+  else{
+    panel.querySelector('.kicker').textContent=kicker;
+    panel.querySelector('h2').textContent=title;
+  }
   $('info').innerHTML=content;
   $('actions').replaceChildren();
   actions.forEach(([text,fn],i)=>{
@@ -209,7 +213,7 @@ function show(kicker,title,content,actions){
     if(!i)btn.className='primary';
     btn.onclick=fn;$('actions').append(btn);
   });
-  panel.showModal();
+  if(mode!=='station')panel.showModal();
 }
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>';
 let chosen=aircraft[0],candidate=0;
@@ -255,13 +259,13 @@ aircraft.forEach((plane,i)=>{
 });
 
 function openBay(i){
-  transition('hangar');browse(i);
+  browse(i);
   $('roster').children[candidate].focus();
 }
 function order(i){
   select(i);
-  show('COMMAND',missions[i][0],'<p>自機は自動操縦。戦闘中も部隊の任務を変更できます。</p><div id="plan"></div>',
-    [['指揮を開始',()=>start(i,true)],['戻る',home]]);
+  show('COMMAND','指揮監督　'+missions[i][0],'<p>自機は自動操縦。戦闘中も部隊の任務を変更できます。</p><div id="plan"></div>',
+    [['指揮を開始',()=>start(i,true)],['戻る',pages.back]]);
   orders(plan,$('plan'));$('plan').onchange=refresh;
 }
 let heading=-2.21,dragX=null,previous=-1000,ready=null;
@@ -277,7 +281,8 @@ function apply(){
   flight.classList.toggle('lefty',!!config.layout);
   mix();previous=-1000;
 }
-setupBase({show,home,select,current:()=>selected,plane:()=>chosen,order,openBay,orders,sensitivityControl,apply});
+const pages=createStation({transition,mode:()=>mode,home,uiCue,selected:()=>selected,mission:missions,plane:()=>chosen,planeIndex:()=>aircraft.indexOf(chosen),toggleAudio});
+const facilities=setupBase({show,home,select,current:()=>selected,plane:()=>chosen,visit:pages.visit,orders,sensitivityControl,apply});
 function showAircraft(){
   const plane=chosen;ready=null;
   Promise.resolve(renderWorld&&warmup(0,plane)).then(()=>{
@@ -298,7 +303,7 @@ function showcase(now){
     sky.style.setProperty('--light',light);
     sky.style.setProperty('--sky','url(art/'+(time===2?'harbor':time===1?'summit':'coast')+'-sky.png)');
   }
-  const area=new DOMRect(width*.08,height*.11,width*.84,height*.77);
+  const area=new DOMRect(menu.offsetLeft+menu.clientWidth*.08,menu.offsetTop+menu.clientHeight*.11,menu.clientWidth*.84,menu.clientHeight*.77);
   setQuality(config.quality===.65?.65:1);
   const active=renderWorld?.preview(chosen,heading,.21,now*.001,area,kit(chosen.id).paint,config.site,light);
   menu.classList.toggle('showcase',!!active);
@@ -314,10 +319,9 @@ apron.onpointermove=e=>{
   heading+=(e.clientX-dragX)*.015;dragX=e.clientX;
 };
 apron.onlostpointercapture=()=>dragX=null;
-$('loadout').onclick=()=>openBay(aircraft.indexOf(chosen));
+
 apply();updateChoice();select(0);showAircraft();
-$('open-hangar').onclick=()=>openBay(aircraft.indexOf(chosen));
-$('back-menu').onclick=home;
+
 for(const id of ['paint','part','wing','engine','armor-up'])$(id).onchange=()=>{updateStats();uiCue('switch')};
 $('choose').onclick=()=>{
   chosen=aircraft[candidate];
@@ -341,7 +345,7 @@ table.onpointermove=e=>{
 table.onlostpointercapture=()=>grab=null;
 function turntable(now){
   const area=table.getBoundingClientRect();
-  area.x-=bay.offsetLeft;area.y-=bay.offsetTop;
+
   const x=area.left+area.width/2,y=area.top+area.height/2;
   const plane=aircraft[candidate],r=min(area.width,area.height);
   ctx.clearRect(0,0,width,height);
@@ -376,7 +380,7 @@ function sensitivityControl(){
   $('info').prepend(label);
 }
 function help(){
-  transition('help');
+
   show('FLIGHT MANUAL','操作方法',
     row('上昇・下降','W / S ・ ↑ / ↓')+row('左旋回・右旋回','A / D ・ ← / →')+
     row('向きの微調整','Q / E')+row('加速・減速','＞ / ＜ または Shift / Z')+
@@ -384,7 +388,7 @@ function help(){
     row('機関銃','F / 右クリック')+row('フレア','C')+row('発艦・自動帰投・解除','L / ゲームパッド Y')+
     row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
     '<p>「機銃迎撃」が出たら、機関銃を連射して敵ミサイルを撃ち落とせます。艦船も自動で迎撃します。海峡海戦では西岸が味方、東岸が敵です。自軍の空母を守り、敵の指揮巡洋艦2隻と空母を沈めてください。</p><p>空母のある作戦では「帰投」で着艦を支援します。甲板で自機の耐久と弾薬が回復します。「発艦」または加速で出撃。敵空母を沈めると増援が止まります。</p><p>上下操作を離すと機首の角度を保持します。水平に戻すには逆方向に操作し、角度を0°に合わせます。減速中は上下左右ともゆっくり動きます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル、Xでフレア。</p><p>左パッドで操縦し、右の大きな弾丸で機関銃、右上でミサイル、右下でフレア。＜で減速、＞で加速。フレアは敵のロックを切り、誘導弾をそらします。再使用まで6秒です。加減速を離すと巡航に戻ります。レーダーの赤い三角が敵機、水色の三角が味方機です。三角の先が進行方向を示します。金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
-    [['閉じる',home]]);
+    [['戻る',pages.back]]);
   sensitivityControl();
 }
 function pause(){
@@ -421,6 +425,7 @@ function toggleAudio(){
   muted=!muted;unlock();
   engine.muted=muted;
   if(muted)combat?.stop();
+  $('base-audio').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').setAttribute('aria-pressed',String(!muted));
   if(mode==='paused')$('actions').children[2].textContent='音声を'+(muted?'オン':'オフ');
@@ -438,16 +443,16 @@ function report(){
 }
 $('go').onclick=()=>start(selected);
 $('sound').onclick=toggleAudio;
-$('help').onclick=help;
+pages.init({...facilities,help,command:order,hangar:i=>openBay(aircraft[i]?i:0)});
 $('pause').onclick=pause;
 panel.oncancel=e=>{e.preventDefault();if(mode==='paused')pause();else home()};
 window.addEventListener('keydown',e=>{
   const k=e.code;
   if((mode==='paused'||mode==='help')&&e.target.type==='range'&&!['KeyP','KeyR'].includes(k))return;
   if((mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))||(e.repeat&&k==='Space'&&game))e.preventDefault();
-  if(mode==='hangar'){
-    if(e.target.tagName==='SELECT')return;
-    if(k==='Escape')home();
+  if(mode==='station'||mode==='hangar'){
+    if(k==='Escape'&&!e.repeat){e.preventDefault();pages.back();return}
+    if(mode==='station'||e.target.tagName==='SELECT')return;
     if(k==='ArrowLeft'||k==='ArrowRight'){
       e.preventDefault();browse(candidate+(k==='ArrowLeft'?-1:1));
       $('roster').children[candidate].focus();
@@ -473,15 +478,16 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 function suspend(){if(mode==='play')pause()}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();mix()});
-function fitViewport(){resize();if(!menu.hidden)showAircraft()}
+function fitViewport(){resize();if(!flight.hidden)measureHud();if(!menu.hidden)showAircraft()}
 window.addEventListener('resize',fitViewport);
 new ResizeObserver(()=>{
   if($('sky').clientWidth!==width||$('sky').clientHeight!==height)fitViewport();
 }).observe($('sky'));
+new ResizeObserver(()=>{if(!flight.hidden)measureHud()}).observe(flight);
 window.addEventListener('pointermove',e=>{
   if(mode!=='play'||!mouse||e.pointerType!=='mouse'||e.target!==flight)return;
-  steerX=clamp((e.clientX-flight.offsetLeft-width/2)/(width*.46),-1,1);
-  steerY=clamp((height/2+flight.offsetTop-e.clientY)/(height*.46),-1,1);
+  steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);
+  steerY=clamp((height/2-e.clientY)/(height*.46),-1,1);
 },true);
 flight.oncontextmenu=e=>e.preventDefault();
 function updateControls(input){
@@ -501,7 +507,9 @@ function updateControls(input){
 const deckButton=$('deck-action');
 deckButton.onclick=()=>{if(mode==='play'){deckTap=true;deckButton.blur()}};
 function updateDeck(){
+  const wasHidden=deckButton.hidden;
   deckButton.hidden=!game.carrier&&!game.returning;
+  if(wasHidden!==deckButton.hidden)measureHud();
   if(deckButton.hidden)return;
   const depart=game.deck==='parked'||game.deck==='landed';
   deckButton.disabled=game.deck==='launch';

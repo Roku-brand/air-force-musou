@@ -14,6 +14,13 @@ function prepareWorld(){
 worldCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault()});
 prepareWorld();
 let width,height,density,quality=1;
+const hud={left:0,top:0,right:0,bottom:0,controls:[]};
+function measureHud(){
+  const bounds=document.getElementById('flight').getBoundingClientRect();
+  hud.left=bounds.left;hud.top=bounds.top;
+  hud.right=width-bounds.right;hud.bottom=height-bounds.bottom;
+  hud.controls=Array.from(document.querySelectorAll('#flight button,#stick'),el=>el.getBoundingClientRect()).filter(rect=>rect.width&&rect.height);
+}
 const skies=['coast','harbor','summit'].map(name=>{
   const image=new Image();
   image.src='art/'+name+'-sky.png';
@@ -356,9 +363,16 @@ function instruments(g,cam,touch,mouse){
   function ring(x,y,r,color){
     c.beginPath();c.arc(x,y,r,0,PI*2);c.strokeStyle=color;c.stroke();
   }
-  const radarR=touch?(compact?clamp(min(h*.17,w*.11),48,94):min(w*.175,76)):(small?57:100);
-  const rx=radarR+12,ry=radarR+12;
-  const portrait=w<540,decked=g.deck==='parked'||g.deck==='landed'||g.deck==='launch';
+  const safeW=w-hud.left-hud.right,safeH=h-hud.top-hud.bottom;
+  const radarR=touch?(compact?clamp(min(safeH*.17,safeW*.11),48,94):min(safeW*.175,76)):(small?57:100);
+  const rx=hud.left+radarR+12,ry=hud.top+radarR+12;
+  function contactFits(x,y,r){
+    return x-r>=hud.left&&x+r<=w-hud.right&&y>=hud.top+16&&y<h-hud.bottom-8&&
+      (x-r>rx+radarR||y>ry+radarR+15)&&
+      (x+r<w-hud.right-225||y>hud.top+64)&&
+      !hud.controls.some(rect=>x+r>rect.left&&x-r<rect.right&&y>rect.top-4&&y<rect.bottom+16);
+  }
+  const portrait=safeW<540,decked=g.deck==='parked'||g.deck==='landed'||g.deck==='launch';
   c.fillStyle='#031d2bbf';c.lineWidth=1;
   ring(rx,ry,radarR,ink);c.fill();ring(rx,ry,radarR*.52,'#c5ffeb75');
   c.strokeStyle='#b5e6ff40';c.lineWidth=1;
@@ -398,7 +412,7 @@ function instruments(g,cam,touch,mouse){
       if(q.z>28&&x>15&&x<w-15&&y>70&&y<h-45){
         const top=y-clamp(q.s*(e.type==='ship'?54:5),10,64);
         polygon(c,[[x-6,top-5],[x,top],[x+6,top-5]],null,blue,2);
-        if((e.primary||range<370)&&(x>rx+radarR+80||top>ry+radarR+26))
+        if((e.primary||range<370)&&contactFits(x,top-10,e.name.length*unit/2))
           label(e.name,x,top-10,blue,unit-1);
       }
       return;
@@ -411,7 +425,8 @@ function instruments(g,cam,touch,mouse){
         if(e===g.target){
           c.strokeStyle=color;c.strokeRect(x-23,y-23,46,46);
         }
-        const tx=clamp(x,78,w-78);
+        const tx=clamp(x,hud.left+78,w-hud.right-78);
+        if(!contactFits(tx,y-31,75)||!contactFits(tx,y+39,35))return;
         label(threat?'警戒':(e===g.target?'LOCK  ':'')+e.name,tx,y-31,color);
         label(Math.round(range)+' m',tx,y+39,color);
         if(e.maxHp>1){
@@ -424,7 +439,7 @@ function instruments(g,cam,touch,mouse){
       const px=cx+cos(dir)*w*.38,py=cy+sin(dir)*h*.31;
       c.save();c.translate(px,py);c.rotate(dir);
       polygon(c,[[12,0],[-7,-7],[-3,0],[-7,7]],color);c.restore();
-      if(!threat)label(Math.round(range)+' m',px,py+23,color);
+      if(!threat&&contactFits(px,py+23,35))label(Math.round(range)+' m',px,py+23,color);
     }
   }
   g.allies.filter(e=>e.hp).forEach(e=>marker(e));
@@ -475,7 +490,7 @@ function instruments(g,cam,touch,mouse){
     }
     c.restore();
   }
-  const left=portrait?14:rx+radarR+13,top=portrait?ry+radarR+21:27;
+  const left=portrait?hud.left+14:rx+radarR+13,top=portrait?ry+radarR+21:hud.top+27;
   label('0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
   const goal=g.level===6?'撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'海峡確保'):g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
     g.boss?missions[g.level][1]:'残り '+live.length+' 目標';
@@ -487,13 +502,13 @@ function instruments(g,cam,touch,mouse){
     label('SPD '+Math.round(p.speed*3.6)+'    ALT '+Math.round(p.y)+' m',left,row,ink,unit,'left');
     if(g.precision)label('精密照準',left,row+17,gold,unit,'left');
   }else{
-    label('HDG   '+String(Math.round((p.yaw*180/PI%360+360)%360)).padStart(3,'0')+'°',cx,26);
+    label('HDG   '+String(Math.round((p.yaw*180/PI%360+360)%360)).padStart(3,'0')+'°',cx,hud.top+26);
     label('SPD  '+Math.round(p.speed*3.6)+' km/h',left,row,ink,unit,'left');
     label('ALT  '+Math.round(p.y)+' m',left,row+20,ink,unit,'left');
     if(g.precision)label('精密照準',left,row+40,gold,unit,'left');
   }
   if(!decked&&g.clearance<100)label('対地 '+Math.round(g.clearance)+' m',left,row+(touch||small?34:60),g.warning>0?red:gold,unit,'left');
-  const messageY=portrait?max(290,h*.34):max(h*.21,small?107:142);
+  const messageY=portrait?max(row+30,h*.34):max(h*.21,hud.top+(small?110:142));
   if(g.returning&&!g.result){
     const base=g.carrier??g.beacon;
     const distance=Math.round(hypot(base.x-p.x,base.z-p.z));
@@ -523,7 +538,8 @@ function instruments(g,cam,touch,mouse){
   else if(g.time<3.5&&w>920&&!touch)label('SPACE  ミサイル     F  機関銃     C  フレア',cx,messageY);
   // Armour is the only status beside pause. Touch weapons already show
   // ammunition, heat and countermeasure cooldown on their controls.
-  const barWidth=portrait?min(135,w-radarR*2-97):small?153:192;
+  const barWidth=portrait?min(135,safeW-radarR*2-97):small?153:192;
+  c.save();c.translate(-hud.right,hud.top);
   const start=w-69-barWidth,integrity=clamp(p.hp/g.plane.hp,0,1);
   const healthColor=integrity<=.3?red:integrity<=.55?gold:lime;
   c.fillStyle='#061828c9';c.fillRect(start,12,barWidth,38);
@@ -531,8 +547,9 @@ function instruments(g,cam,touch,mouse){
   c.fillStyle='#506074';c.fillRect(start+38,26,barWidth-86,10);
   c.fillStyle=healthColor;c.fillRect(start+38,26,(barWidth-86)*integrity,10);
   label(Math.ceil(integrity*100)+'%',w-76,36,healthColor,unit,'right');
+  c.restore();
   if(!touch){
-    const sx=w-106,sy=h-22;
+    const sx=w-hud.right-106,sy=h-hud.bottom-22;
     c.fillStyle='#061828bd';c.fillRect(sx-92,sy-66,186,76);
     label('ミサイル   '+p.ammo+' / '+g.capacity,sx,sy-44,p.ammo?ink:gold);
     label(g.hot?'冷却中':'機関銃',sx-80,sy-23,g.hot?red:ink,unit,'left');
@@ -632,4 +649,4 @@ function silhouette(c,plane,x,y,scale,bank=0){
   c.fill(shape);c.strokeStyle='#2f4256';c.lineWidth=.6;c.stroke(shape);
   c.restore();
 }
-export {renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette};
+export {measureHud,renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette};

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=17">
+<link rel="stylesheet" href="flight.css?v=18">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -44,14 +44,29 @@
 <button id="history"><svg viewBox="0 0 24 24"><path d="M5 3h14v6a7 7 0 0 1-14 0zM12 16v5m-5 0h10M5 5H1q0 7 5 7m13-7h4q0 7-5 7"/></svg>戦績</button>
 </div>
 <section id="select">
-<button id="stage-toggle" aria-haspopup="dialog"><img id="stage-photo" alt=""><span><small id="stage-code"></small><b id="stage-name"></b></span><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+<button id="stage-toggle"><img id="stage-photo" alt=""><span><small id="stage-code"></small><b id="stage-name"></b></span><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
 <button id="briefing">作戦詳細</button><button id="command" hidden>指揮監督</button>
 <div class="launch"><span id="objective"></span><button class="primary" id="go">出撃する<svg><use href="#arrow"/></svg></button></div>
 </section>
 </main>
-<dialog id="stages" aria-label="ステージ選択"><div class="section-title"><b>ステージ選択</b><button id="close-stages">閉じる</button></div><div id="missions"></div></dialog>
+<section id="station" hidden aria-labelledby="page-title">
+  <div class="station-bar">
+    <button id="page-back" aria-label="前のページへ">‹ 戻る</button>
+    <button id="base-home">ホーム</button>
+    <b id="bar-title"></b><button id="base-profile"></button>
+    <button id="base-audio" aria-label="音声切替"><svg><use href="#audio"/></svg></button>
+  </div>
+  <div id="directory" aria-label="基地内の移動"></div>
+  <div id="page-scroll">
+    <article id="page">
+      <div class="page-heading"><div><small id="section-code"></small><h2 id="page-title" tabindex="-1"></h2></div><span id="page-context"></span></div>
+      <section id="stages" hidden><div id="missions"></div><button id="close-stages">選択を変更せず戻る</button></section>
+      <div id="page-content"></div>
+    </article>
+  </div>
+</section>
 <section id="hangar" hidden aria-label="機体選択">
-  <div class="bay-head"><div class="section-title"><b>整備工場</b><small>HANGAR</small></div><button id="back-menu">ホームへ戻る</button></div>
+  <div class="bay-head"><div class="section-title"><b>整備工場</b><small>HANGAR</small></div><button id="back-menu">戻る</button></div>
   <div id="turntable" aria-label="ドラッグで機体を回転"></div>
   <div id="air-data" aria-live="polite">
     <div class="kicker" id="role"></div>
@@ -103,6 +118,6 @@
 </section>
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=17"></script>
+<script src="dist/sky.js?v=18"></script>
 </body>
 </html>
