@@ -182,7 +182,7 @@ function transition(next){
   menu.hidden=next!=='menu';
   mix();
   flight.hidden=next!=='play';
-  if(!flight.hidden){layout(config);measureHud()}
+  if(!flight.hidden){layout(config);pointers.remeasure();measureHud()}
   $('trial-end').hidden=!game?.trial;
   $('station').inert=$('station').hidden;
   document.body.dataset.mode=next;
@@ -314,16 +314,24 @@ for(const [key,title,pool,step] of armament){
     if(next===now||!allocate(id,key,next))return;
     renderAmmo();uiCue('switch');
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
-      slider.animate([{transform:'translateX('+(steps>0?12:-12)+'px)'},{transform:'none'}],{duration:125});
+      slider.children[1].animate([{transform:'translateX('+(steps>0?12:-12)+'px)'},{transform:'none'}],{duration:125});
   };
   const [left,right]=row.querySelectorAll('button');
   left.onclick=()=>change(-1);right.onclick=()=>change(1);
-  let origin;
-  slider.onpointerdown=e=>{slider.setPointerCapture(e.pointerId);origin=e.clientX};
+  let origin,dragged;
+  slider.onpointerdown=e=>{
+    origin=e.clientX;dragged=false;
+    try{slider.setPointerCapture(e.pointerId)}catch{}
+  };
+  slider.onpointerup=e=>{
+    if(dragged||Math.abs(origin-e.clientX)>9)return;
+    const r=slider.getBoundingClientRect(),part=(e.clientX-r.left)/r.width;
+    if(part<.32||part>.68)change(part<.32?-1:1);
+  };
   slider.onpointermove=e=>{
     if(!slider.hasPointerCapture(e.pointerId))return;
     const steps=Math.trunc((origin-e.clientX)/22);
-    if(steps){change(steps);origin-=22*steps}
+    if(steps){dragged=true;change(steps);origin-=22*steps}
   };
   slider.onkeydown=e=>{
     const steps={ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key];
@@ -334,11 +342,23 @@ function updateChoice(){
   $('current-plane').textContent=chosen.name;
   $('open-hangar').querySelector('path').setAttribute('d',chosen.shape);
 }
+// Compare maximum ground damage for a complete load, including weapon bonuses.
+function attack(p){
+  const limit=capacity[p.id];
+  return limit.ammo*rules.damage*(p.id==='b2'?2:1)+limit.bullets*rules.gunDamage*(p.id==='zero'?2:1);
+}
+function showPerformance(plane){
+  const metrics=[['耐久',p=>p.hp],['速度',p=>Math.round(p.fast*3.6)],['攻撃力',attack]];
+  $('performance-bars').innerHTML=metrics.map(([label,read])=>{
+    const value=read(plane),limit=Math.max(...aircraft.map(read));
+    return '<label>'+label+'<meter min="0" max="'+limit+'" value="'+value+'"></meter><b>'+value+'</b></label>';
+  }).join('');
+}
 function browse(i){
   candidate=(i+aircraft.length)%aircraft.length;
   const plane=aircraft[candidate];
   $('air-data').scrollTop=0;fillMod(loadout(plane.id));
-  $('air-name').textContent=plane.name;
+  $('air-name').textContent=plane.name;showPerformance(plane);
   $('air-title').textContent=owned(plane.id)?'保有機':'練習専用';
   [...$('roster').children].forEach((button,j)=>button.setAttribute('aria-pressed',j===candidate));
   spin=plane.id==='b2'?-2.91:-2.32;tilt=plane.id==='b2'?.72:.45;zoom=plane.id==='b2'?1.37:1.12;
@@ -639,7 +659,7 @@ window.addEventListener('resize',fitViewport);
 new ResizeObserver(()=>{
   if($('sky').clientWidth!==width||$('sky').clientHeight!==height)fitViewport();
 }).observe($('sky'));
-new ResizeObserver(()=>{if(!flight.hidden)measureHud()}).observe(flight);
+new ResizeObserver(()=>{if(!flight.hidden){layout(config);pointers.remeasure();measureHud()}}).observe(flight);
 window.addEventListener('pointermove',e=>{
   if(mode!=='play'||!mouse||e.pointerType!=='mouse'||e.target!==flight)return;
   steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);

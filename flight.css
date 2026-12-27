@@ -19,7 +19,7 @@ button{font:inherit;font-weight:700;justify-content:center;cursor:pointer;gap:.6
 button svg,.target svg{width:1.45em;height:1.45em;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:4px}
 button:hover{background:#203b55}
-button:active{transform:scale(.97)}
+button:active{filter:brightness(.9)}
 nav{gap:10px;font-size:14px}
 #sound,#pause{width:44px}
 #help{padding:0 1.2em}
@@ -82,7 +82,7 @@ h2{margin:.35em 0 .7em;font-size:clamp(24px,4vh,36px)}
   transition:transform .07s,background .07s;
 }
 #touch button>*{pointer-events:none}
-#touch button.held{background:#17618bcc;transform:scale(.94);box-shadow:0 0 13px var(--tone)}
+#touch button.held{background:#17618bcc;box-shadow:0 0 13px var(--tone)}
 #touch svg{width:58%;height:58%;filter:drop-shadow(0 1px 2px #06132388)}
 #touch .weapons button{position:absolute;border-radius:50%;aspect-ratio:1;width:var(--small)}
 .weapons button:before{
@@ -111,7 +111,7 @@ h2{margin:.35em 0 .7em;font-size:clamp(24px,4vh,36px)}
   border:0;background:transparent;box-shadow:none;color:white;
 }
 #touch .throttle svg{width:20px;height:20px;stroke-width:3;filter:drop-shadow(0 1px 2px #001126) drop-shadow(0 0 1px #001126)}
-#touch .throttle button.held{color:var(--gold);transform:scale(.92)}
+#touch .throttle button.held{color:var(--gold)}
 @media(max-width:540px) and (orientation:portrait){
   #touch{--step:clamp(44px,13vw,56px)}
 }

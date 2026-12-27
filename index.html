@@ -7,8 +7,8 @@
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=19">
-<link rel="stylesheet" href="daylight.css?v=24">
+<link rel="stylesheet" href="flight.css?v=25">
+<link rel="stylesheet" href="daylight.css?v=25">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -67,6 +67,7 @@
   </div>
 <div id="hangar" hidden aria-label="整備工場">
   <div id="turntable" aria-label="ドラッグで機体を回転"></div>
+  <div id="performance-bars" aria-label="機体性能"></div>
   <div id="air-data">
     <h2 id="air-name"></h2><span id="air-title"></span>
     <label>カラーリング<select id="paint"><option value="0">標準</option><option value="1">洋上ブルー</option><option value="2">サンド</option></select></label>
@@ -118,6 +119,6 @@
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button><button id="take-control" hidden>自機を操縦</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
 <dialog id="rotate-phone"><svg viewBox="0 0 100 80" width="100" fill="none" stroke="currentColor" stroke-width="3"><rect x="8" y="13" width="84" height="54" rx="8"/><path d="M82 31v18M23 41h49m-12-12 12 12-12 12"/></svg><h2>横向きでプレイ</h2><p>スマホを横にしてください。</p><button class="primary" id="rotate-start">全画面で横向きにする</button></dialog>
-<script src="dist/sky.js?v=24"></script>
+<script src="dist/sky.js?v=25"></script>
 </body>
 </html>

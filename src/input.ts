@@ -21,15 +21,18 @@ function hit(x:number,y:number,id:Binding,b:DOMRect){
 // landing in the gaps, so enlarging one button never covers another.
 function binding(e:PointerEvent):Binding|null{
   const el=(e.target as Element).closest('#touch button,#stick');
-  if(el)return el.id as Binding;
+  if(el&&e.pointerType==='mouse')return el.id as Binding;
   if(e.pointerType==='mouse')return e.target===element('flight')&&[0,2].includes(e.button)?'mouse':null;
   if((e.target as Element).closest('#pause,#deck-action'))return null;
+  // Touch browsers may retarget a tap to an adjacent button. Prefer the
+  // actual screen coordinates, with the native target breaking overlaps.
   let result:Binding|null=null,best=Infinity;
   for(const id of ['stick',...buttons] as const){
     const b=element(id).getBoundingClientRect();
     if(!b.width)continue;
     const d=hit(e.clientX,e.clientY,id,b);
-    if(d<best&&d<=(id==='stick'?22:11)){best=d;result=id}
+    if(d===0&&el?.id===id)return id;
+    if(d<best&&d<=(id==='stick'?24:16)){best=d;result=id}
   }
   return result;
 }
@@ -57,7 +60,7 @@ export function bindPointers(flight:HTMLElement,playing:()=>boolean,unlock:()=>v
     }
     // Drift suspends a button but does not forget which finger owns it.
     const d=hit(e.clientX,e.clientY,c.id,b);
-    c.active=d<=(c.active?24:12);
+    c.active=d<=(c.active?24:16);
     if(!c.active)c.sampled=true;
   }
   function release(pointerId:number,cancelled:boolean){
@@ -114,10 +117,11 @@ export function bindPointers(flight:HTMLElement,playing:()=>boolean,unlock:()=>v
   }
   window.addEventListener('touchend',touchEnd,true);
   window.addEventListener('touchcancel',touchEnd,true);
-  window.addEventListener('resize',()=>{
-    for(const c of contacts.values())if(c.id!=='mouse')c.box=element(c.id).getBoundingClientRect();
-  });
   return {
+    remeasure(){
+      for(const c of contacts.values())if(c.id!=='mouse')c.box=element(c.id).getBoundingClientRect();
+      showStick();
+    },
     taps,
     reset(){contacts.clear();steering=flick=undefined;taps.clear();showStick()},
     get stick(){return steering||flick},

@@ -392,3 +392,28 @@ body[data-mode=menu] #world{filter:brightness(1.14)}
  #menu header nav button:not(#open-hangar){width:30px}
  #station #inventory:before{display:none}
 }
+/* Keep hit boxes stationary while giving touch feedback. */
+button{touch-action:manipulation}
+#station .carousel [role=slider]>*{pointer-events:none}
+#station #hangar .carousel button{min-width:38px;z-index:1}
+#station #hangar .carousel button:active{background:#d3eaff}
+#performance-bars{
+ position:absolute;right:2%;top:1.5%;width:clamp(162px,32%,330px);
+ padding:clamp(5px,1vh,12px) clamp(9px,1vw,16px);
+ border-radius:6px;background:linear-gradient(110deg,#112f48f5,#153c59e8);
+ color:white;box-shadow:0 3px 14px #12365026;pointer-events:none
+}
+#performance-bars label{display:grid;grid-template-columns:3.2em 1fr 2.3em;align-items:center;gap:.45em;font:bold clamp(10px,1.24vw,16px)/1.55 system-ui}
+#performance-bars b{text-align:right;font-variant-numeric:tabular-nums;color:#ffdf70}
+#performance-bars meter{appearance:none;width:100%;height:clamp(5px,.8vw,10px);background:#ffffff30;border:0;border-radius:2px;overflow:hidden}
+#performance-bars meter::-webkit-meter-bar{background:transparent;border:0}
+#performance-bars meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ffb619,#ffe672)}
+#performance-bars meter::-moz-meter-bar{background:#ffcf37}
+#station #hangar #turntable{top:14%;bottom:22%}
+#station #balance{width:59%;font-variant-numeric:tabular-nums}
+#station #saved{overflow-wrap:anywhere}
+@media(pointer:coarse){
+ #menu header nav button:not(#open-hangar){min-height:36px;min-width:34px}
+ #station #hangar .carousel button{min-height:30px}
+ #station #directory button{min-height:32px}
+}

@@ -274,7 +274,7 @@ try{
   await page.click('#settings');
   await page.getByRole('button',{name:'チート解放'}).click();
   await page.check('#cheat');
-  await page.fill('#balance','100000');
+  await page.fill('#balance','320000000000');
   await page.selectOption('#grade','10');
   await page.click('#apply-preview');
   assert.equal(await page.textContent('#rank'),'大尉');
@@ -308,11 +308,13 @@ try{
   assert.ok(await page.isDisabled('#actions button:first-child'));
   await page.click('.fit');
   assert.equal(await page.textContent('#air-name'),'B-2');
+  assert.equal(await page.locator('#performance-bars meter').count(),3);
+  assert.equal(await page.locator('#performance-bars meter').first().getAttribute('value'),'5');
   await page.selectOption('#paint','1');
   await page.click('#resupply');
   await page.click('[data-buy=missiles]');
   await page.click('[data-buy=bullets]');
-  assert.equal(await page.textContent('#money'),'38,400円');
+  assert.equal(await page.textContent('#money'),'195億9,900万円');
   await page.click('#actions button');
   assert.equal(await page.textContent('#air-name'),'B-2');
   assert.equal(await page.inputValue('#paint'),'1');

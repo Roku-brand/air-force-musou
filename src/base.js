@@ -1,4 +1,4 @@
-import {baseServices,formation} from './quartermaster.js';
+import {yen,baseServices,formation} from './quartermaster.js';
 import {defaults,archive,logbook,zoomMap,recommendation} from './campaign.js';
 import {preferences} from './options.js';
 import {aircraft,missions,Sortie} from './sortie.ts';
@@ -7,6 +7,12 @@ const $=id=>document.getElementById(id);
 const ranks='二等兵 一等兵 上等兵 兵長 伍長 軍曹 曹長 准尉 少尉 中尉 大尉 少佐 中佐 大佐 准将 少将 中将 大将 元帥'.split(' ');
 const account={xp:0,cash:0,records:{},kits:{},last:null};
 try{Object.assign(account,JSON.parse(localStorage.getItem('sky.base.v1')))}catch{}
+// Convert saves from the original arcade price scale once.
+const fundingScale=100_000;
+if(!account.procurementYen){
+  account.cash*=fundingScale;
+  account.procurementYen=true;
+}
 export const config=account.preferences??={
   pilot:'第07飛行隊',site:0,time:2,quality:1,volume:80,ambient:45,layout:0,
   squad:'第07飛行隊',leader:0,size:0,position:0,reserve:0
@@ -17,7 +23,7 @@ account.team??={morale:90,skill:0,damage:[],pilot:0,xp:[0,0,0,0],order:[0,1,2,3]
 if(account.last)account.last=account.last.replace(/\s*CR/g,'円');
 account.owned??=['falcon'];
 export const gradeAt=i=>account.records[i]?.grade??(account.records[i]?'CLEAR':'—');
-export const firstBonus=i=>account.records[i]?0:1000*(i+1);
+export const firstBonus=i=>account.records[i]?0:1000*fundingScale*(i+1);
 const stats=account.stats??={flights:0,returns:0,jets:0,ships:0};
 export const stock=account.stock??={missiles:0,bullets:0};
 account.formations??={};
@@ -64,7 +70,7 @@ export function issue(g){
 }
 export const plan=account.plan??={airOrder:'自由交戦',fleetOrder:'自由交戦'};
 const rank=()=>Math.min(18,Math.floor(account.xp/500));
-const yen=n=>n.toLocaleString('ja-JP')+'円';
+
 const funds=()=>yen(account.cash);
 const roles={
   中尉:'第一機動隊副隊長',大尉:'第一機動隊長',少佐:'中央航空連隊作戦主任',中佐:'中央航空連隊副連隊長',
@@ -124,7 +130,7 @@ export function reward(g){
   const win=g.result==='win',old=rank();
   const xp=win?150+g.kills*15+g.intercepts*5+(g.carrier?50:0):0;
   const bonus=win?firstBonus(g.level):0;
-  const pay=Math.round(xp*20*[.75,1,1.5][config.difficulty])+bonus;
+  const pay=Math.round(xp*20*[.75,1,1.5][config.difficulty])*fundingScale+bonus;
   stats.flights++;stats.returns+=Number(win);
   stats.jets+=g.aircraftKills;stats.ships+=g.shipKills;
   account.xp+=xp;
