@@ -76,6 +76,7 @@ button{border-radius:3px}
 .edit-bar{position:absolute;display:flex;align-items:center;gap:6px;top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;color:white;text-shadow:1px 1px 3px black;z-index:3}
 #trial-end,#watch{position:absolute;top:64px;right:10px;font-size:12px;min-height:34px}
 #watch{top:auto;bottom:72px}
+#take-control{position:absolute;bottom:114px;right:10px;background:#ffed38;color:#102239;font-weight:bold;min-height:38px}
 #operations.watching{background:transparent}
 .watching #chart{visibility:hidden}
 #operations #orders{background:#071a2fe8;padding:6px}

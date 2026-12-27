@@ -8,13 +8,28 @@ const dt=1/120;
 
 // Map a desired response to the default nonlinear stick curve.
 const stick=a=>Math.sign(a)*(.105+.895*Math.abs(clamp(a,-1,1))**(1/1.54));
+// Test pilot only: fly back with the same axes and brakes as a player.
+function flyHome(g){
+  const p=g.player,b=g.returnPoint;
+  const z=b.z-p.z;
+  const x=b.x-(g.carrier?6:0);
+  if(g.carrier&&Math.hypot(x-p.x,z-1400)<260)g.onApproach=true;
+  const final=g.onApproach;
+  const heading=final?Math.atan2(x-p.x,clamp(z-130,50,280)):
+    Math.atan2(x-p.x,z-(g.carrier?1400:0));
+  const altitude=final?clamp(26+(z-150)*.135,26,185):g.carrier&&z>700?185:480;
+  const pitch=clamp((altitude-p.y)/Math.max(35,p.speed*.72),-.48,.5);
+  return {...idle,x:stick(wrap(heading-p.yaw)*2.6-g.turn*.5),
+    y:stick((pitch-p.pitch)*3.5-g.pitchRate*.65),thrust:final?(g.plane.id==='zero'?0:-1):1,
+    flare:g.shots.some(s=>s.target===p&&len(sub(s.pos,p))<750)};
+}
 // Fly each route through the ordinary steering and weapon inputs.
 for(const plane of aircraft)for(let level=0;level<7;level++){
   const g=new Sortie(level,undefined,plane);
   let target;
   for(let frame=0;!g.result&&frame<30000;frame++){
     const p=g.player;
-    if(g.returning){g.step(dt,idle);continue}
+    if(g.objectivesMet){g.step(dt,flyHome(g));continue}
     if(level===6){g.step(dt,autoPilot(g));continue}
     if(!target?.hp){
       target=g.objectives.filter(e=>e.hp).sort((a,b)=>len(sub(a,p))-len(sub(b,p)))[0];
@@ -38,7 +53,7 @@ for(const plane of aircraft)for(let level=0;level<7;level++){
     g.step(dt,{x,y,fire,flare,deck:g.deck==='parked',thrust:r>1250||plane.id==='zero'?1:0,gun:g.aim().assisted,fine:0});
   }
   assert.equal(g.result,'win',plane.id+' mission '+(level+1)+' '+(g.reason||g.time));
-  assert.ok(g.returning);
+  assert.ok(g.objectivesMet);
   if(g.carrier)assert.equal(g.deck,'landed');
   assert.ok(g.objectives.every(e=>e.hp===0));
   assert.ok(g.kills>0);
@@ -541,3 +556,31 @@ const pair=orders.ships.filter(o=>o.ally&&o.screen).slice(0,2);
 for(const e of pair){e.salvo=0;navalActions(orders,e,0,dt)}
 assert.equal(orders.shots.filter(s=>s.target===orders.focus).length,1);
 console.log('Fleet spacing, shore strikes, coordinated salvos and opening attrition passed');
+
+const continued=new Sortie(3);
+continued.enemyCarrier.hp=0;
+const survivor=continued.entities.find(o=>o.type==='jet'&&o.hp);
+const initialZ=survivor.z;
+continued.launch(continued.player,null,'fox');
+const round=continued.shots[0];
+continued.step(dt,idle);
+assert.ok(continued.objectivesMet&&continued.shots.includes(round));
+assert.equal(continued.returnPoint,continued.carrier);
+continued.step(dt,{...idle,deck:true,fire:true,x:1});
+assert.equal(continued.deck,null);
+assert.ok(continued.turn>0&&survivor.z!==initialZ&&continued.player.ammo===19);
+assert.equal(continued.result,undefined);
+continued.carrier.hp=0;
+continued.step(dt,idle);
+assert.equal(continued.result,'loss');
+const beacon=new Sortie(0);
+beacon.entities.forEach(o=>o.hp=0);
+beacon.step(dt,idle);
+assert.ok(beacon.objectivesMet&&!beacon.result);
+Object.assign(beacon.player,{...beacon.beacon,x:181});
+beacon.step(dt,idle);
+assert.equal(beacon.result,undefined);
+beacon.player.x=179;
+beacon.step(dt,idle);
+assert.equal(beacon.result,'win');
+console.log('Combat, player control, carrier loss and manual extraction after objectives passed');

@@ -323,7 +323,7 @@ function openBay(i){
 }
 function order(i){
   select(i);
-  show('COMMAND','指揮監督　'+missions[i][0],'<p>自機は自動操縦。戦闘中も部隊の任務を変更できます。</p><div id="plan"></div>',
+  show('COMMAND','指揮監督　'+missions[i][0],'<p>戦闘中は自動操縦。目標達成後は「自機を操縦」で手動着艦してください。</p><div id="plan"></div>',
     [['指揮を開始',()=>start(i,true)],['戻る',pages.back]]);
   orders(plan,$('plan'));$('plan').onchange=refresh;
 }
@@ -481,7 +481,7 @@ function help(){
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
     row('機関銃','F / 右クリック')+row('フレア','C')+row('発艦・自動帰投・解除','L / ゲームパッド Y')+
     row('一時停止・再開','P / Esc')+(renderWorld?row('機体を眺める','V'):'')+row('再出撃','R')+
-    '<p>「機銃迎撃」が出たら、機関銃を連射して敵ミサイルを撃ち落とせます。艦船も自動で迎撃します。海峡海戦では西岸が味方、東岸が敵です。自軍の空母を守り、敵の指揮巡洋艦2隻と空母を沈めてください。</p><p>空母のある作戦では「帰投」で着艦を支援します。甲板で自機の耐久と弾薬が回復します。「発艦」または加速で出撃。敵空母を沈めると増援が止まります。</p><p>上下操作を離すと機首の角度を保持します。水平に戻すには逆方向に操作し、角度を0°に合わせます。減速中は上下左右ともゆっくり動きます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル、Xでフレア。</p><p>左パッドで操縦し、右の大きな弾丸で機関銃、右上でミサイル、右下でフレア。＜で減速、＞で加速。フレアは敵のロックを切り、誘導弾をそらします。再使用まで6秒です。加減速を離すと巡航に戻ります。レーダーの赤い三角が敵機、水色の三角が味方機です。三角の先が進行方向を示します。金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
+    '<p>「機銃迎撃」が出たら、機関銃を連射して敵ミサイルを撃ち落とせます。艦船も自動で迎撃します。海峡海戦では西岸が味方、東岸が敵です。自軍の空母を守り、敵の指揮巡洋艦2隻と空母を沈めてください。</p><p>目標達成後も戦闘が続きます。黄色い四角が帰還先です。空母は艦尾から速度414km/h以下・高度24〜30mで手動着艦。空母がない作戦は帰還点の半径180m以内で終了します。達成前は「帰投」で補給のための着艦を支援します。甲板で自機の耐久と弾薬が回復します。「発艦」または加速で出撃。敵空母を沈めると増援が止まります。</p><p>上下操作を離すと機首の角度を保持します。水平に戻すには逆方向に操作し、角度を0°に合わせます。減速中は上下左右ともゆっくり動きます。白い円は射線、緑の円は機関銃の予測照準、緑枠はミサイルの追尾先です。赤い被ロック警報が出たら旋回してください。</p><p>ゲームパッドは左スティックで操縦、LTで減速、RTで加速、Aで機関銃、Bでミサイル、Xでフレア。</p><p>左パッドで操縦し、右の大きな弾丸で機関銃、右上でミサイル、右下でフレア。＜で減速、＞で加速。フレアは敵のロックを切り、誘導弾をそらします。再使用まで6秒です。加減速を離すと巡航に戻ります。レーダーの赤い三角が敵機、水色の三角が味方機です。三角の先が進行方向を示します。金色は主目標です。地面・海面・艦船や施設に接触すると墜落します。警報が出たら上昇してください。</p><p>ミサイルは前方1,500m以内で追尾し、3秒で1発補充。機関銃は射程930m。照準を合わせて短く連射すると過熱を防げます。</p>',
     [['戻る',pages.back]]);
   sensitivityControl();
 }
@@ -604,10 +604,17 @@ function updateControls(input){
   if($('remaining').textContent!==ammo)$('remaining').textContent=ammo;
 }
 const deckButton=$('deck-action');
+$('take-control').onclick=()=>{
+  if(mode!=='play'||!game.command||!game.objectivesMet)return;
+  game.command=false;
+  game.spectator=null;
+  transition('play');
+};
 deckButton.onclick=()=>{if(mode==='play'){deckTap=true;deckButton.blur()}};
 function updateDeck(){
   const wasHidden=deckButton.hidden;
-  deckButton.hidden=!game.carrier&&!game.returning;
+  $('take-control').hidden=!game.command||!game.objectivesMet;
+  deckButton.hidden=!game.carrier||game.objectivesMet;
   if(wasHidden!==deckButton.hidden)measureHud();
   if(deckButton.hidden)return;
   const depart=game.deck==='parked'||game.deck==='landed';
@@ -647,7 +654,7 @@ function animate(now){
   }else if(mode==='play'||mode==='outro'){
     const input=controls();
     if(mode==='play'){
-      lag+=dt*(game.returning&&game.deck?3:1);
+      lag+=dt;
       while(lag>=1/120){
         // A tap shorter than one frame gets exactly one simulation tick.
         const tick=taps.size?{...input,gun:input.gun||taps.has('gun'),

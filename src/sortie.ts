@@ -40,7 +40,8 @@ export const rules = {ammo:20, refill:3, cooldown:.42, damage:1, combo:4, range:
 export class Sortie {
   deck:DeckPhase=null;deckHeld=false;deckTime=0;
   enemyCarrier?:Unit;
-  returning=false;
+  objectivesMet=false;
+  get returnPoint(){return this.carrier??this.beacon}
   readonly beacon=vec(0,320,-600);
   decoration={};
   trial=false;difficulty=1;radar=1;missileType=0;cannonType=0;
@@ -706,7 +707,7 @@ export class Sortie {
     if(this.result)return;
     const p=this.player;
     const before=vec(p.x,p.y,p.z);
-    const dir=((this.carrier||this.returning)&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
+    const dir=(this.carrier&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
     if(this.deck==='parked')return;
     this.time+=dt;
     if(!this.deck)tryLanding(this);
@@ -722,12 +723,6 @@ export class Sortie {
       if(this.refill>=rules.refill){p.ammo++;this.refill-=rules.refill}
     }else this.refill=0;
     this.countermeasures(dt,!!input.flare);
-    if(this.returning){
-      this.effects(dt);
-      const arrived=this.carrier?this.deck==='landed':hypot(p.x-this.beacon.x,p.z-this.beacon.z)<180;
-      if(arrived)this.result='win';
-      return;
-    }
     if(!this.trial)this.squadron(dt);
     this.projectiles(dt,sub(p,before));
     const servicing=this.deck==='landed'||this.deck==='launch';
@@ -743,13 +738,13 @@ export class Sortie {
     else if(this.trial)return;
     else if(this.carrier&&!this.carrier.hp){
       this.result='loss';this.reason='味方空母が沈没';
-    }else if(this.objectives.every(e=>!e.hp)){
-      this.returning=true;
-      this.target=null;
-      this.lockedBy=[];
-      this.shots=[];
-      if(this.deck==='landed')this.result='win';
-      else if(this.deck!=='final')this.deck='return';
+    }else{
+      if(!this.objectivesMet&&this.objectives.every(e=>!e.hp)){
+        this.objectivesMet=true;
+        if(this.deck==='return'||this.deck==='final')this.deck=null;
+      }
+      if(this.objectivesMet&&(this.carrier?this.deck==='landed':
+        hypot(p.x-this.beacon.x,p.z-this.beacon.z)<180))this.result='win';
     }
   }
 }

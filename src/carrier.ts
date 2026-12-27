@@ -30,13 +30,13 @@ export function tryLanding(g:Sortie){
 // Player carriers sail north. The localizer intercept is behind the stern,
 // leaving a full approach leg to line up and descend. L toggles the assist.
 export function deckFlight(g:Sortie,dt:number,input:PilotInput){
-  const a=g.carrier??{x:g.beacon.x-center,z:g.beacon.z+1020,velocity:vec()},p=g.player;
+  const a=g.carrier!,p=g.player;
   const command=!!input.deck&&!g.deckHeld;
   g.deckHeld=!!input.deck;
   const previous=g.deckTime;
   g.deckTime+=dt;
   if(command){
-    if(!g.deck){g.deck='return';g.deckTime=0}
+    if(!g.deck&&!g.objectivesMet){g.deck='return';g.deckTime=0}
     else if(g.deck==='return'||g.deck==='final'){g.deck=null;g.pitchRate=g.turn=0;g.camYaw=p.yaw}
   }
   if(!g.deck)return;
@@ -80,9 +80,9 @@ export function deckFlight(g:Sortie,dt:number,input:PilotInput){
   p.roll=approach(dt,p.roll,rate*.85,4);
   const speed=returning?clamp(distance*.5,83,g.plane.fast):max(65,g.plane.slow);
   p.speed=approach(dt,p.speed,speed,2);
-  const desiredY=returning?(g.returning&&distance>680?510:distance>1500?235:150):clamp(25+(remaining-103)*.144,25,150);
+  const desiredY=returning?(distance>1500?235:150):clamp(25+(remaining-103)*.144,25,150);
   const pitch=clamp(Math.atan2(desiredY-p.y,max(35,p.speed*.77)),-.53,.55);
-  p.pitch=approach(dt,p.pitch,pitch,g.returning?10:4.5);
+  p.pitch=approach(dt,p.pitch,pitch,4.5);
   const dir=forward(p.yaw,p.pitch);
   Object.assign(p,add(p,dir,p.speed*dt));
   if(g.carrier&&returning&&distance<160){g.deck='final';g.deckTime=0}

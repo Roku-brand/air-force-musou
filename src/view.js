@@ -462,6 +462,16 @@ function instruments(g,cam,touch,mouse){
   if(g.target)marker(g.target);
   const missiles=g.shots.filter(s=>(s.kind==='sam'||s.kind==='airMissile')&&s.target===p&&len(sub(p,s.pos))<1050);
   for(const s of missiles)marker(s.pos,true);
+  const home=g.objectivesMet&&!g.result?g.returnPoint:null;
+  const yellow='#ffed38';
+  const homeRange=home?hypot(home.x-p.x,home.z-p.z):0;
+  if(home){
+    const angle=aimAngle(p,home)-p.yaw;
+    const radius=clamp(.9*(homeRange/(g.level>=5?4600:g.level>=3?3600:2650))**.86*radarR,12,radarR-8);
+    c.save();c.translate(rx+sin(angle)*radius,ry-cos(angle)*radius);
+    c.strokeStyle=yellow;c.lineWidth=2.5;c.strokeRect(-6,-6,12,12);
+    c.fillStyle=yellow;c.fillRect(-2,-2,4,4);c.restore();
+  }
   if(!decked){
   const solution=g.aim(),ret=project(solution.point);
   const bore=project(add(solution.from,forward(p.yaw,p.pitch),rules.gunRange));
@@ -507,7 +517,9 @@ function instruments(g,cam,touch,mouse){
   label(g.trial?'試験飛行':'0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
   const goal=g.level===6?'撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'海峡確保'):g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
     g.boss?missions[g.level][1]:'残り '+live.length+' 目標';
-  label(goal,left,top+19,ink,unit,'left');
+  if(home){
+    label('目標達成　'+(g.carrier?'手動着艦':'帰還点')+' '+Math.round(homeRange)+' m',left,top+19,yellow,unit,'left');
+  }else label(goal,left,top+19,ink,unit,'left');
   if(g.carrier)label('味方空母  '+Math.ceil(100*g.carrier.hp/g.carrier.maxHp)+'%',left,top+38,blue,unit,'left');
   if(g.level===4)label('残り '+remaining.length+' 目標',left,top+38,gold,unit,'left');
   const row=top+(g.carrier||g.level===4?59:40);
@@ -522,17 +534,7 @@ function instruments(g,cam,touch,mouse){
   }
   if(!decked&&g.clearance<100)label('対地 '+Math.round(g.clearance)+' m',left,row+(touch||small?34:60),g.warning>0?red:gold,unit,'left');
   const messageY=portrait?max(row+30,h*.34):max(h*.21,hud.top+(small?110:142));
-  if(g.returning&&!g.result){
-    const base=g.carrier??g.beacon;
-    const distance=Math.round(hypot(base.x-p.x,base.z-p.z));
-    const name=g.carrier?'母艦':'帰還ポイント';
-    label('目標達成　'+name+(g.deck?'へ自動帰投中':'へ帰還せよ'),cx,messageY,gold,unit+2);
-    label(distance+' m',cx,messageY+21,blue);
-    const direction=aimAngle(p,base)-p.yaw;
-    c.save();c.translate(cx,messageY+45);c.rotate(direction);
-    polygon(c,[[0,-10],[7,8],[0,4],[-7,8]],blue);c.restore();
-  }
-  else if(g.result)label(g.result==='win'?'帰還成功':(g.reason||'機体喪失'),cx,messageY,gold,unit+8);
+  if(g.result)label(g.result==='win'?'帰還成功':(g.reason||'機体喪失'),cx,messageY,gold,unit+8);
   else if(decked){
     const text=g.deck==='parked'?'発艦待機　加速で出撃':g.deck==='launch'?'カタパルト発艦':
       (p.hp<g.plane.hp||p.ammo<g.capacity?'修理・補給中':'整備完了　再発艦可能');
@@ -542,6 +544,12 @@ function instruments(g,cam,touch,mouse){
   else if(g.stall>.04)label('失速注意  加速せよ',cx,messageY+5,gold,unit+5);
   else if(missiles.length)label('⚠  ミサイル接近',cx,messageY,red,unit+5);
   else if(g.lockedBy.length)label('被ロック  BREAK',cx,messageY,red,unit+5);
+  else if(home&&g.carrier&&homeRange<1250){
+    const offset=Math.round(home.x-6-p.x);
+    const cue=p.z>=home.z-35||cos(p.yaw)<.7?'艦尾から進入':
+      abs(offset)>=14?(offset>0?'右へ ':'左へ ')+abs(offset)+' m':'中心線上';
+    label(cue+'　414 km/h 以下　高度 24〜30 m',cx,messageY,yellow,unit+1);
+  }
   else if(g.deck)label(g.deck==='final'?'着艦進入中':'母艦へ自動帰投中',cx,messageY,blue,unit+2);
   else if(g.enemyCarrier?.hp&&g.time-g.enemyCarrier.lastLaunch<1.9)label('敵空母から増援',cx,messageY,red,unit+2);
   else if(g.carrier?.hp&&g.time-g.carrier.lastLaunch<1.9)label('僚機が発艦',cx,messageY,blue,unit+2);
