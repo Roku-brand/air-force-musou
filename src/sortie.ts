@@ -1,3 +1,4 @@
+import {station,mounted,rackSize,chasePoint} from './ordnance.ts';
 import {gunSolution,intercept,navalActions} from './naval.ts';
 import {straitFleet,straitSky} from './strait.ts';
 import {park,tryLanding,deckFlight,launchWing,manageCarrier,type DeckPhase} from './carrier.ts';
@@ -53,6 +54,7 @@ export class Sortie {
   fleetOrder='自由交戦';
   cooling=1;
   capacity=rules.ammo;
+  fx=true;
   paint=0;
   intercepts=0;
   impacts:{lost?:boolean;pos:Vec;age:number;mine:boolean;kind:'hit'|'kill'|'water'|'ground'|'intercept'}[]=[];
@@ -71,6 +73,9 @@ export class Sortie {
   decoys:(Vec & {v:Vec;hp:number;life:number})[]=[];
   gunReady=new WeakMap<Target,number>();
   missileReady=new WeakMap<Target,number>();
+  railReady=Array(6).fill(0);
+  nextBeep=0;
+  strike?:{age:number;bearing:number};
   lockedBy:Unit[]=[];nextThreat=0;
   scanAt=0;clearance=Infinity;stall=0;
   orbit?:{yaw:number;pitch:number;distance:number}|null;
@@ -307,11 +312,13 @@ export class Sortie {
   }
   launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'|'airMissile',ally=false){
     const player=kind==='fox',p=this.player;
-    if(player)this.rounds[1]++;
-    const pos=player?add(p,forward(p.yaw+PI/2),(p.ammo%2?1:-1)*min(9,this.plane.tip[0]*.8)):vec(from.x,from.y+4,from.z);
+    const slot=this.rounds[1]%rackSize(this.capacity);
+    if(player){this.rounds[1]++;this.railReady[slot]=this.time+.76}
+    const pos=player?mounted(p,station(this.plane,slot)):vec(from.x,from.y+4,from.z);
     const direct=norm(sub(target??this.aim().point,pos));
-    const dir=player&&target?norm(add(forward(p.yaw,p.pitch),direct,.8)):direct;
-    this.shots.push({pos,dir,target,kind,ally,speed:player?(this.missileType===1?635:this.missileType===2?480:565):kind==='gun'?920:kind==='airMissile'?310:248,life:kind==='gun'?1.08:player?5:7,smoke:0});
+    const dir=player&&target?forward(p.yaw,p.pitch):direct;
+    const cruise=player?(this.missileType===1?635:this.missileType===2?480:565):undefined;
+    this.shots.push({pos,dir,target,kind,ally,cruise,speed:player?p.speed+58:kind==='gun'?920:kind==='airMissile'?310:248,life:kind==='gun'?1.08:player?5:7,smoke:0});
   }
   maneuver(e:Unit,i:number,target:Target,dist:number,dt:number){
     const side=i%2===0?1:-1,phase=(this.time+i*3.3)%19;
@@ -508,13 +515,16 @@ export class Sortie {
       const old=s.pos;
       const mine=s.kind==='fox'||s.kind==='cannon';
       const missile=s.kind!=='gun'&&s.kind!=='cannon';
+      if(s.cruise)s.speed=min(s.cruise,s.speed+dt*1670);
       if(missile&&s.target?.hp){
         let goal:Vec=s.target;
         if(s.kind==='naval'&&'type' in s.target&&s.target.type!=='ship'){
           const distance=hypot(goal.x-old.x,goal.z-old.z);
           goal=vec(goal.x,goal.y+3+min(260,distance*.26),goal.z);
         }
-        if(mine&&'velocity' in s.target){
+        const chasing=mine&&'type' in s.target&&s.target.type==='jet';
+        if(chasing)goal=chasePoint(old,s.target as Unit);
+        else if(mine&&'velocity' in s.target){
           const v=(s.target as Unit).velocity;
           if(v){
             const d=sub(goal,old),dv=dot(d,v),vv=s.speed*s.speed-dot(v,v);
@@ -524,7 +534,7 @@ export class Sortie {
         const toward=norm(sub(goal,old));
         // Limit angular travel per tick and lose lock beyond the seeker cone.
         const angle=Math.acos(clamp(dot(toward,s.dir),-1,1));
-        const limit=mine?1.12:s.kind==='naval'?1.25:s.kind==='sam'?.76:.6;
+        const limit=chasing?1.65:mine?1.12:s.kind==='naval'?1.25:s.kind==='sam'?.76:.6;
         if(angle>1.32)s.target=null;
         else if(angle<=limit*dt)s.dir=toward;
         else{
@@ -590,7 +600,11 @@ export class Sortie {
         if(this.safe<=0){
           const bullet=s.kind==='gun';
           this.safe=bullet?.14:rules.safe;
-          if(!bullet||this.flash<=0)this.sound('damage');
+          if(!bullet){
+            this.strike={age:0,bearing:wrap(aimAngle(s.dir,vec())-p.yaw)};
+            this.burst(pos,22,2.3,'#ff9c31');
+            this.sound('missileHit',1,old);
+          }else if(this.flash<=0)this.sound('damage');
           this.flash=bullet?.18:.46;
           p.hp=max(0,p.hp-(bullet?rules.gunDamage:rules.damage));
         }
@@ -600,10 +614,23 @@ export class Sortie {
       }
     }
     this.shots=this.shots.filter(s=>s.life>0);
+    let closestThreat=Infinity;
+    for(const shot of this.shots){
+      if(shot.target!==p||(shot.kind!=='sam'&&shot.kind!=='airMissile'))continue;
+      const distance=len(sub(shot.pos,p));
+      if(distance<190&&!shot.passed){shot.passed=true;this.sound('flyby',1,shot.pos)}
+      closestThreat=min(distance,closestThreat);
+    }
+    if(closestThreat<1200&&this.time>=this.nextBeep){
+      const urgency=1-closestThreat/1200;
+      this.sound('incoming',urgency);
+      this.nextBeep=this.time+.115+.29*(1-urgency);
+    }else if(closestThreat>=1200)this.nextBeep=0;
     this.trails=this.trails.filter(t=>(t.life-=dt)>0);
     this.effects(dt);
   }
   effects(dt:number){
+    if(this.strike&&(this.strike.age+=dt)>1.12)this.strike=undefined;
     this.impacts=this.impacts.filter(hit=>(hit.age+=dt)<.86);
     if(this.time>=this.smokeAt&&!this.result){
       this.smokeAt=this.time+.083;

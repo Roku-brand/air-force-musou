@@ -59,14 +59,19 @@ export class CombatAudio {
   cue(id:string,source?:Vec,listener?:Player){
     if(id==='fire')void this.play('ignition',{start:.117,gain:.74,pitch:1});
     if(id==='cannon'&&this.context.currentTime>=this.nextGun){
-      this.nextGun=this.context.currentTime+.109;
-      void this.play('cannon',{start:.03,length:.159,gain:.7});
+      this.nextGun=this.context.currentTime+.043;
+      void this.play('cannon',{start:.03,length:.121,gain:.52,pitch:.93+Math.random()*.15});
     }
     if(id==='threat')void this.play('threat',{start:.044,gain:.77});
     if(id==='damage'||id==='kill')void this.play('impact',{gain:id==='damage'?.51:.39,pitch:.9+Math.random()*.2});
     if(!source||!listener)return;
     const distance=len(sub(source,listener)),bearing=aimAngle(listener,source)-listener.yaw;
     const pan=.9*sin(bearing),gain=(.91+.09*cos(bearing))/(1+(distance/1420)**1.55);
+    if(id==='flyby')void this.play('ignition',{gain:.52,pan,start:.18,length:.64,pitch:1.48});
+    if(id==='missileHit'){
+      void this.play('impact',{gain:.98,pan,pitch:1.16});
+      void this.play('impact',{gain:.71,pan:pan*.25,pitch:.61});
+    }
     if(id==='airGun'||id==='shipGun'){
       const ship=id==='shipGun';
       void this.play('cannon',{gain:gain*(ship?.57:.42),pan,start:.056,length:ship?.56:.27,pitch:ship?.63:.93});

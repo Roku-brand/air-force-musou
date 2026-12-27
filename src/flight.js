@@ -99,10 +99,10 @@ function unlock(){
 function sound(id,combo=1,source){
   if(!audio||muted)return;
   combat.cue(id,source,game?.player);
-  if(id==='damage'&&config.vibration)navigator.vibrate?.(65);
+  if(config.vibration&&(id==='damage'||id==='missileHit'))navigator.vibrate?.(id==='damage'?65:[90,34,55]);
   const t=audio.currentTime;
   function note(from,to,duration,amount,type='sine',delay=0){
-    amount*=(['open','back','switch','confirm','tool'].includes(id)?config.uiVol:id==='damage'||id==='kill'?config.impactVol:100)/100;
+    amount*=(['open','back','switch','confirm','tool'].includes(id)?config.uiVol:id==='damage'||id==='missileHit'||id==='kill'?config.impactVol:100)/100;
     if(!amount)return;
     const osc=audio.createOscillator(),env=audio.createGain();
     osc.type=type;
@@ -111,6 +111,15 @@ function sound(id,combo=1,source){
     env.gain.setValueAtTime(amount,t+delay);
     env.gain.exponentialRampToValueAtTime(.0001,t+delay+duration);
     osc.connect(env);env.connect(volume);osc.start(t+delay);osc.stop(t+delay+duration);
+  }
+  if(id==='incoming'){
+    const hz=1080+combo*390;
+    note(hz,hz,.102,.38,'sine');
+    note(hz*2,hz*2,.075,.079,'sine');
+  }
+  if(id==='missileHit'){
+    note(122,31,.69,.74,'triangle');
+    note(2680,2170,.64,.054,'sine',.065);
   }
   if(id==='lock')note(960,1380,.16,.19);
   if(id==='tool')note(2130,1430,.092,.045*config.ambient/100);

@@ -28,7 +28,7 @@ export function autoPilot(g){
   const pitch=g.clearance<90||g.warning>0?.28:clamp((Math.max(floor,target.y+35)-p.y)/Math.max(380,r),-.36,.45);
   const stick=v=>Math.sign(v)*(.105+.895*Math.abs(clamp(v,-1,1))**(1/1.54));
   // A tight orbit inside the turning circle never restores the sight line.
-  if(g.level===6&&target.primary&&r<360&&g.time>=(g.extendUntil??0))
+  if(g.level===6&&(target.primary||target.commandShip)&&r<360&&g.time>=(g.extendUntil??0))
     g.extendUntil=g.time+7;
   if(g.time<g.extendUntil)
     return {x:0,y:stick((.12-p.pitch)*2-g.pitchRate*.6),thrust:1,fine:0,fire:false};

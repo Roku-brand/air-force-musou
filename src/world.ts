@@ -1,3 +1,4 @@
+import {station,rackSize} from './ordnance.ts';
 import {apron} from './apron.js';
 import type {Vec,Aircraft} from './types.ts';
 import type {Sortie} from './sortie.ts';
@@ -62,6 +63,27 @@ function initWorld(el:HTMLCanvasElement){
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00025;sun.shadow.normalBias=.016;
   scene.add(sun,sun.target,skyLight);
+  // Keep one local light allocated: avoid recompiling every material per shot.
+  const flash=new T.PointLight(0xff9c45,0,64,2);
+  root.add(flash);
+  function illuminate(g:Sortie,eye:Vec){
+    flash.intensity=0;
+    if(!g.fx)return;
+    let brightest=0;
+    const offer=(point:Vec,power:number)=>{
+      const distance=Math.hypot(point.x-eye.x,point.y-eye.y,point.z-eye.z);
+      const weight=power/(64+distance*distance);
+      if(weight<=brightest)return;
+      brightest=weight;flash.intensity=power;
+      flash.position.set(point.x,point.y+.7,point.z);
+    };
+    if(g.kick>.1)offer(g.muzzle(),85*g.kick*g.kick);
+    for(const s of g.shots){
+      if(s.kind==='fox'&&(s.age??0)<.17)offer(s.pos,350*(1-(s.age??0)/.17));
+    }
+    for(const hit of g.impacts)if(hit.age<.34)
+      offer(hit.pos,(hit.kind==='kill'?4800:1800)*Math.exp(-hit.age*13));
+  }
   const models=modelFactory(T);
   const templates:Record<string,T.Group>={},fleet:Record<string,T.Group>={},proxies:Record<string,T.Group>={};
   function aircraftModel(id:Aircraft["id"]){
@@ -110,13 +132,14 @@ function initWorld(el:HTMLCanvasElement){
   const tagCanvas=document.createElement('canvas');tagCanvas.width=256;tagCanvas.height=96;
   const tagMap=new T.CanvasTexture(tagCanvas);
   const tag=new T.Mesh(new T.PlaneGeometry(1.8,.67),new T.MeshBasicMaterial({map:tagMap,transparent:true,side:T.DoubleSide,depthWrite:false}));
-  const stores=new T.Group();
-  for(const side of [-1,1])for(let i=0;i<3;i++){
-    const tube=new T.Mesh(new T.CylinderGeometry(.09,.135,2.9,10),new T.MeshStandardMaterial({color:0xdde4e8}));
-    tube.rotation.x=PI/2;tube.position.set(side*(3+i*1.3),-.64,-1.25);stores.add(tube);
+  const stores=new T.Group(),missileBody=models.missile();
+  for(let i=0;i<6;i++){
+    const rack=new T.Group(),body=missileBody.clone();
+    const rail=new T.Mesh(new T.BoxGeometry(.16,.48,1.74),new T.MeshStandardMaterial({color:0x67737e,metalness:.35}));
+    rail.position.y=.39;rack.add(rail,body);stores.add(rack);
   }
   let mark='';
-  function dress(plane:Aircraft,options:{number?:string;badge?:number;ammo?:number;part?:number}={}){
+  function dress(plane:Aircraft,options:{number?:string;badge?:number;ammo?:number;part?:number}={},game?:Sortie){
     if(tag.parent!==own)own.add(tag,stores);
     const label=['⌁','★','ϟ'][options.badge||0]+' '+(options.number||'07');
     if(mark!==label){
@@ -127,9 +150,15 @@ function initWorld(el:HTMLCanvasElement){
     }
     tag.rotation.x=-PI/2;tag.position.set(plane.tip[0]*.53,.26,plane.tip[1]*.62);
     tag.scale.setScalar(plane.size);
-    stores.scale.setScalar(plane.size);stores.visible=plane.id!=='zero'&&plane.id!=='b2';
-    const count=((options.ammo||20)+(options.part===1?6:0));
-    stores.children.forEach((o,i)=>o.visible=i%3<(count>20?3:count>12?2:1));
+    stores.visible=plane.id!=='b2';
+    const count=game?.capacity??((options.ammo||20)+(options.part===1?6:0));
+    const size=rackSize(count);
+    stores.children.forEach((o,i)=>{
+      const offset=station(plane,i);
+      o.position.set(offset.x,offset.y,offset.z);
+      o.visible=i<size;
+      o.children[1].visible=!game||game.time>=game.railReady[i]&&(i-game.rounds[1]%size+size)%size<game.player.ammo;
+    });
   }
   const drawTerrain=seaAndLand(T,root);
 
@@ -198,7 +227,7 @@ function initWorld(el:HTMLCanvasElement){
     obj.quaternion.setFromRotationMatrix(matrix);
   }
   // Pool missile bodies across sorties. Clones share geometry and materials.
-  const missileBody=models.missile(),missiles:T.Group[]=[];
+  const missiles:T.Group[]=[];
   function drawMissiles(g:Sortie,eye:Vec){
     let n=0;
     for(const shot of g.shots){
@@ -213,7 +242,7 @@ function initWorld(el:HTMLCanvasElement){
       const mesh=missiles[n++];
       mesh.visible=true;
       mesh.position.set(pos.x,pos.y,pos.z);
-      mesh.scale.setScalar(min(3.8,1.12+range*.005));
+      mesh.scale.setScalar(min(3.8,1+max(0,range-50)*.005));
       rotate(mesh,axes(Math.atan2(dir.x,dir.z),Math.atan2(dir.y,Math.hypot(dir.x,dir.z))));
     }
     for(;n<missiles.length;n++)missiles[n].visible=false;
@@ -233,7 +262,7 @@ function initWorld(el:HTMLCanvasElement){
     projection.elements[8]=1-2*cam.cx/width;projection.elements[9]=2*cam.cy/height-1;
     camera3D.projectionMatrixInverse.copy(projection).invert();
     playerModel(g.plane,g.time,g.paint);
-    dress(g.plane,g.decoration);
+    dress(g.plane,g.decoration,g);
     renderer.shadowMap.enabled=g.shadows;
     scene.environmentIntensity=g.reflection?[.64,.78,.57][g.sky]:.08;
     if(own.parent!==root)root.add(own);
@@ -263,6 +292,7 @@ function initWorld(el:HTMLCanvasElement){
       rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,e.pitch||0,e.bank||0));
     });
     drawMissiles(g,eye);
+    illuminate(g,eye);
     renderer.render(scene,camera3D);
     return true;
   }

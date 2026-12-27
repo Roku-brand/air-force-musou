@@ -1,3 +1,4 @@
+import {fireball,streak,warning} from './combatFx.js';
 import {sin,cos,atan2,hypot,abs,min,max,PI,add,clamp,sub,vec,len,dot,aimAngle,wrap,forward} from './math.ts';
 import {rand,noise} from './terrain.ts';
 import {gradient,glow,polygon,palettes} from './landscape.js';
@@ -46,7 +47,7 @@ function camera(g){
   const yaw=orbit?orbit.yaw:g.camYaw,pitch=orbit?orbit.pitch:g.camPitch,roll=orbit?0:g.camRoll;
   const basis=axes(yaw,pitch,roll),[r,u,f]=basis;
   const thrust=powerLevel(g);
-  const shake=(g.kick*.95+g.boost*.39+max(0,g.flash)*6);
+  const shake=(g.kick*1.22+g.boost*.39+max(0,g.flash)*6+(g.strike?9*Math.exp(-g.strike.age*8):0));
   const size=g.plane.size;
   const eye=orbit?worldPoint(p,basis,0,0,-orbit.distance):worldPoint(p,basis,-p.roll*2.1*size,(9.2+g.boost*1.7-abs(p.roll)*.85)*size,(-38.5-g.boost*5)*size);
   eye.y=max(eye.y,g.heightAt(eye.x,eye.z)+2.5);
@@ -236,17 +237,23 @@ function scene(g,cam){
       polygon(c,[[-24,0],[0,-7],[24,0],[0,6]],'#192337');
     }
     const r=w.type==='jet'?15:24*q.s;
-    glow(c,0,0,r,'#fff','#ffcc4a','#ff450000');
+    if(g.fx!==false)fireball(c,clamp(w.age/1.7,.03,1),r,w.x*.02);
+    else glow(c,0,0,r,'#fff','#ffcc4a','#ff450000');
     c.restore();
   }
   for(const s of g.trails){
     const q=project(s.pos);
     if(q.z<=15)continue;
-    const r=min(7,(2.9-s.life*2.8)*q.s);
+    const r=min(12,(2.9-s.life*2.8)*q.s);
     c.globalAlpha=s.life*.46;
     if(s.prev){
       const a=project(s.prev);
       if(a.z>15){
+        if(g.fx!==false){
+          c.globalAlpha=s.life*.23;
+          glow(c,q.x,q.y,r*1.6,'#f5f4ed','#edeceba0','#c5cbd200');
+          c.globalAlpha=s.life*.46;
+        }
         c.strokeStyle=s.mine?'#fffdf3':'#d7d6ce';
         c.lineWidth=max(1,r*.6);
         c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
@@ -269,11 +276,11 @@ function scene(g,cam){
   c.globalAlpha=1;
   for(const s of g.shots){
     const tracer=s.kind==='cannon'||s.kind==='gun';
-    const q=project(s.pos),a=project(add(s.pos,s.dir,tracer?(s.ciws?-49:-24):-2.1));
+    const tail=tracer?-min((s.age||0)*s.speed,s.ciws?43:18):-2.1;
+    const q=project(s.pos),a=project(add(s.pos,s.dir,tail));
     if(q.z<=6||a.z<=5)continue;
     if(tracer){
-      c.strokeStyle=s.ally?'#77eaff':s.kind==='cannon'?'#fff9a3':'#ff9155';
-      c.lineWidth=s.ciws?2:1.65;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(q.x,q.y);c.stroke();
+      streak(c,a,q,s.ally||s.kind==='cannon',s.ciws);
       continue;
     }
     // The 3D missile coasts after motor cutoff. Only the launch flash is emissive.
@@ -283,6 +290,10 @@ function scene(g,cam){
       c.scale(scale,scale);
       polygon(c,[[11,0],[6,-1.5],[-3,-1.5],[-8,-4],[-8,4],[-3,1.5],[6,1.5]],'#e8eff6','#293649',.7);
       c.restore();
+    }
+    if(s.target===p&&q.z<640){
+      const halo=clamp(q.s*.88,2,12);
+      glow(c,q.x,q.y,halo,'#fff','#fff5b870','#fff90000');
     }
     const burn=1-(s.age||0)/rules.burnTime;
     if(burn>0){
@@ -294,17 +305,19 @@ function scene(g,cam){
   // A brief hot core and an expanding pressure front stay at the contact
   // point. The aircraft can fly on independently of the detonation.
   for(const hit of g.impacts){
-    const q=project(hit.pos),t=hit.age/.56;
+    const q=project(hit.pos),t=hit.age/.82;
     if(t>=1||q.z<=6||q.x< -100||q.x>w+100||q.y< -100||q.y>h+100)continue;
-    if(!g.visible(cam.eye,{...hit.pos,y:hit.pos.y+.18}))continue;
-    const water=hit.kind==='water',r=clamp(q.s*28,hit.mine?46:12,115);
+    if(!g.visible(cam.eye,add(hit.pos,sub(cam.eye,hit.pos),min(.45,3/max(q.z,1)))))continue;
+    const water=hit.kind==='water',r=clamp(q.s*(hit.kind==='kill'?33:17),hit.mine?17:6,128);
     const f=Math.sqrt(t);
     c.save();c.translate(q.x,q.y);
-    c.globalAlpha=1-t;
+    if(!water&&g.fx!==false)fireball(c,t,r,hit.pos.x);
+    c.globalAlpha=(1-t)**4;
     glow(c,0,0,r*(.65+f),'#fff',water?'#8ee5ffd0':'#ff9a2cde',water?'#39cfff00':'#ff410000');
     glow(c,0,0,r*(1-t)*.76,'white','#fffedbcc','#ffffff00');
     c.lineWidth=2.6*(1-t)+.6;c.strokeStyle=water?'#d7fcff':'#ffdf89';
     c.beginPath();c.ellipse(0,0,r*f,r*f*(water?.27:.93),0,0,PI*2);c.stroke();
+    c.globalAlpha=(1-t)**1.5;
     if(!water){
       // Hot fragments radiate from the first point of contact.
       c.lineCap='round';c.lineWidth=1.9*(1-t)+.45;
@@ -326,7 +339,11 @@ function scene(g,cam){
     const q=project(s.pos);
     if(q.z<=8)continue;
     c.globalAlpha=min(1,s.life*2);
-    const r=clamp(q.s*s.size,2,130);
+    const r=clamp(q.s*s.size*.32,1,32);
+    if(s.color!=='#343841'){
+      const end=project(add(s.pos,s.v,-3.2));
+      if(end.z>5){c.strokeStyle='#ffc275';c.lineWidth=clamp(r*.14,.6,2.5);c.beginPath();c.moveTo(end.x,end.y);c.lineTo(q.x,q.y);c.stroke()}
+    }
     glow(c,q.x,q.y,r,s.color==='#343841'?s.color:'#ffffaf',s.color,s.color+'00');
   }
   c.globalAlpha=1;
@@ -460,8 +477,14 @@ function instruments(g,cam,touch,mouse){
   for(const e of live)if(e!==g.target&&e.type!=='jet')marker(e);
   for(const e of live)if(e!==g.target&&e.type==='jet')marker(e);
   if(g.target)marker(g.target);
-  const missiles=g.shots.filter(s=>(s.kind==='sam'||s.kind==='airMissile')&&s.target===p&&len(sub(p,s.pos))<1050);
-  for(const s of missiles)marker(s.pos,true);
+  const missiles=g.shots.filter(s=>(s.kind==='sam'||s.kind==='airMissile')&&s.target===p&&len(sub(p,s.pos))<1200);
+  let incoming=null,range=Infinity;
+  for(const s of missiles){
+    marker(s.pos,true);
+    const distance=len(sub(p,s.pos));
+    if(distance<range){range=distance;incoming=s}
+  }
+  warning(c,g,incoming,range,w,h,cx,cy);
   const home=g.objectivesMet&&!g.result?g.returnPoint:null;
   const yellow='#ffed38';
   const homeRange=home?hypot(home.x-p.x,home.z-p.z):0;
@@ -535,6 +558,7 @@ function instruments(g,cam,touch,mouse){
   if(!decked&&g.clearance<100)label('対地 '+Math.round(g.clearance)+' m',left,row+(touch||small?34:60),g.warning>0?red:gold,unit,'left');
   const messageY=portrait?max(row+30,h*.34):max(h*.21,hud.top+(small?110:142));
   if(g.result)label(g.result==='win'?'帰還成功':(g.reason||'機体喪失'),cx,messageY,gold,unit+8);
+  else if(g.strike)label('ミサイル被弾',cx,messageY,'#ff8556',unit+6);
   else if(decked){
     const text=g.deck==='parked'?'発艦待機　加速で出撃':g.deck==='launch'?'カタパルト発艦':
       (p.hp<g.plane.hp||p.ammo<g.capacity?'修理・補給中':'整備完了　再発艦可能');
@@ -542,7 +566,7 @@ function instruments(g,cam,touch,mouse){
   }
   else if(g.warning>0)label('▲ 上昇せよ  PULL UP',cx,messageY+8,'#ff663e',unit+7);
   else if(g.stall>.04)label('失速注意  加速せよ',cx,messageY+5,gold,unit+5);
-  else if(missiles.length)label('⚠  ミサイル接近',cx,messageY,red,unit+5);
+  else if(missiles.length)label('ミサイル接近　'+Math.round(range)+' m',cx,messageY,red,unit+(range<320?7:4));
   else if(g.lockedBy.length)label('被ロック  BREAK',cx,messageY,red,unit+5);
   else if(home&&g.carrier&&homeRange<1250){
     const offset=Math.round(home.x-6-p.x);
@@ -649,7 +673,13 @@ function flightEffects(g,cam,webgl){
   if(g.orbit||p.speed===0){c.restore();return}
   if(g.kick>.25){
     const muzzle=cam.project(g.muzzle());
-    glow(c,muzzle.x,muzzle.y,clamp(muzzle.s*1.42,5,44)*g.kick,'#fff','#ffb331cc','#ff820000');
+    const radius=clamp(muzzle.s*1.6,5,44)*g.kick;
+    glow(c,muzzle.x,muzzle.y,radius,'#fff','#ffb331cc','#ff820000');
+    c.save();c.translate(muzzle.x,muzzle.y);c.rotate(g.rounds[0]*2.4);
+    for(let i=0;i<5;i++){
+      c.rotate(PI*.4);polygon(c,[[-2,0],[0,-radius*(.48+i*.12)],[2,0]],'#ffed9db0');
+    }
+    c.restore();
   }
   // Peripheral vapour streaks expand outward from the vanishing point.
   const speed=powerLevel(g),rnd=rand(725);

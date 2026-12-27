@@ -445,6 +445,9 @@ function modelFactory(T){
     const a=new Assembly();
     const ceramic=alloy(0xe1e6e7,.18,.35);
     a.body(ceramic,0,[[-2,0,.15],[-1.83,0,.19],[1.18,0,.19],[1.55,0,.15],[1.89,0,.081],[2.1,0,.01]],undefined,14);
+    a.body(steel,0,[[1.56,0,.151],[1.83,0,.102],[2,0,.056],[2.12,0,.005]],undefined,20);
+    for(const z of [-1.82,-1.12,.31,1.08])a.tube(steel,[0,0,z],[0,0,z+.034],.196);
+    a.tube(amber,[0,0,-1.47],[0,0,-1.37],.195);
     a.tube(iron,[0,0,1.14],[0,0,1.23],.193);
     a.tube(gold,[0,0,.57],[0,0,.72],.194);
     a.tube(iron,[0,0,-2.08],[0,0,-1.92],.144,.163);
@@ -452,6 +455,7 @@ function modelFactory(T){
     for(let i=0;i<4;i++){
       const angle=PI*(.25+i*.5);
       const at=(r,z)=>[r*cos(angle),r*sin(angle),z];
+      a.quad(steel,at(.19,.95),at(.32,.91),at(.32,1.07),at(.19,1.3));
       a.quad(iron,at(.13,-1.94),at(.64,-2.12),at(.64,-1.74),at(.13,-1.12));
       a.quad(ceramic,at(.14,-.95),at(.45,-.91),at(.45,-.68),at(.14,.29));
     }

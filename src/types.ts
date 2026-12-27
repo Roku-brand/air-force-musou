@@ -17,10 +17,10 @@ export interface Unit extends Vec {
 }
 export type Target=Vec & {hp?:number; yaw?:number; pitch?:number; speed?:number};
 export interface Shot {
-  pos:Vec;dir:Vec;kind:'airMissile'|'cannon'|'fox'|'sam'|'gun'|'naval';target?:Target|null;
+  cruise?:number;passed?:boolean;pos:Vec;dir:Vec;kind:'airMissile'|'cannon'|'fox'|'sam'|'gun'|'naval';target?:Target|null;
   speed:number;life:number;ally?:boolean;smoke:number;age?:number;lastSmoke?:Vec;ciws?:boolean;
 }
 export interface Trail {pos:Vec;life:number;mine:boolean;prev?:Vec}
 export interface Spark {pos:Vec;v:Vec;life:number;size:number;color:string}
 export type Wreck=Unit & {age:number;smoke:number};
-export type SoundCue=(event:'damage'|'fire'|'alert'|'lock'|'hit'|'kill'|'cannon'|'salvo'|'launch'|'airGun'|'shipGun'|'threat'|'distantHit',combo?:number,source?:Vec)=>void;
+export type SoundCue=(event:'incoming'|'flyby'|'missileHit'|'damage'|'fire'|'alert'|'lock'|'hit'|'kill'|'cannon'|'salvo'|'launch'|'airGun'|'shipGun'|'threat'|'distantHit',combo?:number,source?:Vec)=>void;

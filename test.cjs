@@ -584,3 +584,38 @@ beacon.player.x=179;
 beacon.step(dt,idle);
 assert.equal(beacon.result,'win');
 console.log('Combat, player control, carrier loss and manual extraction after objectives passed');
+{
+// A crossing target must initially pull the track behind its current
+// position. Both axial passes should stay on the sight line.
+for(const yaw of [0,Math.PI/2,Math.PI]){
+  const g=new Sortie(0),jet=g.entities[0];
+  g.units.forEach(o=>o.hp=0);
+  Object.assign(jet,{hp:3,x:0,y:205,z:980,yaw,pitch:0,velocity:vec(130*Math.sin(yaw),0,130*Math.cos(yaw))});
+  g.launch(g.player,jet,'fox');
+  const missile=g.shots[0],initial=missile.speed;
+  for(let n=0;g.shots.length&&n<600;n++){
+    jet.x+=jet.velocity.x*dt;jet.z+=jet.velocity.z*dt;g.projectiles(dt);
+    if(n===42){
+      assert.ok(missile.speed>initial);
+      if(yaw===Math.PI/2)assert.ok(missile.dir.x<0&&jet.x>0);
+      else assert.ok(Math.abs(missile.dir.x)<.01);
+    }
+  }
+  assert.equal(jet.hp,2);
+}
+const rails=new Sortie(0);
+rails.player.roll=.55;
+rails.launch(rails.player,null,'fox');rails.launch(rails.player,null,'fox');
+const [leftRail,rightRail]=rails.shots;
+assert.ok(leftRail.pos.x<0&&rightRail.pos.x>0&&leftRail.pos.y>rightRail.pos.y);
+const sounds=[];
+const incoming=new Sortie(0,id=>sounds.push([id,incoming.time]));
+incoming.launch(vec(0,201,-780),incoming.player,'airMissile');
+for(let i=0;i<480;i++){incoming.time+=dt;incoming.projectiles(dt)}
+const beeps=sounds.filter(([id])=>id==='incoming').map(([,t])=>t);
+assert.ok(beeps.length>=5&&beeps[1]-beeps[0]>beeps.at(-1)-beeps.at(-2));
+for(const cue of ['flyby','missileHit'])assert.equal(sounds.filter(([id])=>id===cue).length,1);
+assert.equal(incoming.player.hp,incoming.plane.hp-1);
+assert.equal(incoming.strike,undefined);
+console.log('Tail chase, axial passes, banked release, accelerating alarm and impact passed');
+}
