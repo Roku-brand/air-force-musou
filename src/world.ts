@@ -151,13 +151,13 @@ function initWorld(el:HTMLCanvasElement){
     tag.rotation.x=-PI/2;tag.position.set(plane.tip[0]*.53,.26,plane.tip[1]*.62);
     tag.scale.setScalar(plane.size);
     stores.visible=plane.id!=='b2';
-    const count=game?.capacity??((options.ammo||20)+(options.part===1?6:0));
+    const count=game?.capacity??options.ammo??20;
     const size=rackSize(count);
     stores.children.forEach((o,i)=>{
       const offset=station(plane,i);
       o.position.set(offset.x,offset.y,offset.z);
       o.visible=i<size;
-      o.children[1].visible=!game||game.time>=game.railReady[i]&&(i-game.rounds[1]%size+size)%size<game.player.ammo;
+      o.children[1].visible=game?game.time>=game.railReady[i]&&(i-game.rounds[1]%size+size)%size<game.player.ammo:i<count;
     });
   }
   const drawTerrain=seaAndLand(T,root);

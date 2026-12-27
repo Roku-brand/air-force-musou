@@ -619,3 +619,25 @@ assert.equal(incoming.player.hp,incoming.plane.hp-1);
 assert.equal(incoming.strike,undefined);
 console.log('Tail chase, axial passes, banked release, accelerating alarm and impact passed');
 }
+{
+  const base=require('./src/base.js');
+  Object.assign(base.stock,{missiles:4,bullets:200});
+  Object.assign(base.kit('falcon'),{paint:1,loaded:2,bullets:8,wing:true,part:3});
+  const practice=new Sortie(0);
+  base.equip(practice);
+  assert.equal(practice.plane.hp,aircraft[0].hp);
+  assert.equal(practice.player.ammo,20);
+  assert.equal(practice.paint,1);
+  assert.deepEqual(base.stock,{missiles:4,bullets:200});
+  const live=new Sortie(0);
+  assert.equal(base.equip(live,undefined,true),true);
+  assert.equal(base.issue(live),false);
+  assert.deepEqual(base.stock,{missiles:2,bullets:192});
+  for(let i=0;i<480;i++)live.step(dt,{...idle,gun:true,fire:true});
+  assert.deepEqual(live.rounds,[8,2]);
+  assert.equal(live.player.ammo,0);
+  assert.equal(live.gunAmmo,0);
+  const unowned=new Sortie(0,undefined,aircraft[2]);
+  assert.equal(base.issue(unowned),false);
+  console.log('Shared stock, purchase requirement, training and limited ammunition passed');
+}

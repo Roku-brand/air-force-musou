@@ -40,7 +40,7 @@ button{border-radius:3px}
 #menu #select #go{height:clamp(46px,10vh,80px);font-size:clamp(19px,2.4vw,36px);font-style:italic;letter-spacing:.2em}
 #menu .launch{gap:5px}
 #menu #select #command{color:#ffd59e}
-#horizon:has(~#hangar:not([hidden])){background:url(art/workshop.jpg) center/cover}
+body[data-mode=hangar] #horizon{background:url(art/workshop.jpg) center/cover}
 #hangar{--gutter:3vw}
 #hangar:before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,#f2f8fcfa 0%,#f2f8fcec 29%,transparent 48%),linear-gradient(0deg,#d6e5edc9,transparent 33%);pointer-events:none}
 #hangar,#hangar #air-info,#hangar #air-stats,#hangar .row b,#hangar small,#hangar .kicker{color:var(--ink)}
@@ -216,4 +216,90 @@ button{border-radius:3px}
  #station .model-card img{height:clamp(23px,8vh,40px)}
  #station .model-card{font-size:10px}
  #station .spec{grid-template-columns:4em minmax(10px,1fr) 5.6em 2.1em}
+}
+/* Preview base */
+#menu.showcase:before{background:linear-gradient(180deg,#14375b33,transparent 20%,transparent 72%,#102a433b)}
+#horizon:has(~#menu.showcase:not([hidden])){filter:brightness(var(--light)) saturate(1.06)}
+body[data-mode=menu] #world{filter:brightness(1.14)}
+#menu #select #objective,#menu #notice.unread:after{display:none}
+#menu #base-nav button{background:#11375c63;border-radius:6px;min-width:7.6em;backdrop-filter:blur(8px);border:1px solid #ffffff4a;font-weight:700}
+#menu #base-nav button:hover{background:#153f63ad}
+#menu #switcher{background:linear-gradient(90deg,transparent,#102f4e88 23%,#102f4e88 77%,transparent);padding:2px 12px}
+#menu #switcher button{min-height:38px}
+#menu #select #go,#station button.primary{clip-path:none;border-radius:5px;letter-spacing:.04em}
+#menu #select #go:before{display:none}
+#station button:disabled{opacity:.68;cursor:default;box-shadow:none}
+#station .shop-index,#station .fleet-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.6vw,26px)}
+#station .shop-index button,#station .fleet-list button{position:relative;padding:12px;flex-direction:column;align-items:flex-start;background:linear-gradient(145deg,#fff,#deedf7);border:1px solid #fff;border-radius:8px;box-shadow:0 6px 18px #163d5612}
+#station .shop-index button{height:clamp(180px,calc(var(--vh) - 130px),390px);padding:clamp(14px,2vw,32px)}
+.shop-index img,.shop-index svg,.fleet-list img,.fleet-list svg{align-self:center;width:95%;object-fit:contain;min-height:0;height:60%;filter:drop-shadow(0 8px 6px #23415a30)}
+.shop-index svg{color:#53738d}
+.shop-index small{position:absolute;top:12px;left:16px;color:#64849d;letter-spacing:.14em}
+.shop-index b{font-size:clamp(17px,2vw,30px)}
+.shop-index span,.fleet-list span{font-size:clamp(11px,1vw,15px);color:#446583}
+#station .fleet-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#station .fleet-list button{height:clamp(98px,calc((var(--vh) - 90px)/2),270px);gap:2px;align-items:center;font-size:clamp(11px,1.2vw,18px);padding:6px}
+#station .fleet-list button:not(:disabled):hover,#station .shop-index button:hover{border-color:#4381ac;background:white}
+.fleet-list svg{fill:#74899c}
+#station .fleet-list button:disabled{background:#e0e9f1;border-color:#d0dfea}
+#station .stock strong{display:block;font-size:clamp(22px,3vw,40px);margin:4px 0}
+#station .stock button,#assignment button,#apply-preview{min-height:36px;padding:0 14px;margin-top:9px}
+#station .stock button{width:100%}
+#station .chain{grid-template-columns:1fr 1.1fr;align-items:start}
+.chain-list{display:grid;gap:8px}
+#station .chain-list button{justify-content:space-between;position:relative;padding:0 6%;background:white;min-height:clamp(36px,11vh,70px);font-size:clamp(12px,1.3vw,19px);border-left:3px solid #81aac5}
+#station .chain-list button+button:before{content:"";position:absolute;left:10%;top:-9px;height:8px;width:1px;background:#7096b0}
+#station .chain-list button[aria-pressed=true]{border-left-color:#ee781b;background:#fff7e9}
+#station .chain-list span{color:#416580}
+#station #assignment select,#station #grade,#station #balance{min-height:32px;width:48%;padding:4px 8px;background:#f4f9fc;border:1px solid #acc6d9;color:var(--ink)}
+#station #saved{margin-left:8px}
+#station #cheat{width:22px;height:22px;accent-color:#1180b2}
+#station .orders-standby{padding:clamp(22px,5vw,72px);background:linear-gradient(90deg,#09263ef2,#123e5d77),url(art/atlas.jpg) center/cover;color:white;border-radius:6px}
+.orders-standby small{letter-spacing:.15em;color:#e3f3ff}
+#station .orders-standby h2{font-size:clamp(24px,3vw,46px);margin:14px 0}
+#station .orders-standby p{color:white}
+#station[data-screen=hangar]{background:transparent}
+#station[data-screen=hangar] #page-scroll{display:none}
+#station[data-screen=hangar] #bar-title{display:block}
+#station #hangar{grid-area:2/2;position:relative;inset:auto;width:auto;height:auto;--gutter:2%;min-height:0}
+#station #hangar:before{position:absolute;background:linear-gradient(90deg,#f6fbffdb,transparent 52%)}
+#station #hangar #air-data{top:4%;width:39%;max-height:71%;background:#f6fbfff2;border-radius:7px;padding:clamp(8px,1.3vw,24px);border:1px solid white}
+#station #hangar #air-name{display:inline-block;font-size:clamp(17px,2vw,27px);margin:0 8px 4px 0}
+#station #air-title{font-size:11px;color:#2f6586}
+#station #hangar #air-data label{display:flex;align-items:center;gap:4px;font-size:clamp(11px,1vw,16px);border-top:1px solid #d9e4eb;padding:4px 0}
+#station #air-data :is(input,select){margin-left:auto;min-width:0;width:36%;height:clamp(30px,7vh,40px);padding:3px 5px;font-size:inherit}
+#station #air-data small{white-space:nowrap;font-size:.92em}
+#station #air-data button{display:inline-flex;width:48%;min-height:30px;padding:0 2px;font-size:clamp(11px,1vw,14px);margin-top:4px}
+#station #air-data #test-flight{background:#16476a;color:white}
+#station #hangar #turntable{inset:3% 0 24% 42%}
+#station #hangar-bottom{display:flex;gap:10px;bottom:3%}
+#station #hangar #roster button{min-width:0;height:clamp(39px,14vh,98px);font-size:clamp(10px,1.1vw,17px);background:#ffffffec}
+#station #hangar #roster button[aria-pressed=true]{background:#fff3df;color:#b94c00}
+#station #hangar #choose{min-width:0;padding:0 16px;font-size:clamp(13px,1.5vw,20px);clip-path:none}
+#station #hangar #choose svg{display:none}
+#station #hangar #roster{min-width:0}
+@media(orientation:landscape) and (max-height:550px){
+ #station #hangar #air-data{padding:7px 10px;max-height:73%;top:2%}
+ #station #hangar #air-data label{padding:2px 0}
+ #station .tabs button{padding:0 7px}
+ #station[data-screen=product] .studio img{max-height:38vh;object-fit:contain}
+ #station #hangar #roster button{min-height:34px;height:clamp(34px,13vh,70px)}
+}
+@media(orientation:portrait){
+ #station .fleet-list{grid-template-columns:1fr 1fr}
+ #station .shop-index,#station .chain{grid-template-columns:1fr}
+ #station #hangar #air-data{top:40%;width:96%;max-height:40%}
+ #station #hangar #turntable{inset:0 0 60% 0}
+ #station #hangar-bottom{display:grid}
+}
+#station[data-screen=product] #actions .fit{width:auto;margin:0}
+#station .orders-standby small{color:#d6edff;font-size:12px}
+#station #air-data button{min-height:34px}
+#station .chain-list button:focus-visible,#station .fleet-list button:focus-visible{outline:2px solid #1880bc}
+@media(orientation:landscape) and (max-height:355px){
+ #station #hangar #air-data{padding:4px 8px}
+ #station #air-data :is(input,select){height:26px}
+ #station #air-data button{min-height:27px}
+ #menu #base-nav button{min-width:6.3em;height:44px}
+ #station #hangar #air-data label{padding:1px 0}
 }

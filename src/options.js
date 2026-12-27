@@ -43,8 +43,8 @@ export function editPad(c,save){
   }
   layout(c);
 }
-export function preferences(c,fields,save,apply,show,sensitivity){
-  const names=['基本設定','操作設定','画質設定','音響設定','UI設定','データ管理'];
+export function preferences(c,fields,save,apply,show,sensitivity,cheats){
+  const names=['基本設定','操作設定','画質設定','音響設定','UI設定','データ管理','チート開放'];
   const binary=['オフ','オン'];
   function draw(i){
     show('設定','<div class="tabs">'+names.map((n,j)=>'<button aria-pressed="'+(j===i)+'">'+n+'</button>').join('')+'</div><div class="columns"><section id="display"></section><section id="controls"></section></div><p class="hint">変更は自動保存されます。安全余白は文字と操作ボタンだけに適用されます。</p>');
@@ -83,6 +83,7 @@ export function preferences(c,fields,save,apply,show,sensitivity){
       button(b,'ボタン配置を編集',()=>editPad(c,save));
       button(b,'配置を初期化',()=>{c.positions={};c.layout=0;c.stickSize=c.keySize=c.opacity=100;save();apply();draw(i)});
     }
+    if(i===6){cheats(a,b);$('info').querySelector('.hint').remove()}
     if(i===5){
       a.innerHTML='<h3>端末内のセーブデータ</h3><p>戦績・保有資金・機体と作戦の設定をJSON形式で書き出します。</p>';
       button(a,'バックアップを保存',()=>{

@@ -4,11 +4,6 @@ const percentage=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 export const defaults={difficulty:1,weather:0,hour:2,axisX:100,axisY:100,dead:10.5,invert:0,swap:0,stickSize:100,keySize:100,opacity:100,
   engineVol:100,weaponVol:100,impactVol:100,radioVol:100,uiVol:100,shadow:1,reflection:1,cloud:1,fx:1,range:100,resolution:100,fps:60,vibration:0};
 export const recommendation=[1,2,4,1,2,4,1];
-export function spec(p,m){
-  const weight=(m.armor?.025:0)+(m.part===3?.025:0)+Math.max(0,(m.ammo||20)-20)*.003+(m.missile===2?.02:0);
-  return {...p,hp:p.hp+Number(!!m.armor)+Number(m.part===3),turn:p.turn*(1+(m.wing?.1:0)-weight),
-    fast:p.fast*(1+(m.engine?.1:0)-weight*.65),weight};
-}
 export function archive(a,g,old,rank,ranks){
   const s=a.stats,w=g.result==='win',grade=w?g.player.hp>=g.plane.hp*.9?'S':g.player.hp>=g.plane.hp*.6?'A':g.player.hp>=g.plane.hp*.3?'B':'C':'—';
   if(w){
@@ -41,33 +36,6 @@ export function logbook(a,ranks,rank){
   return '<div class="columns log"><section><h3>飛行記録　／　'+ranks[rank]+'</h3>'+grid('飛行時間',Math.floor((s.time||0)/60)+'分 '+(s.time||0)%60+'秒')+grid('最大連続撃破',s.combo||0)+grid('機銃命中率',ratio(0))+grid('ミサイル命中率',ratio(1))+'<h3>機種別　撃墜 ／ 撃沈</h3>'+aircraft.map(p=>{
     const r=a.byPlane?.[p.id];return grid(p.name,(r?.jets||0)+' 機　／　'+(r?.ships||0)+' 隻');
   }).join('')+'</section><section><h3>昇進履歴</h3>'+((a.promotions||[]).map(o=>grid(o.date,o.promotion)).join('')||'昇進記録なし')+'<h3>戦闘履歴　直近40件</h3>'+((a.log||[]).map(o=>grid(o.grade+'　'+missions[o.i][0],aircraft.find(p=>p.id===o.plane).name+' ／ '+o.kills+' 撃破 ／ '+o.time+'秒')).join('')||'出撃記録なし')+'</section></div>';
-}
-export function roster(a,save){
-  const t=a.team,box=document.createElement('section');
-  box.className='personnel';
-  $('info').append(box);
-  function draw(){
-    box.innerHTML='<h3>航空隊長を任命　／　熟練度 '+t.skill+'　士気 '+t.morale+'%</h3><div class="pilots">'+t.order.map(i=>
-      '<button data-pilot="'+i+'" aria-pressed="'+(i===t.pilot)+'"><i style="background-position:'+i*100/3+'% 50%"></i><span>'+['HAWK','IRIS','ATLAS','RAY'][i]+'<small>'+['少佐','大尉','中佐','大尉'][i]+'　'+t.xp[i]+' XP</small></span></button>').join('')+'</div><p>タップで任命・ドラッグで序列を入れ替え。隊長の経験と士気が僚機の攻撃間隔に反映されます。</p><h3>前回の損害</h3>';
-    for(const o of t.damage){
-      const p=document.createElement('p');p.textContent=o.name+'　'+(o.hp?'損傷 '+Math.ceil(o.hp/o.max*100)+'%':'喪失');box.append(p);
-    }
-    const repair=document.createElement('button');repair.textContent=t.damage.length?'修理・補充して士気を回復':'全隊出撃可能';
-    repair.disabled=!t.damage.length;
-    repair.onclick=()=>{t.damage=[];t.morale=Math.min(100,t.morale+10);save();draw()};box.append(repair);
-    box.querySelectorAll('[data-pilot]').forEach(b=>{
-      const i=+b.dataset.pilot;
-      b.onclick=()=>{t.pilot=i;save();draw()};
-      b.onpointerdown=e=>b.setPointerCapture(e.pointerId);
-      b.onpointerup=e=>{
-        const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-pilot]');
-        if(!dest||dest===b)return;
-        const j=t.order.indexOf(+dest.dataset.pilot),k=t.order.indexOf(i);
-        [t.order[j],t.order[k]]=[t.order[k],t.order[j]];save();draw();
-      };
-    });
-  }
-  draw();
 }
 export function zoomMap(visit,select,home){
   const map=document.querySelector('.theater'),wrap=document.createElement('div');

@@ -47,7 +47,7 @@ export function deckFlight(g:Sortie,dt:number,input:PilotInput){
   if(g.deck==='parked'||g.deck==='landed'){
     if(g.deck==='landed'){
       p.hp=min(g.plane.hp,p.hp+dt*g.plane.hp/6);
-      p.ammo=min(g.capacity,p.ammo+Math.floor(g.deckTime*6)-Math.floor(previous*6));
+      if(!g.limited)p.ammo=min(g.capacity,p.ammo+Math.floor(g.deckTime*6)-Math.floor(previous*6));
       g.hot=false;g.heat=0;g.flareCooldown=0;
     }
     // Arrest on the aft deck without snapping back to the catapult.

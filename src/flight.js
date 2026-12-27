@@ -1,7 +1,6 @@
 import {layout} from './options.js';
-import {spec} from './campaign.js';
 import {createStation} from './station.js';
-import {config,plan,training,supplies,refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
+import {config,plan,stock,loadout,owned,refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
 import {orders,autoPilot,chart} from './command.js';
 import {CombatAudio} from './combatAudio.ts';
 import {warmup,preparePreview} from './assets.ts';
@@ -156,7 +155,7 @@ function select(i){
   selected=i;
   updateLoadout();
   $('stage-name').textContent=missions[i][0];
-  $('stage-code').textContent='ステージ選択　/　0'+(i+1);
+  $('stage-code').textContent='練習　/　0'+(i+1);
   $('stage-photo').src=$('art').children[i].src;
   $('command').hidden=!canCommand(i);
   if(renderWorld)warmup(i,chosen);
@@ -176,7 +175,7 @@ function transition(next){
   resetInput();
   mode=next;
   panel.close();
-  $('station').hidden=next!=='station';
+  $('station').hidden=next!=='station'&&next!=='hangar';
   if(next!=='station')panel.append($('info'),$('actions'));
   if(next==='menu'||next==='play')pages.leave();
   bay.hidden=next!=='hangar';
@@ -185,7 +184,7 @@ function transition(next){
   flight.hidden=next!=='play';
   if(!flight.hidden){layout(config);measureHud()}
   $('trial-end').hidden=!game?.trial;
-  $('station').inert=next!=='station';
+  $('station').inert=$('station').hidden;
   document.body.dataset.mode=next;
   $('operations').hidden=next!=='play'||!game?.command;
   flight.classList.toggle('commanding',!!game?.command);
@@ -198,14 +197,14 @@ function transition(next){
 }
 let trialOrigin=null;
 function trial(plane,mod){
-  trialOrigin=mode==='hangar'?'hangar':'shop';
+  trialOrigin=mode==='hangar'?'hangar':'product';
   start(0,false,{plane,mod});
 }
 function endTrial(){
   const index=aircraft.indexOf(game.base),preview=game.decoration;
   game=null;setQuality(1);
-  pages.visit(trialOrigin,trialOrigin==='hangar'?index:selected);
-  if(trialOrigin==='hangar'){fillMod(preview);updateStats()}
+  pages.visit(trialOrigin,index);
+  if(trialOrigin==='hangar'){fillMod(preview);}
 }
 $('trial-end').onclick=endTrial;
 function start(i,command=false,demo=null){
@@ -253,6 +252,7 @@ function start(i,command=false,demo=null){
 }
 function home(confirmed=false){
   uiCue(confirmed===true?'confirm':'back');
+  shoppingDraft=null;
   transition('menu');game=null;showAircraft();
   setQuality(1);
 }
@@ -276,18 +276,20 @@ const row=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>';
 let chosen=aircraft[0],candidate=0;
 try{chosen=aircraft.find(plane=>plane.id===localStorage.getItem('sky.plane'))||chosen}catch{}
 const bay=$('hangar'),table=$('turntable');
+let shoppingDraft=null;
 let spin=-2.42,tilt=.51,grab=null,zoom=1;
 function modifications(){
-  return {wing:$('wing').checked,engine:$('engine').checked,armor:$('armor-up').checked,radar:$('radar-kit').checked,
-    ammo:+$('ammo').value,gun:$('cannon').selectedIndex,missile:$('missiles').selectedIndex,
-    badge:$('badge').selectedIndex,number:$('tail-no').value.replace(/\D/g,'').slice(0,3)||'07',
-    part:+$('part').value,paint:+$('paint').value};
+  const quantity=id=>clamp(Math.floor(+$(id).value)||0,0,+$(id).max);
+  return {paint:+$('paint').value,ammo:quantity('ammo'),bullets:quantity('bullets')};
 }
 function fillMod(m){
-  for(const [id,key] of [['wing','wing'],['engine','engine'],['armor-up','armor'],['radar-kit','radar']])$(id).checked=!!m[key];
-  $('ammo').value=m.ammo||20;$('tail-no').value=m.number||'07';
-  $('badge').selectedIndex=m.badge||0;$('missiles').selectedIndex=m.missile||0;$('cannon').selectedIndex=m.gun||0;
-  $('part').value=m.part||0;$('paint').value=m.paint||0;
+  $('paint').value=m.paint;
+  for(const [id,total,limit] of [['ammo',stock.missiles,26],['bullets',stock.bullets,1200]]){
+    const max=Math.min(total,limit);
+    $(id).max=max;$(id).value=Math.min(m[id],max);
+    $(id+'-stock').textContent='/ '+max+' 発';
+    $(id).onchange=()=>$(id).value=modifications()[id];
+  }
 }
 function updateChoice(){
   $('current-plane').textContent=chosen.name;
@@ -296,25 +298,13 @@ function updateChoice(){
 function browse(i){
   candidate=(i+aircraft.length)%aircraft.length;
   const plane=aircraft[candidate];
-  const saved=kit(plane.id);
-  const upgrades=training[plane.id]||{};
-  $('save-preset').textContent='構成を保存';$('air-data').scrollTop=0;
-  zoom=1;$('preset').selectedIndex=0;fillMod({...upgrades,...saved});
+  $('air-data').scrollTop=0;fillMod(loadout(plane.id));
   $('air-name').textContent=plane.name;
-  $('air-title').textContent=plane.title;
-  $('air-info').textContent=plane.info;
-  $('role').textContent=plane.role;
+  $('air-title').textContent=owned(plane.id)?'本番搭載':'練習専用';
   [...$('roster').children].forEach((button,j)=>button.setAttribute('aria-pressed',j===candidate));
   spin=plane.id==='b2'?-2.91:-2.32;tilt=plane.id==='b2'?.72:.45;zoom=plane.id==='b2'?1.37:1.12;
-  updateStats();
+
   uiCue('switch');
-}
-function updateStats(){
-  const p=aircraft[candidate];
-  const m=modifications(),up=spec(p,m);
-  const delta=(value,original)=>Math.round(value)+(Math.round(value)!==Math.round(original)?' ('+(value>original?'+':'')+(Math.round(value)-Math.round(original))+')':'');
-  $('air-stats').innerHTML=row('最高速度',delta(up.fast*3.6,p.fast*3.6)+' km/h')+row('旋回',delta(up.turn*180/PI,p.turn*180/PI)+'°/秒')+row('耐久',delta(up.hp,p.hp))+row('重量負荷',Math.round(up.weight*100)+'%');
-  for(const b of table.querySelectorAll('button'))b.setAttribute('aria-pressed',$(b.dataset.fit).checked);
 }
 aircraft.forEach((plane,i)=>{
   const button=document.createElement('button');
@@ -328,6 +318,8 @@ aircraft.forEach((plane,i)=>{
 
 function openBay(i){
   browse(i);
+  if(shoppingDraft?.index===i)fillMod(shoppingDraft.mod);
+  shoppingDraft=null;
   $('roster').children[candidate].focus();
 }
 function order(i){
@@ -341,8 +333,8 @@ $('base-nav').append($('open-hangar'));
 function localStorageSafe(){try{return !localStorage.getItem('sky.read')}catch{return false}}
 $('notice').addEventListener('click',()=>{try{localStorage.setItem('sky.read','1')}catch{}$('notice').classList.remove('unread')});
 function updateLoadout(){
-  const p=chosen,m=spec(p,{...training[p.id],...kit(p.id)});
-  $('loadout').innerHTML='<strong>'+p.name+'　'+['FALCON','LIGHTNING II','SPIRIT','ZERO','SHADOW'][aircraft.indexOf(p)]+'</strong><small>'+supplies[kit(p.id).part]+'　／　'+Math.round(3.6*m.fast)+' km/h</small>';
+  const p=chosen;
+  $('loadout').innerHTML='<strong>'+p.name+'　'+['FALCON','LIGHTNING II','SPIRIT','ZERO','SHADOW'][aircraft.indexOf(p)]+'</strong><small>'+p.title+'　／　'+p.role+'</small>';
   $('notice').classList.toggle('unread',localStorageSafe());
   $('objective').textContent=missions[selected][1]+'　→ '+([3,5,6].includes(selected)?'母艦':'帰還点');
 }
@@ -367,7 +359,7 @@ function showcase(now){
   previous=now;
   const hour=new Date().getHours();
   const time=config.time||(hour<5||hour>=19?4:hour<9?1:hour<16?2:3);
-  const light=[1,.83,1,.7,.37][time];
+  const light=[1,.98,1.13,.87,.56][time];
   const sky=$('horizon');
   if(sky.dataset.time!==String(time)||sky.dataset.site!==String(config.site)){
     sky.dataset.site=config.site;
@@ -380,7 +372,7 @@ function showcase(now){
   const moving=!matchMedia('(prefers-reduced-motion:reduce)').matches;
   const ease=moving?Math.min(1,(now-changeTime)/760):1;
   const bomber=chosen.id==='b2';
-  const active=renderWorld?.preview(chosen,heading-(bomber?.69:0)+(moving?Math.sin(now*.00028)*.06:0)+.42*(1-ease)**2,bomber?.32:.155,now*.001,area,kit(chosen.id).paint,config.site,light,kit(chosen.id),(bomber?1.28:1.14)+.1*ease);
+  const active=renderWorld?.preview(chosen,heading-(bomber?.69:0)+(moving?Math.sin(now*.00028)*.06:0)+.42*(1-ease)**2,bomber?.32:.155,now*.001,area,loadout(chosen.id).paint,config.site,light,loadout(chosen.id),(bomber?1.28:1.14)+.1*ease);
   menu.classList.toggle('showcase',!!active);
   if(audio&&now>toolTime&&config.ambient){
     toolTime=now+8200+Math.random()*8000;
@@ -394,40 +386,28 @@ function cycle(step){
   try{localStorage.setItem('sky.plane',chosen.id)}catch{}
 }
 $('prev-plane').onclick=()=>cycle(-1);$('next-plane').onclick=()=>cycle(1);
-const apron=$('apron');let dragStart=0,dragTime=0;
-apron.onpointerdown=e=>{apron.setPointerCapture(e.pointerId);dragStart=dragX=e.clientX;dragTime=performance.now();unlock()};
+const apron=$('apron');
+apron.onpointerdown=e=>{apron.setPointerCapture(e.pointerId);dragX=e.clientX;unlock()};
 apron.onpointermove=e=>{
   if(dragX===null||!apron.hasPointerCapture(e.pointerId))return;
-  heading+=(e.clientX-dragX)*.015;dragX=e.clientX;
+  heading-=(e.clientX-dragX)*.015;dragX=e.clientX;
 };
-apron.onpointerup=e=>{if(Math.abs(e.clientX-dragStart)>70&&performance.now()-dragTime<330){heading=-2.21;cycle(e.clientX<dragStart?1:-1)}};
 apron.onlostpointercapture=()=>dragX=null;
 
 apply();updateChoice();select(0);showAircraft();
 
-for(const b of table.querySelectorAll('button')){
-  b.onpointerdown=e=>e.stopPropagation();
-  b.onclick=()=>$(b.dataset.fit).click();
-}
-$('preset').onchange=()=>{
-  const i=$('preset').selectedIndex,p=aircraft[candidate];
-  const m=[{...training[p.id],...kit(p.id)},{wing:true,missile:1,radar:true,gun:1},{engine:true,missile:2,ammo:26},{armor:true,missile:2,gun:2,radar:true}][i]||kit(p.id).slots?.[i];
-  if(m)fillMod({...modifications(),wing:false,engine:false,armor:false,radar:false,gun:0,ammo:20,...m});
-  updateStats();$('save-preset').textContent='構成を保存';
-};
-$('save-preset').onclick=()=>{
-  const i=Math.max(4,$('preset').selectedIndex);$('preset').selectedIndex=i;
-  (kit(aircraft[candidate].id).slots??={})[i]=modifications();
-  refresh();$('save-preset').textContent='保存済み';
-};
 $('test-flight').onclick=()=>trial(aircraft[candidate],modifications());
-for(const id of ['paint','part','wing','engine','armor-up','radar-kit','cannon','missiles','ammo','badge','tail-no'])$(id).onchange=()=>{updateStats();uiCue('switch')};
+$('paint').onchange=()=>uiCue('switch');
+$('resupply').onclick=()=>{
+  shoppingDraft={index:candidate,mod:modifications()};
+  pages.visit('gear',candidate);
+};
 $('choose').onclick=()=>{
   chosen=aircraft[candidate];
-  training[chosen.id]={wing:$('wing').checked,engine:$('engine').checked,armor:$('armor-up').checked};
-  Object.assign(kit(chosen.id),modifications());
+  const {paint,ammo,bullets}=modifications();
+  Object.assign(kit(chosen.id),{paint,loaded:ammo,bullets});
   refresh();
-  updateChoice();
+  updateChoice();updateLoadout();
   try{localStorage.setItem('sky.plane',chosen.id)}catch{}
   home(true);$('go').focus();
 };
@@ -446,7 +426,7 @@ table.onpointermove=e=>{
     const [a,b]=fingers.values(),d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
     if(pinch)zoom=clamp(zoom*d/pinch,.65,1.7);pinch=d;return;
   }
-  spin+=(e.clientX-grab.x)*.011;
+  spin-=(e.clientX-grab.x)*.011;
   tilt=clamp(tilt+(e.clientY-grab.y)*.007,-1.2,1.52);
   grab={x:e.clientX,y:e.clientY};
 };
@@ -500,7 +480,7 @@ function pause(){
   transition('paused');
   if(game.trial){panel.classList.remove('promoted');show('TEST FLIGHT','試験飛行',game.plane.name+'　戦績には記録されません',[['飛行を再開',pause],['試験終了',endTrial]]);return}
   panel.classList.remove('promoted');
-  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected,game?.command)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['作戦選択へ',home]]);
+  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected,game?.command)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['ホームへ',home]]);
   sensitivityControl();
 }
 function inspect(){
@@ -547,7 +527,7 @@ function report(){
   show(win?'MISSION COMPLETE':'MISSION FAILED',win?(selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
     row('獲得報酬',payment)+row('作戦',missions[selected][0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
     row('ミサイル迎撃',game.intercepts+' 発')+row('最大連撃',game.best)+row('作戦時間',game.time.toFixed(1)+' 秒'),
-    [...(next?[['次の作戦へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected,game?.command)],['作戦選択へ',home]]);
+    [...(next?[['次の練習へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected,game?.command)],['ホームへ',home]]);
 }
 $('go').onclick=()=>start(selected);
 $('sound').onclick=toggleAudio;
@@ -559,6 +539,7 @@ window.addEventListener('keydown',e=>{
   if((mode==='paused'||mode==='help')&&e.target.type==='range'&&!['KeyP','KeyR'].includes(k))return;
   if((mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))||(e.repeat&&k==='Space'&&game))e.preventDefault();
   if(mode==='station'||mode==='hangar'){
+    if(k!=='Escape'&&e.target.matches('input,select'))return;
     if(k==='Escape'&&!e.repeat){e.preventDefault();pages.back();return}
     if(mode==='station'||e.target.tagName==='SELECT')return;
     if(k==='ArrowLeft'||k==='ArrowRight'){

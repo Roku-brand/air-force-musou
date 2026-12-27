@@ -7,7 +7,7 @@
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="flight.css?v=19">
-<link rel="stylesheet" href="daylight.css?v=21">
+<link rel="stylesheet" href="daylight.css?v=23">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -46,8 +46,8 @@
 </div>
 <section id="select">
 <button id="stage-toggle"><img id="stage-photo" alt=""><span><small id="stage-code"></small><b id="stage-name"></b></span><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
-<button id="briefing">作戦詳細</button><button id="command" hidden>指揮監督</button>
-<div class="launch"><span id="objective"></span><button class="primary" id="go">出撃する<svg><use href="#arrow"/></svg></button></div>
+<button id="briefing">詳細</button><button id="command" hidden>指揮監督</button>
+<div class="launch"><span id="objective"></span><button class="primary" id="go">練習する<svg><use href="#arrow"/></svg></button></div>
 </section>
 </main>
 <section id="station" hidden aria-labelledby="page-title">
@@ -61,34 +61,24 @@
   <div id="page-scroll">
     <article id="page">
       <div class="page-heading"><div><small id="section-code"></small><h2 id="page-title" tabindex="-1"></h2></div><span id="page-context"></span></div>
-      <section id="stages" hidden><div id="missions"></div><button id="close-stages">選択を変更せず戻る</button></section>
+      <section id="stages" hidden><div id="missions"></div><button id="close-stages">戻る</button></section>
       <div id="page-content"></div>
     </article>
   </div>
-</section>
-<section id="hangar" hidden aria-label="機体選択">
-  <div class="bay-head"><div class="section-title"><b>整備工場</b><small>HANGAR</small></div><button id="back-menu">戻る</button></div>
-  <div id="turntable" aria-label="ドラッグで機体を回転"><button data-fit="wing">主翼</button><button data-fit="engine">エンジン</button><button data-fit="armor-up">装甲</button><button data-fit="radar-kit">レーダー</button></div>
-  <div id="air-data" aria-live="polite">
-    <div class="kicker" id="role"></div>
-    <h2 id="air-name"></h2>
-    <b id="air-title"></b><p id="air-info"></p>
-    <div id="air-stats"></div><div class="kit"><select aria-label="塗装" id="paint"><option value="0">標準塗装</option><option value="1">洋上迷彩色</option><option value="2">砂漠色</option></select><select aria-label="追加装備" id="part"></select></div>
-    <div id="mods"><label><input type="checkbox" id="wing">主翼</label><label><input type="checkbox" id="engine">エンジン</label><label><input type="checkbox" id="armor-up">装甲</label><label><input type="checkbox" id="radar-kit">レーダー</label></div>
-    <div id="advanced">
-    <label>ミサイル<select id="missiles"><option>汎用</option><option>対空</option><option>対地・対艦</option></select></label>
-    <label>搭載数<select id="ammo"><option>12</option><option>20</option><option>26</option></select></label>
-    <label>機銃<select id="cannon"><option>標準</option><option>速射</option><option>重機銃</option></select></label>
-    <label>機体番号<input id="tail-no" maxlength="3" inputmode="numeric" value="07"></label>
-    <label>部隊章<select id="badge"><option>翼章</option><option>星章</option><option>雷光</option></select></label>
-    <label>構成<select id="preset"><option>カスタム</option><option>制空</option><option>対艦</option><option>対地</option><option>保存枠 A</option><option>保存枠 B</option></select></label>
-    <button id="save-preset">構成を保存</button><button id="test-flight">試験飛行</button></div>
+<div id="hangar" hidden aria-label="整備工場">
+  <div id="turntable" aria-label="ドラッグで機体を回転"></div>
+  <div id="air-data">
+    <h2 id="air-name"></h2><span id="air-title"></span>
+    <label>カラーリング<select id="paint"><option value="0">標準</option><option value="1">洋上ブルー</option><option value="2">サンド</option></select></label>
+    <label>ミサイル<input id="ammo" type="number" inputmode="numeric" step="1" min="0"><small id="ammo-stock"></small></label>
+    <label>機関銃弾<input id="bullets" type="number" inputmode="numeric" step="1" min="0"><small id="bullets-stock"></small></label>
+    <button id="resupply">弾薬を購入　›</button><button id="test-flight">試験飛行</button>
   </div>
   <div id="hangar-bottom">
     <div id="roster"></div>
-    <button class="primary" id="choose">この機体を選択<svg><use href="#arrow"/></svg></button>
+    <button class="primary" id="choose">選択・保存<svg><use href="#arrow"/></svg></button>
   </div>
-</section>
+</div></section>
 <div id="flight" hidden>
 <button id="deck-action" hidden>発艦</button>
 <button id="trial-end" hidden>試験終了</button><button id="pause" aria-label="一時停止">Ⅱ</button>
@@ -127,6 +117,6 @@
 </section>
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button><button id="take-control" hidden>自機を操縦</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=22"></script>
+<script src="dist/sky.js?v=23"></script>
 </body>
 </html>

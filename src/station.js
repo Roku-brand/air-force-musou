@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const sections={
-  product:['機体詳細','AIRFRAME'],stages:['作戦選択','MISSIONS'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
+  fighters:['戦闘機','AIRCRAFT'],gear:['追加装備','SUPPLIES'],product:['機体詳細','AIRFRAME'],stages:['練習','TRAINING'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
   org:['組織図','SQUADRON'],map:['情勢マップ','THEATER'],staff:['参謀本部','OPERATIONS'],
   history:['戦績','RECORDS'],settings:['設定','SYSTEM'],career:['階級','SERVICE'],
   notice:['通知','DISPATCH'],briefing:['作戦詳細','BRIEFING'],help:['操作方法','MANUAL'],command:['指揮監督','COMMAND']
@@ -9,18 +9,13 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
   const station=$('station'),buttons=new Map();
   let routes;
   const active=()=>['station','hangar'].includes(mode());
-  function visit(key,n=key==='hangar'?planeIndex():selected(),restore=false){
+  function visit(key,n=key==='hangar'||key==='gear'?planeIndex():selected(),restore=false){
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=mission.length)return;
     const hash='#base/'+key+'/'+n;
     if(!restore&&location.hash!==hash){
       history.pushState({base:true,depth:(history.state?.depth||0)+1},'',hash);
     }
-    if(key==='hangar'){
-      transition('hangar');
-      routes.hangar(n);
-      return;
-    }
-    transition('station');
+    transition(key==='hangar'?'hangar':'station');
     uiCue('open');
     station.dataset.screen=key;
     $('page-content').append($('info'),$('actions'));
@@ -30,13 +25,13 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     $('page-title').textContent=sections[key][0];
     $('base-profile').textContent=$('rank').textContent+'　 '+$('money').textContent;
     $('page-context').textContent=plane().name+'　/　'+mission[selected()][0];
-    for(const [id,button] of buttons)button.setAttribute('aria-current',id===(key==='product'?'shop':key)?'page':'false');
+    for(const [id,button] of buttons)button.setAttribute('aria-current',id===(['product','fighters','gear'].includes(key)?'shop':key)?'page':'false');
     routes[key]?.(n);
     $('bar-title').textContent=$('page-title').textContent;
     $('page-scroll').scrollTop=0;
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
       $('page').animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:235});
-    $('page-title').focus({preventScroll:true});
+    if(key!=='hangar')$('page-title').focus({preventScroll:true});
     buttons.get(key)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function back(){
@@ -55,8 +50,8 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
   function init(handlers){
     routes=handlers;
     for(const [id,[name]] of Object.entries(sections)){
-      if(!['product','briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
-      if(!['product','career','notice','briefing','command','help'].includes(id)){
+      if(!['fighters','gear','product','briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
+      if(!['fighters','gear','product','career','notice','briefing','command','help'].includes(id)){
         const button=document.createElement('button');
         button.textContent=name;
         button.onclick=()=>visit(id);
@@ -66,7 +61,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     $('base-home').onclick=home;
     $('base-profile').onclick=()=>visit('career');
     $('base-audio').onclick=toggleAudio;
-    $('page-back').onclick=$('close-stages').onclick=$('back-menu').onclick=back;
+    $('page-back').onclick=$('close-stages').onclick=back;
     $('stage-toggle').onclick=()=>visit('stages');
     $('briefing').onclick=()=>visit('briefing');
     $('command').onclick=()=>visit('command');
