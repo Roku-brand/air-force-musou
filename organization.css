@@ -1,0 +1,88 @@
+/* Joint command chart and organization profiles */
+#menu #base-nav #org{gap:.45em;letter-spacing:0;padding-inline:1vw;font-size:clamp(10px,1.45vw,22px)}
+#station #directory button{padding-inline:clamp(5px,1vw,15px)}
+#menu #career #post{letter-spacing:0;white-space:nowrap;font-size:clamp(10px,min(1.45vw,3.1vh),19px)}
+#station:is([data-screen=org],[data-screen=unit]) #page{padding-bottom:20px}
+#station:is([data-screen=org],[data-screen=unit]) #page-scroll{scrollbar-width:thin}
+#station .post-picker,#station .wing-settings{display:flex;gap:10px;align-items:center}
+#station .post-picker{justify-content:center;padding:7px 12px;background:#f7fbffde;border:1px solid #bdd2e3;border-radius:6px}
+.post-picker label,.wing-settings label{display:flex;gap:.8em;align-items:center;font-weight:bold;white-space:nowrap}
+#station .post-picker select,#station #assignment select{width:auto;min-width:0;max-width:100%;background:white;color:#143653;border:1px solid #b7cedd;border-radius:4px;font:inherit;min-height:36px;padding:0 .6em}
+#station .post-picker select{width:clamp(180px,26vw,360px)}
+#station .post-picker button,#station #assignment button{min-height:36px;margin:0;padding:0 1.3em;font-size:inherit;white-space:nowrap}
+#station #appoint:disabled{opacity:1;background:#dcefe9;color:#14664f}
+#station .hierarchy{--wire:#7394ad;--step:clamp(10px,1.3vw,22px);margin-top:var(--step)}
+.joint{--service:#825a22;--tint:#fff3db}
+.air{--service:#15669b;--tint:#dbf1ff}
+.sea{--service:#233f78;--tint:#e4ebff}
+.land{--service:#356554;--tint:#def2e7}
+#station .node{position:relative;width:100%;gap:.3em;display:flex;justify-content:space-between;min-height:clamp(40px,5vw,66px);text-align:left;padding:0 1em;border:1px solid #c0d3df;border-left:4px solid var(--service);box-shadow:0 2px 5px #1c435813;background:white;color:var(--service);font-size:inherit}
+#station .node small{font-size:.85em;white-space:nowrap;color:inherit;opacity:.85}
+#station .node:not(.joint):hover{box-shadow:inset 0 0 0 2px var(--service)}
+#station .node.mine{box-shadow:0 0 0 2px #fc9d23}
+#station .node.mine b:before{content:"◆";font-size:.78em;color:#e78b13;margin-right:.3em}
+.joint-line,.branches{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:var(--step)}
+#station .joint-line .node:first-child{grid-column:2;background:linear-gradient(110deg,#0c263f,#204d70);border-left-color:#ffcb56;color:#ffe095}
+#station .joint-line .node:last-child{margin-left:22%;width:78%;background:var(--tint)}
+.joint-line span{position:absolute;left:calc(66.6667% - var(--step)*.33);width:calc(7.33% + var(--step)*.85);top:50%;border-bottom:2px dotted #a47a37;color:#735527;text-align:center;font-size:.83em;line-height:1.6;transform:translateY(-100%)}
+.branches{padding-top:calc(var(--step)*2)}
+.branches:before,.branches:after,.branch:before,.regiment:before,.detachments:before,.detachments .node:before{content:"";position:absolute;background:var(--wire)}
+.branches:before{left:50%;top:0;height:var(--step);width:1px}
+.branches:after{top:var(--step);left:calc(16.6667% - var(--step)/3);right:calc(16.6667% - var(--step)/3);height:1px}
+.branch,.regiment,.detachments{position:relative}
+.branch:before{top:calc(-1 * var(--step));left:50%;width:1px;height:var(--step)}
+#station .branch>.node{background:var(--service);color:white}
+.regiment{padding-left:var(--step);padding-top:var(--step)}
+.regiment:before{top:0;left:calc(var(--step)*.45);width:1px;height:100%}
+.regiment:last-child:before{height:calc(var(--step) + clamp(20px,2.5vw,33px))}
+#station .regiment>.node{background:var(--tint)}
+.regiment>.node:before{content:"";position:absolute;right:100%;width:calc(var(--step)*.55);margin-right:4px;height:1px;top:50%;background:var(--wire)}
+.detachments{display:grid;gap:5px;padding:5px 0 0 var(--step)}
+.detachments:before{top:0;left:calc(var(--step)*.45);width:1px;bottom:clamp(20px,2.5vw,33px)}
+.detachments .node:before{right:100%;margin-right:4px;width:calc(var(--step)*.55);height:1px}
+#station .unit-lead{background:linear-gradient(115deg,#122e47,var(--service));border-left:4px solid #ffc453;color:white;padding:1.2em 1.6em;border-radius:6px;margin-bottom:.75em}
+#station .unit-lead small{font-weight:bold;color:#ffdf91}
+#station .unit-lead p{margin:.4em 0 0;color:white;line-height:1.6}
+#station .unit-sheet>h3,#station #assignment h3{color:var(--service);margin:1.2em 0 .55em}
+#assignment{margin:.6em 0}
+.grade-path,.relatives{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px}
+.grade-path div{display:flex;gap:1em;align-items:center;background:#ffffffda;border-radius:4px;padding:.6em 1em;font-weight:600}
+#station .grade-path small{color:var(--service);min-width:3em}
+#station .relatives button{font-size:inherit;justify-content:space-between;padding:0 1em}
+#station .wing-settings{flex-wrap:wrap}
+@media(max-width:940px),(max-height:510px){
+ #station .hierarchy{font-size:clamp(10px,1.4vw,13px);--step:10px}
+ #station .node{padding:0 .5em;min-height:34px;border-left-width:3px}
+ .regiment:last-child:before{height:calc(var(--step) + 17px)}
+ .regiment>.node:before{margin-right:3px}
+ .detachments:before{bottom:17px}
+ .detachments .node:before{margin-right:3px}
+ #station .post-picker{padding:4px 6px}
+ #station .post-picker select,#station #assignment select,#station .post-picker button,#station #assignment button{min-height:32px}
+ #station .unit-lead{padding:.8em 1em}
+ .grade-path,.relatives{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #station .wing-settings label{gap:.3em}
+ #station .wing-settings{gap:6px}
+ #station #directory button{font-size:clamp(10px,1.4vw,12px)}
+}
+@media(max-width:720px){
+ #station .hierarchy{--step:7px}
+ #station .node{padding:0 4px}
+ #station .post-picker{gap:4px;font-size:11px}
+ #station .post-picker button{padding:0 .7em}
+ #station .post-picker select{width:166px}
+ #station .post-picker label{gap:.4em}
+ #station .joint-line .node:last-child{margin-left:26%;width:74%}
+ #station .node.mine b:before{display:none}
+ #station #directory button{padding-inline:3px}
+ #menu #base-nav #org{padding:0 4px;gap:4px}
+}
+@media(max-width:520px){
+ #station .post-picker{flex-wrap:wrap}
+ .branches{display:flex;flex-direction:column;gap:15px}
+ .branches:before,.branches:after,.branch:before{display:none}
+ .joint-line{grid-template-columns:1fr 1fr}
+ #station .joint-line .node:first-child{grid-column:1}
+ .joint-line span{left:50%;width:11%}
+ .grade-path{grid-template-columns:1fr}
+}

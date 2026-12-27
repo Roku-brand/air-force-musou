@@ -1,7 +1,6 @@
 import {aircraft} from './sortie.ts';
 const $=id=>document.getElementById(id);
 const prices=[0,15_000_000_000,300_000_000_000,600_000_000,24_000_000_000];
-const teams=[['統合司令部','元帥'],['参謀本部','大将'],['空軍司令部','中将'],['中央航空連隊','大佐'],['第１機動隊','大尉']];
 const packs=[['missiles','ミサイル',4,400_000_000],['bullets','機関銃弾',200,1_000_000]];
 const future=[
   ['F-15','イーグル','M0 2L5 26 12 21 12 35 37 55 37 63 13 60 18 78 7 76 0 69 -7 76 -18 78 -13 60 -37 63 -37 55 -12 35 -12 21 -5 26Z'],
@@ -73,42 +72,8 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}
     };
     draw();
   }
-  function org(){
-    const accessible=i=>rank()>=ranks.indexOf(teams[i][1]);
-    const active=teams.findIndex((_,i)=>accessible(i));
-    facility('組織図','<div class="columns chain"><div class="chain-list">'+teams.map(([name,title],i)=>'<button data-unit="'+i+'"><b>'+name+'</b><span>'+title+'</span></button>').join('')+'</div><section id="assignment"></section></div>');
-    const buttons=[...document.querySelectorAll('[data-unit]')];
-    function open(i){
-      const [name,title]=teams[i],box=$('assignment');
-      buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
-      box.innerHTML='<h3>'+name+'</h3><p>部隊長　'+title+'</p>';
-      if(!accessible(i)){
-        box.insertAdjacentHTML('beforeend','<p class="rank-note">現在は'+ranks[rank()]+'です。<br>'+title+'に昇進すると編成できます。</p>');return;
-      }
-      const saved=a.formations[i]||{size:0,position:0,reserve:0};
-      box.insertAdjacentHTML('beforeend','<label class="row">僚機数<select id="count"></select></label><label class="row">配置<select id="formation-side"></select></label><label class="row">増援<select id="extra"></select></label><button class="primary" id="assign">この編成を使用</button>');
-      const field=(id,values,value)=>{values.forEach(([key,label])=>$(id).add(new Option(label,key)));$(id).value=value};
-      field('count',[[0,'全機'],...[1,2,3,4,6,8,10].map(v=>[v,v+'機まで'])],saved.size);
-      field('formation-side',[[-1,'左翼'],[0,'中央'],[1,'右翼']],saved.position);
-      field('extra',[[0,'なし'],[1,'1機'],[2,'2機']],saved.reserve);
-      if(a.activeUnit===i)$('assign').textContent='使用中';
-      box.onchange=()=>$('assign').textContent='この編成を使用';
-      $('assign').onclick=()=>{
-        if(!accessible(i))return;
-        a.formations[i]={size:+$('count').value,position:+$('formation-side').value,reserve:+$('extra').value};
-        a.activeUnit=i;refresh();open(i);
-      };
-    }
-    buttons.forEach((b,i)=>b.onclick=()=>open(i));
-    open(teams[a.activeUnit]&&accessible(a.activeUnit)?a.activeUnit:active<0?4:active);
-  }
   function staff(){
     facility('参謀本部','<div class="orders-standby"><small>参謀本部　／　作戦指令</small><h2>本番出撃　準備中</h2><p>指令の配信開始まで、練習で各作戦を体験できます。</p></div>',[['練習へ',()=>visit('stages')]]);
   }
-  return {shop,fighters,product,gear,org,staff,cheats};
-}
-export function formation(a,ranks,rank){
-  const team=teams[a.activeUnit],saved=a.formations[a.activeUnit];
-  return team&&saved&&rank>=ranks.indexOf(team[1])?{...saved,squad:team[0]}:
-    {size:0,position:0,reserve:0,squad:'第07飛行隊'};
+  return {shop,fighters,product,gear,staff,cheats};
 }

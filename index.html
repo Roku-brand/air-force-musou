@@ -7,9 +7,10 @@
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=26">
-<link rel="stylesheet" href="daylight.css?v=26">
-<link rel="stylesheet" href="deck.css?v=26">
+<link rel="stylesheet" href="flight.css?v=27">
+<link rel="stylesheet" href="daylight.css?v=27">
+<link rel="stylesheet" href="deck.css?v=27">
+<link rel="stylesheet" href="organization.css?v=27">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -43,7 +44,7 @@
 <div id="switcher"><button id="prev-plane" aria-label="前の機体">‹</button><button id="loadout"></button><button id="next-plane" aria-label="次の機体">›</button></div>
 <div id="base-nav">
 <button id="shop"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6M9 20h1m8 0h1" /></svg>ショップ</button>
-<button id="org"><svg viewBox="0 0 24 24"><path d="M9 2h6v6H9zM12 8v4H5v4m7-4h7v4M2 16h6v6H2zm14 0h6v6h-6z"/></svg>組織図</button>
+<button id="org"><svg viewBox="0 0 24 24"><path d="M9 2h6v6H9zM12 8v4H5v4m7-4h7v4M2 16h6v6H2zm14 0h6v6h-6z"/></svg>軍組織構成</button>
 <button id="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/></svg>情勢マップ</button>
 <button id="staff"><svg viewBox="0 0 24 24"><path d="M2 9l10-6 10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>参謀本部</button>
 <button id="history"><svg viewBox="0 0 24 24"><path d="M5 3h14v6a7 7 0 0 1-14 0zM12 16v5m-5 0h10M5 5H1q0 7 5 7m13-7h4q0 7-5 7"/></svg>戦績</button>
@@ -122,6 +123,6 @@
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button><button id="take-control" hidden>自機を操縦</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
 <dialog id="rotate-phone"><svg viewBox="0 0 100 80" width="100" fill="none" stroke="currentColor" stroke-width="3"><rect x="8" y="13" width="84" height="54" rx="8"/><path d="M82 31v18M23 41h49m-12-12 12 12-12 12"/></svg><h2>横向きでプレイ</h2><p>スマホを横にしてください。</p><button class="primary" id="rotate-start">全画面で横向きにする</button></dialog>
-<script src="dist/sky.js?v=26"></script>
+<script src="dist/sky.js?v=27"></script>
 </body>
 </html>

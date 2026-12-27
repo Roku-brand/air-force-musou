@@ -651,3 +651,23 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(base.issue(unowned),false);
   console.log('Shared stock, purchase requirement, training and limited ammunition passed');
 }
+{
+  const {units,positions,posting,formation}=require('./src/organization.js');
+  assert.equal(units.length,33);
+  for(const u of units){
+    assert.ok(u.parent===null?u.id===0:u.parent<u.id);
+    assert.ok(positions(u.grade).some(p=>p.unit.id===u.id));
+  }
+  for(let g=0;g<19;g++){
+    const posts=positions(g);
+    assert.ok(posts.length>=2);
+    assert.equal(new Set(posts.map(p=>p.title)).size,posts.length);
+    for(const p of posts)assert.equal(posting({posts:{[g]:p.key}},g).title,p.title);
+  }
+  assert.equal(new Set(Array.from({length:10},(_,g)=>posting({},g).title)).size,10);
+  assert.equal(posting({branch:'sea'},15).title,'海軍司令部参謀長');
+  const legacy={activeUnit:4,formations:{4:{size:2,position:1,reserve:0}}};
+  assert.equal(formation(legacy,10).squad,'第一機動隊');
+  assert.equal(formation(legacy,9).size,0);
+  console.log('Organization, rank selection and legacy formations passed');
+}

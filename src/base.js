@@ -1,5 +1,6 @@
+import {organization,posting,formation} from './organization.js';
 import {decorateRank} from './deck.js';
-import {yen,baseServices,formation} from './quartermaster.js';
+import {yen,baseServices} from './quartermaster.js';
 import {defaults,archive,logbook,zoomMap,recommendation} from './campaign.js';
 import {preferences} from './options.js';
 import {aircraft,missions,Sortie} from './sortie.ts';
@@ -73,12 +74,7 @@ export const plan=account.plan??={airOrder:'自由交戦',fleetOrder:'自由交�
 const rank=()=>Math.min(18,Math.floor(account.xp/500));
 
 const funds=()=>yen(account.cash);
-const roles={
-  中尉:'第一機動隊副隊長',大尉:'第一機動隊長',少佐:'中央航空連隊作戦主任',中佐:'中央航空連隊副連隊長',
-  大佐:'中央航空連隊長',准将:'空軍司令部作戦部長',少将:'空軍司令部参謀長',中将:'空軍司令官',
-  大将:'参謀総長',元帥:'統合司令官'
-};
-export const role=name=>roles[name]||'第一機動隊員';
+export const role=name=>posting(account,ranks.indexOf(name))?.title??'第一機動隊員';
 const commandLevels=[3,6];
 export const canCommand=i=>commandLevels.includes(i);
 export function refresh(){
@@ -103,7 +99,7 @@ export function equip(g,override,live=false){
   g.route=[];
   g.focus=null;
   g.priority=g.focus;
-  const unit=formation(account,ranks,rank());
+  const unit=formation(account,rank());
   const members=g.allies.filter(o=>o.type==='jet'&&o.hp);
   const leader=members[0];
   if(leader){
@@ -218,7 +214,7 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     document.querySelectorAll('[data-site],[data-region]').forEach(b=>b.onclick=briefing(Number(b.dataset.site??b.dataset.region)));
   }
   function career(){
-    facility('階級と任務評価','<div class="metrics"><div>現在の階級<strong>'+ranks[rank()]+'</strong></div><div>累計評価<strong>'+account.xp+'</strong></div><div>次の昇進まで<strong>'+(rank()===18?'最高階級':500-account.xp%500)+'</strong></div><div>資金<strong>'+funds()+'</strong></div></div><div class="ranks">'+ranks.map((name,i)=>'<div class="'+(rank()===i?'current':'')+'">'+line((rank()===i?'★ ':'')+name,i*500+' 評価')+'</div>').join('')+'</div>');
+    facility('階級と任務評価','<div class="metrics"><div>現在の階級<strong>'+ranks[rank()]+'</strong></div><div>累計評価<strong>'+account.xp+'</strong></div><div>次の昇進まで<strong>'+(rank()===18?'最高階級':500-account.xp%500)+'</strong></div><div>資金<strong>'+funds()+'</strong></div></div><div class="ranks">'+ranks.map((name,i)=>'<div class="'+(rank()===i?'current':'')+'">'+line((rank()===i?'★ ':'')+name,i*500+' 評価')+'</div>').join('')+'</div>',[['軍組織構成で役職を選ぶ',()=>visit('org')]]);
   }
   refresh();
   function stages(n){
@@ -237,5 +233,5 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     options.querySelector('button').onclick=()=>visit('briefing',[...deck.children].indexOf(nearest()));
     requestAnimationFrame(()=>deck.children[n].scrollIntoView({inline:'center',block:'nearest'}));
   }
-  return {...services,stages,map,career,settings,notice,history:records,briefing:details};
+  return {...services,...organization({account,ranks,rank,refresh,facility,visit}),stages,map,career,settings,notice,history:records,briefing:details};
 }
