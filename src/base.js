@@ -1,3 +1,4 @@
+import {decorateRank} from './deck.js';
 import {yen,baseServices,formation} from './quartermaster.js';
 import {defaults,archive,logbook,zoomMap,recommendation} from './campaign.js';
 import {preferences} from './options.js';
@@ -84,7 +85,7 @@ export function refresh(){
   if(typeof document==='undefined')return;
   $('rank').textContent=ranks[rank()];
   $('post').textContent='（'+role(ranks[rank()])+'）';
-  $('career').dataset.seniority=rank()>=14?'general':rank()>=8?'officer':'crew';
+  decorateRank(rank());
   $('progress').value=rank()===18?500:account.xp%500;
   $('money').textContent=funds();
   $('base-profile').textContent=ranks[rank()]+'　 '+funds();
@@ -138,6 +139,7 @@ export function reward(g){
   const previous=account.records[g.level];
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
   archive(account,g,old,rank(),ranks);
+  try{localStorage.removeItem("sky.read")}catch{}
   account.last=missions[g.level][0]+(win?'　帰還成功':'　作戦失敗')+'　+'+yen(pay);
   refresh();
   return '+'+yen(pay)+(bonus?'（初回 '+yen(bonus)+' 含む）':'')+'　+'+xp+' 評価'+(rank()>old?'　昇進 '+ranks[rank()]:'');
@@ -179,7 +181,7 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     }
   }
   const services=baseServices({account,ranks,rank,refresh,facility,visit,trial});
-  function settings(){preferences(config,fields,refresh,apply,facility,sensitivityControl,services.cheats)}
+  function settings(){preferences(config,fields,refresh,apply,facility,sensitivityControl,services.cheats,()=>visit('help'))}
   function records(){
     const awards=[['初帰還',stats.returns,1],['エース',stats.jets,5],['海上撃破章',stats.ships,3],['全域制覇',cleared(),7]];
     facility('戦績','<div class="metrics">'+[['出撃完了',stats.flights+' 回'],['生還率',stats.flights?Math.round(stats.returns/stats.flights*100)+'%':'—'],['撃墜',stats.jets+' 機'],['撃沈',stats.ships+' 隻']].map(([label,value])=>'<div>'+label+'<strong>'+value+'</strong></div>').join('')+'</div>'+

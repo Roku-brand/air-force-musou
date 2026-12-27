@@ -43,7 +43,7 @@ export function editPad(c,save){
   }
   layout(c);
 }
-export function preferences(c,fields,save,apply,show,sensitivity,cheats){
+export function preferences(c,fields,save,apply,show,sensitivity,cheats,manual){
   const names=['基本設定','データ管理','チート解放'];
   const binary=['オフ','オン'];
   function draw(i){
@@ -68,6 +68,7 @@ export function preferences(c,fields,save,apply,show,sensitivity,cheats){
     if(i===0){
       sensitivity();b.append($('info').querySelector('.sensitivity'));
       fields([['画質','quality',[['自動',1],['低',.65],['中',.82],['高',1.1],['最高',2]]]],a);
+      button(a,'操作方法',manual);a.lastChild.id='help';
       button(b,'ボタン配置を編集',()=>editPad(c,save));
     }
     if(i===2){cheats(a,b);$('info').querySelector('.hint').remove()}

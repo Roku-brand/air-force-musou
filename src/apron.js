@@ -120,6 +120,8 @@ export function apron(parent,gear,airframe){
   c.fillStyle=grad;c.fillRect(0,0,128,128);
   const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}));
   root.add(shadow);shadow.rotation.x=-Math.PI/2;shadow.position.y=.05;
+  const contact=shadow.clone();
+  contact.scale.set(15,5,1);contact.position.y=.06;root.add(contact);
   const jet=airframe.clone();root.add(jet);
   return (id,t,yaw,extent)=>{
     root.visible=id>=0;if(!root.visible)return;
@@ -129,6 +131,8 @@ export function apron(parent,gear,airframe){
     root.scale.setScalar(scale);root.position.y=-2.98*scale;
     wheels.position.y=2.98;wheels.rotation.y=-yaw;
     shadow.scale.set(22,17,1);
+    contact.rotation.set(-Math.PI/2,0,-yaw+Math.PI/2);
+    contact.visible=id!==1;
     cart.visible=crew.visible=id===1;
     cart.position.set(18*Math.sin(t*.17),0,-9);
     crew.position.set(-10.6,0,1.4);crew.rotation.y=.8+Math.sin(t)*.3;

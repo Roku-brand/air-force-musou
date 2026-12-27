@@ -8,7 +8,7 @@ const sections={
 export function createStation({transition,mode,home,uiCue,selected,mission,plane,planeIndex,toggleAudio}){
   const station=$('station'),buttons=new Map();
   let routes,current;
-  const parents={product:'fighters',fighters:'shop',gear:'shop',briefing:'stages',command:'stages'};
+  const parents={help:'settings',product:'fighters',fighters:'shop',gear:'shop',briefing:'stages',command:'stages'};
   const active=()=>['station','hangar'].includes(mode());
   function visit(key,n=key==='hangar'||key==='gear'?planeIndex():selected(),restore=false){
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=mission.length)return;
@@ -57,7 +57,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
   function init(handlers){
     routes=handlers;
     for(const [id,[name]] of Object.entries(sections)){
-      if(!['fighters','gear','product','briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
+      if(!['help','fighters','gear','product','briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
       if(!['fighters','gear','product','career','notice','briefing','command','help'].includes(id)){
         const button=document.createElement('button');
         button.textContent=name;
@@ -65,6 +65,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
         buttons.set(id,button);$('directory').append(button);
       }
     }
+    $('wallet').onclick=()=>visit('shop');
     $('base-profile').onclick=()=>visit('career');
     $('base-audio').onclick=toggleAudio;
     $('page-back').onclick=back;

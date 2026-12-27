@@ -52,6 +52,18 @@ try{
     await mobile.waitForSelector('#rotate-phone[open]');
     await mobile.setViewportSize({width:844,height:390});
     await mobile.waitForSelector('#rotate-phone',{state:'hidden'});
+    const deckSwipe=async()=>mobile.evaluate(()=>{
+      const el=document.getElementById('apron');
+      for(const [type,x] of [['pointerdown',540],['pointermove',350],['pointerup',350]]){
+        el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:42,pointerType:'touch',clientX:x,clientY:160}));
+      }
+      return document.querySelector('#loadout strong').textContent;
+    });
+    assert.equal(await deckSwipe(),'F-35A');
+    await mobile.tap('#prev-plane');
+    await mobile.tap('#gallery');
+    assert.equal(await deckSwipe(),'F-07');
+    await mobile.tap('#gallery');
     await mobile.tap('#shop');
     const fit=await mobile.locator('#fighters-link').boundingBox();
     assert.ok(fit.y+fit.height<=369);
@@ -162,10 +174,18 @@ try{
     await page.click('#sound');
     assert.equal(await tones(),4);
     console.log('Home sounds and mute OK');
+    await page.click('#gallery');
+    assert.ok(await page.isHidden('#go'));
+    await page.keyboard.press('Escape');
+    await page.click('#wallet');
+    await page.click('#page-back');
+    await page.click('#settings');
     await page.click('#help');
     const sensitivity=page.getByRole('slider',{name:'操縦感度'});
     assert.equal(await sensitivity.inputValue(),'65');
     await sensitivity.fill('45');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#help');
     await page.keyboard.press('Escape');
     await page.reload();
     await page.click('#go');

@@ -317,7 +317,8 @@ function initWorld(el:HTMLCanvasElement){
     display?.(site,t,yaw,extent);
     key.intensity=3.6*light;rim.intensity=4.5*light;
     key.color.setHex(site<0?0xfff1df:light<.55?0x8bbfff:light<1?0xffc185:0xfff1df);
-    hangar.environmentIntensity=1.26*light;
+    hangar.environmentIntensity=(site<0?1.26:1.49)*light;
+    rim.position.x=site<0?3:3+Math.sin(t*.22)*1.6;
     const distance=extent*4.22/zoom*height/min(area.width,area.height*1.17);
     lens.position.set(0,distance*sin(pitch),distance*cos(pitch));
     lens.lookAt(0,0,0);

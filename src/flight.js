@@ -1,3 +1,4 @@
+import {deckControls,welcome} from './deck.js';
 import {layout} from './options.js';
 import {createStation} from './station.js';
 import {config,plan,stock,allocate,capacity,loadout,owned,refresh,kit,equip,canCommand,reward,setupBase} from './base.js';
@@ -31,6 +32,7 @@ function mix(){
     const active=(!menu.hidden||mode==='hangar'||mode==='station')&&!document.hidden;
     const gain=active?config.ambient*.01:0;
     baseNoise.wind.gain.setTargetAtTime(gain*(config.site===0?.2:.075),audio.currentTime,.15);
+    baseNoise.surf.gain.setTargetAtTime(config.site===0?gain*.14:0,audio.currentTime,.25);
     baseNoise.jet.gain.setTargetAtTime(.22*gain,audio.currentTime,.12);
   }
 }
@@ -89,7 +91,11 @@ function unlock(){
     wave.buffer=cycle;wave.loop=true;
     const swell=audio.createGain();swell.gain.value=0;
     wave.connect(swell.gain);low.connect(swell);swell.connect(breeze);wave.start();
-    baseNoise={wind:breeze,jet,buffer};
+    const surf=audio.createGain(),wash=audio.createBiquadFilter(),tide=audio.createGain();
+    wash.type='bandpass';wash.frequency.value=510;wash.Q.value=.58;
+    wind.connect(wash);wash.connect(tide);tide.gain.value=.14;
+    wave.connect(tide.gain);tide.connect(surf);surf.gain.value=0;surf.connect(volume);
+    baseNoise={wind:breeze,jet,buffer,surf};
     window.speechSynthesis?.getVoices();
   }
   if(audio.state!=='running')audio.resume().catch(()=>{});
@@ -132,6 +138,7 @@ function sound(id,combo=1,source){
     note(765,790,.125,.12,'sine',.06);
   }
   if(id==='launch'){
+    note(2630,1770,.135,.08,'triangle');note(1290,1250,.19,.09,'sine',.035);
     note(155,53,.32,.27,'triangle');
     note(260,880,.38,.085,'sine',.035);
   }
@@ -155,7 +162,7 @@ function select(i){
   selected=i;
   updateLoadout();
   $('stage-name').textContent=missions[i][0];
-  $('stage-code').textContent='練習　/　0'+(i+1);
+  $('stage-code').textContent='PRACTICE  /  0'+(i+1);
   $('stage-photo').src=$('art').children[i].src;
   $('command').hidden=!canCommand(i);
   if(renderWorld)warmup(i,chosen);
@@ -253,7 +260,7 @@ function start(i,command=false,demo=null){
 function home(confirmed=false){
   uiCue(confirmed===true?'confirm':'back');
   shoppingDraft=null;
-  transition('menu');game=null;showAircraft();
+  transition('menu');game=null;changeTime=performance.now();welcome();showAircraft();
   setQuality(1);
 }
 function show(kicker,title,content,actions){
@@ -387,13 +394,13 @@ function order(i){
     [['指揮を開始',()=>start(i,true)],['戻る',pages.back]]);
   orders(plan,$('plan'));$('plan').onchange=refresh;
 }
-let heading=-2.21,dragX=null,previous=-1000,ready=null;
+let previous=-1000,ready=null;
 $('base-nav').append($('open-hangar'));
 function localStorageSafe(){try{return !localStorage.getItem('sky.read')}catch{return false}}
 $('notice').addEventListener('click',()=>{try{localStorage.setItem('sky.read','1')}catch{}$('notice').classList.remove('unread')});
 function updateLoadout(){
   const p=chosen;
-  $('loadout').innerHTML='<strong>'+p.name+'　'+['FALCON','LIGHTNING II','SPIRIT','ZERO','SHADOW'][aircraft.indexOf(p)]+'</strong><small>'+p.title+'　／　'+p.role+'</small>';
+  $('loadout').innerHTML='<strong>'+p.name+'</strong><small>'+['FALCON','LIGHTNING II','SPIRIT','ZERO','SHADOW'][aircraft.indexOf(p)]+'</small>';
   $('notice').classList.toggle('unread',localStorageSafe());
   $('objective').textContent=missions[selected][1]+'　→ '+([3,5,6].includes(selected)?'母艦':'帰還点');
 }
@@ -414,24 +421,29 @@ function showAircraft(){
   });
 }
 function showcase(now){
-  if(ready!==chosen||document.hidden||now-previous<(dragX!==null?16:config.quality===.65?80:32))return;
+  if(ready!==chosen||document.hidden||now-previous<(deck.active?16:config.quality===.65?80:32))return;
   previous=now;
   const hour=new Date().getHours();
   const time=config.time||(hour<5||hour>=19?4:hour<9?1:hour<16?2:3);
   const light=[1.15,1.12,1.24,1.06,.86][time];
   const sky=$('horizon');
   if(sky.dataset.time!==String(time)||sky.dataset.site!==String(config.site)){
+    $('weather').dataset.site=config.site;
+    $('weather').style.setProperty('--light',light);
     sky.dataset.site=config.site;
     sky.dataset.time=time;
     sky.style.setProperty('--light',light);
     sky.style.setProperty('--sky','url(art/'+['deck','harbor-sky','workshop'][config.site]+(config.site===1?'.png)':'.jpg)'));
   }
-  const area=new DOMRect(menu.offsetLeft+menu.clientWidth*.08,menu.offsetTop+menu.clientHeight*.105,menu.clientWidth*.84,menu.clientHeight*.77);
+  const area=new DOMRect(menu.offsetLeft+menu.clientWidth*.08,menu.offsetTop+menu.clientHeight*.086,menu.clientWidth*.84,menu.clientHeight*.77);
   setQuality(config.quality===.65?.65:1);
   const moving=!matchMedia('(prefers-reduced-motion:reduce)').matches;
   const ease=moving?Math.min(1,(now-changeTime)/760):1;
   const bomber=chosen.id==='b2';
-  const active=renderWorld?.preview(chosen,heading-(bomber?.69:0)+(moving?Math.sin(now*.00028)*.06:0)+.42*(1-ease)**2,bomber?.32:.155,now*.001,area,loadout(chosen.id).paint,config.site,light,loadout(chosen.id),(bomber?1.28:1.14)+.1*ease);
+  const idle=moving&&!deck.active?Math.max(0,now-deck.last-1600):0;
+  const yaw=deck.heading-(bomber?.44:0)+Math.sin(idle*.00028)*.075+.36*(1-ease)**2;
+  const zoom=(bomber?1.56:1.43)*deck.zoom*(1-.12*(1-ease)**2);
+  const active=renderWorld?.preview(chosen,yaw,(bomber?.28:.123)+.009*Math.sin(idle*.00036),now*.001,area,loadout(chosen.id).paint,config.site,light,loadout(chosen.id),zoom);
   menu.classList.toggle('showcase',!!active);
   if(audio&&now>toolTime&&config.ambient){
     toolTime=now+8200+Math.random()*8000;
@@ -441,17 +453,11 @@ function showcase(now){
 let changeTime=performance.now();
 function cycle(step){
   chosen=aircraft[(aircraft.indexOf(chosen)+step+aircraft.length)%aircraft.length];
-  changeTime=performance.now();updateChoice();updateLoadout();showAircraft();uiCue('switch');
+  deck.zoom=1;changeTime=performance.now();updateChoice();updateLoadout();showAircraft();uiCue('switch');
   try{localStorage.setItem('sky.plane',chosen.id)}catch{}
 }
 $('prev-plane').onclick=()=>cycle(-1);$('next-plane').onclick=()=>cycle(1);
-const apron=$('apron');
-apron.onpointerdown=e=>{apron.setPointerCapture(e.pointerId);dragX=e.clientX;unlock()};
-apron.onpointermove=e=>{
-  if(dragX===null||!apron.hasPointerCapture(e.pointerId))return;
-  heading-=(e.clientX-dragX)*.015;dragX=e.clientX;
-};
-apron.onlostpointercapture=()=>dragX=null;
+const deck=deckControls(cycle,uiCue,unlock);
 
 apply();updateChoice();select(0);showAircraft();
 
@@ -524,6 +530,7 @@ function sensitivityControl(){
 function help(){
 
   show('FLIGHT MANUAL','操作方法',
+    '<p>ホームではドラッグで回転、素早い横スワイプで機体変更、ピンチまたはホイールで拡大縮小。四隅の枠アイコンまたは V キーで機体鑑賞に切り替えます。</p>'+
     row('上昇・下降','W / S ・ ↑ / ↓')+row('左旋回・右旋回','A / D ・ ← / →')+
     row('向きの微調整','Q / E')+row('加速・減速','＞ / ＜ または Shift / Z')+
     row('マウス操縦切替','M')+row('ミサイル','Space / 左クリック')+
@@ -609,7 +616,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.repeat)return;
   if(mode==='inspect'&&['KeyV','KeyP','Escape'].includes(k)){pause();return}
-  if(k==='KeyV'){inspect();return}
+  if(k==='KeyV'&&mode!=='menu'){inspect();return}
   if((mode==='play'||mode==='paused')&&k==='KeyP'){pause();return}
   if(k==='KeyR'&&game&&!game.trial){start(selected,game?.command);return}
   if(mode!=='play')return;

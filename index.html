@@ -7,11 +7,13 @@
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=25">
-<link rel="stylesheet" href="daylight.css?v=25">
+<link rel="stylesheet" href="flight.css?v=26">
+<link rel="stylesheet" href="daylight.css?v=26">
+<link rel="stylesheet" href="deck.css?v=26">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
+<div id="weather" aria-hidden="true"></div>
 <canvas id="world" aria-hidden="true"></canvas>
 <canvas id="sky" aria-label="戦闘空域"></canvas>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
@@ -33,10 +35,11 @@
 </div>
 <header>
 <div class="unit"><svg viewBox="0 0 72 40" aria-hidden="true"><path d="M0 3h25l11 12L47 3h25l-7 7H50L36 26 22 10H7zm11 11h10l15 17 15-17h10L36 40zM31 2h10l-5 8z"/></svg><span id="pilot"></span></div>
-<b id="money"></b><button id="career"><span id="rank"></span><span id="post"></span><progress id="progress" max="500"></progress></button><nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>整備工場 <b id="current-plane"></b></button><button id="notice" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zm6 3h4M12 1v2"/></svg></button><button id="settings" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="help"><svg><use href="#pad"/></svg>操作方法</button></nav>
+<button id="wallet" aria-label="資金・ショップ"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 6.8 12 12l4-5.2M12 12v6M8 12h8m-8 3h8"/></svg><b id="money"></b></button><button id="career"><svg id="insignia" viewBox="-32 -18 64 36" aria-hidden="true"></svg><span id="rank"></span><span id="post"></span><progress id="progress" max="500"></progress></button><nav><button id="open-hangar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path/></svg>整備工場 <b id="current-plane"></b></button><button id="notice" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zm6 3h4M12 1v2"/></svg></button><button id="sound" aria-label="音声切替"><svg><use href="#audio"/></svg></button><button id="settings" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 18h10m4 0h4"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg></button></nav>
 </header>
 <div class="brand"><h1>空軍無双</h1><div><i></i>SKY DOMINION<i></i></div></div>
 <div id="apron" aria-label="ドラッグで機体を回転"></div>
+<button id="gallery" aria-label="機体鑑賞" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="3"/></svg></button>
 <div id="switcher"><button id="prev-plane" aria-label="前の機体">‹</button><button id="loadout"></button><button id="next-plane" aria-label="次の機体">›</button></div>
 <div id="base-nav">
 <button id="shop"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6M9 20h1m8 0h1" /></svg>ショップ</button>
@@ -48,7 +51,7 @@
 <section id="select">
 <button id="stage-toggle"><img id="stage-photo" alt=""><span><small id="stage-code"></small><b id="stage-name"></b></span><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
 <button id="briefing">詳細</button><button id="command" hidden>指揮監督</button>
-<div class="launch"><span id="objective"></span><button class="primary" id="go">練習する<svg><use href="#arrow"/></svg></button></div>
+<div class="launch"><span id="objective"></span><button class="primary" id="go">練習開始<svg viewBox="0 0 24 24"><path d="m4 4 7 8-7 8m9-16 7 8-7 8"/></svg></button></div>
 </section>
 </main>
 <section id="station" hidden aria-labelledby="page-title">
@@ -119,6 +122,6 @@
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button><button id="take-control" hidden>自機を操縦</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
 <dialog id="rotate-phone"><svg viewBox="0 0 100 80" width="100" fill="none" stroke="currentColor" stroke-width="3"><rect x="8" y="13" width="84" height="54" rx="8"/><path d="M82 31v18M23 41h49m-12-12 12 12-12 12"/></svg><h2>横向きでプレイ</h2><p>スマホを横にしてください。</p><button class="primary" id="rotate-start">全画面で横向きにする</button></dialog>
-<script src="dist/sky.js?v=25"></script>
+<script src="dist/sky.js?v=26"></script>
 </body>
 </html>
