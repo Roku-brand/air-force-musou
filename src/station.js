@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const sections={
-  stages:['作戦選択','MISSIONS'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
+  product:['機体詳細','AIRFRAME'],stages:['作戦選択','MISSIONS'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
   org:['組織図','SQUADRON'],map:['情勢マップ','THEATER'],staff:['参謀本部','OPERATIONS'],
   history:['戦績','RECORDS'],settings:['設定','SYSTEM'],career:['階級','SERVICE'],
   notice:['通知','DISPATCH'],briefing:['作戦詳細','BRIEFING'],help:['操作方法','MANUAL'],command:['指揮監督','COMMAND']
@@ -30,12 +30,12 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     $('page-title').textContent=sections[key][0];
     $('base-profile').textContent=$('rank').textContent+'　 '+$('money').textContent;
     $('page-context').textContent=plane().name+'　/　'+mission[selected()][0];
-    for(const [id,button] of buttons)button.setAttribute('aria-current',id===key?'page':'false');
+    for(const [id,button] of buttons)button.setAttribute('aria-current',id===(key==='product'?'shop':key)?'page':'false');
     routes[key]?.(n);
     $('bar-title').textContent=$('page-title').textContent;
     $('page-scroll').scrollTop=0;
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
-      $('page').animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:145});
+      $('page').animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:235});
     $('page-title').focus({preventScroll:true});
     buttons.get(key)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
@@ -55,8 +55,8 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
   function init(handlers){
     routes=handlers;
     for(const [id,[name]] of Object.entries(sections)){
-      if(!['briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
-      if(!['career','notice','briefing','command','help'].includes(id)){
+      if(!['product','briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
+      if(!['product','career','notice','briefing','command','help'].includes(id)){
         const button=document.createElement('button');
         button.textContent=name;
         button.onclick=()=>visit(id);

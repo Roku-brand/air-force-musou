@@ -193,6 +193,7 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
     const base=g.carrier;
     target=fleet.sort((a,b)=>len(sub(a,base))-len(sub(b,base)))[0];
   }
+  if(e.ally&&g.focus?.hp&&g.focus.type==='ship')target=g.focus;
   if(target?.hp){
     g.sound('salvo',1,e);
     const pos=vec(e.x,e.y+18,e.z);

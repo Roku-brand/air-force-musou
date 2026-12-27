@@ -6,7 +6,8 @@ interface FlightState {player:Player;plane:Aircraft;turn:number;pitchRate:number
 export function advanceFlight(motion:FlightState,dt:number,input:PilotInput){
     const {player:p,plane}=motion;
     const gain=clamp(input.sensitivity??.65,.3,1);
-    const stick=(v:number)=>Math.sign(v)*clamp((abs(v)-.105)/.895,0,1)**(2.19-gain);
+    const dead=clamp(input.deadzone??.105,0,.4);
+    const stick=(v:number)=>Math.sign(v)*clamp((abs(v)-dead)/(1-dead),0,1)**(2.19-gain);
     const fine=input.thrust<0;
     motion.precision=fine;
     const bank=stick(input.x),turnScale=fine?.56:1;

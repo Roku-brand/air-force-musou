@@ -268,6 +268,10 @@ try{
   await page.click('#base-home');
   await page.click('#shop');
   await page.click('[data-model="2"]');
+  await page.click('.try-flight');
+  await page.waitForSelector('#trial-end');
+  await page.click('#trial-end');
+  await page.click('[data-model="2"]');
   await page.click('#comparison .fit');
   await page.waitForFunction(()=>document.querySelector('#air-name').textContent==='B-2');
   await page.click('#back-menu');
@@ -290,9 +294,11 @@ try{
   await page.click('#actions button:first-child');
   assert.equal(await page.inputValue('#orders label:first-child select'),'艦隊攻撃');
   await page.selectOption('#orders label:last-child select','集中攻撃');
+  await page.click('#watch');
+  await page.waitForSelector('#operations.watching');
   await page.click('#pause');
   await page.click('#actions button:last-child');
-  console.log('Equipment persistence, map, command orders and pause OK');
+  console.log('Test flight, equipment persistence, map, command orders and pause OK');
   assert.equal(models.size,8,[...models].join(', '));
   if(!process.env.GAME_URL){
     const data=await page.evaluate(async()=>{

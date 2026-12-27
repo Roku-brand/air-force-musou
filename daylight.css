@@ -1,0 +1,218 @@
+/* Daylight flight line */
+:root{--gold:#ff962f;--orange:#fb761f;--ink:#132e42;--blue:#116da1}
+button{border-radius:3px}
+.primary,#station button.primary,#menu #go,#hangar #choose{color:#162339;background:linear-gradient(118deg,#ffbf56,#ff8c27 68%,#ff7321);border:none;font-weight:900;box-shadow:0 5px 18px #d9610926}
+.primary:active{filter:brightness(1.17)}
+#menu #go,#choose{clip-path:polygon(7% 0,100% 0,94% 100%,0 100%)}
+#menu #go:before{background:repeating-linear-gradient(105deg,#fff6 0 3px,transparent 3px 9px);left:3%;width:11%}
+#menu{--pad:2.6vw}
+#menu:before{background:linear-gradient(180deg,#0c36589c,transparent 24%,transparent 60%,#0a1b2ac2),linear-gradient(90deg,#18344c63,transparent 18%,transparent 82%,#18344c63)}
+#menu .brand{display:none}
+#menu:not(.showcase) .brand{display:block;top:44%}
+#menu .unit svg{fill:#fff;filter:drop-shadow(1px 2px 3px #0f4163)}
+#menu .unit{font-size:clamp(12px,1.3vw,20px)}
+#menu .unit:after{content:"";width:1px;height:28px;background:#fff8}
+#menu header{justify-content:flex-start;gap:1.3vw}
+#menu header nav{margin-left:auto}
+#menu header button,#menu #base-nav button,#menu #switcher button{background:transparent;border:none;box-shadow:none;text-shadow:0 2px 4px #061c34,0 1px 10px #1035569e}
+#menu #base-nav button svg,#menu header nav button svg{filter:drop-shadow(0 2px 3px #102a42);color:white}
+#menu #base-nav button{height:clamp(52px,13vh,110px);font-weight:800;letter-spacing:.05em;gap:4px;font-size:clamp(11px,1.1vw,17px)}
+#menu #base-nav button svg{width:2.2em;height:2.2em;stroke-width:1.6}
+#menu #base-nav{gap:1vh;top:45%}
+#menu #base-nav button:hover,#menu header button:hover,#menu #switcher button:hover{background:#d5efff30}
+#menu #base-nav button:hover svg{color:#ffca67}
+#menu #career{margin:0;padding:0;gap:2px 20px}
+#menu #money{color:white;font:italic 900 clamp(14px,1.4vw,22px) Arial}
+#money:before{content:"◆";margin-right:6px;color:#ffb348}
+#menu #notice.unread:after{content:"";width:6px;height:6px;border-radius:50%;background:#ff7432;position:absolute;margin:-18px -15px 0 0}
+#menu #apron{inset:16% 13% 30%}
+#switcher{position:absolute;top:68%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px}
+#menu #switcher #loadout{padding:0 10px;position:static;transform:none;flex-direction:column;gap:2px}
+#switcher #loadout strong{font:italic 900 clamp(16px,min(2.4vw,4.5vh),36px) Arial;letter-spacing:.035em}
+#switcher #loadout small{color:#fff;letter-spacing:.09em;font-size:clamp(10px,1vw,14px)}
+#switcher button:not(#loadout){width:38px;font-size:30px;font-family:Arial}
+#menu #select{bottom:4%}
+#menu #stage-toggle,#menu #briefing,#menu #command{border:0;border-radius:2px;background:#102d45bf;backdrop-filter:blur(8px);box-shadow:inset 0 -2px #fff5}
+#menu #stage-toggle{padding-left:0;border-left:3px solid #ff9437}
+#menu #stage-code{color:#ffb054}
+#menu #stage-photo{width:clamp(70px,10vw,170px)}
+#menu #objective{color:#fff;text-shadow:0 1px 5px #132335}
+#menu #select #go{height:clamp(46px,10vh,80px);font-size:clamp(19px,2.4vw,36px);font-style:italic;letter-spacing:.2em}
+#menu .launch{gap:5px}
+#menu #select #command{color:#ffd59e}
+#horizon:has(~#hangar:not([hidden])){background:url(art/workshop.jpg) center/cover}
+#hangar{--gutter:3vw}
+#hangar:before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,#f2f8fcfa 0%,#f2f8fcec 29%,transparent 48%),linear-gradient(0deg,#d6e5edc9,transparent 33%);pointer-events:none}
+#hangar,#hangar #air-info,#hangar #air-stats,#hangar .row b,#hangar small,#hangar .kicker{color:var(--ink)}
+#hangar .bay-head{top:3%}
+#hangar button,#hangar select,#hangar input,#station select,#station input[type=text]{color:var(--ink);background:#ffffffd9;border:1px solid #abc2d1;color-scheme:light}
+#hangar #air-data{top:14%;transform:none;max-height:61%;overflow:auto;touch-action:pan-y;width:31%;padding:0 6px 12px 0;scrollbar-width:thin}
+#hangar #air-name{font-size:clamp(21px,4.5vh,44px)}
+#hangar #air-title{font-size:13px}
+#hangar #air-info{font-size:13px;min-height:0;margin:7px 0}
+#hangar .row{border-color:#b9ccd9;padding:4px 0}
+#hangar #air-stats{font-size:13px}
+#hangar .kit{flex-wrap:wrap}
+#hangar #mods{flex-wrap:wrap;gap:3px 9px}
+#hangar #turntable{left:36%;top:15%;bottom:22%;right:2%}
+#hangar #turntable:after{color:#153752;text-shadow:0 1px 5px white;font-weight:bold}
+#turntable button{position:absolute;font-size:12px;border-left:3px solid #287cab;min-height:32px;padding:0 10px;box-shadow:0 3px 12px #16426d20}
+#turntable button[aria-pressed=true],#hangar #roster button[aria-pressed=true]{border-color:var(--orange);color:#af4800;background:#fff4e5}
+#turntable button:nth-child(1){right:4%;top:53%}
+#turntable button:nth-child(2){right:14%;top:7%}
+#turntable button:nth-child(3){left:6%;top:13%}
+#turntable button:nth-child(4){left:3%;top:67%}
+#advanced{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;font-size:12px}
+#advanced label{display:grid;gap:2px;min-width:0}
+#advanced input,#advanced select{min-width:0;width:100%;padding:6px;border-radius:3px}
+#advanced button{min-height:36px}
+#hangar #advanced #test-flight{background:var(--ink);color:#fff}
+#hangar-bottom{bottom:3%}
+#hangar #roster button{color:var(--ink);height:clamp(48px,15vh,112px)}
+#hangar #choose{padding:0 22px}
+#flight.editing{z-index:8;display:block!important;background:linear-gradient(#10284466,#10284477),url(art/deck.jpg) center/cover}
+.editing #pause,.editing #deck-action{display:none}
+.editing #touch{display:block}
+.edit-bar{position:absolute;display:flex;align-items:center;gap:6px;top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;color:white;text-shadow:1px 1px 3px black;z-index:3}
+#trial-end,#watch{position:absolute;top:64px;right:10px;font-size:12px;min-height:34px}
+#watch{top:auto;bottom:72px}
+#operations.watching{background:transparent}
+.watching #chart{visibility:hidden}
+#operations #orders{background:#071a2fe8;padding:6px}
+/* Station */
+#station{--line:#c3d4e0;--cyan:#126994;--gold:#e46c19;--paper:#fffffff0;color:var(--ink);color-scheme:light;background:linear-gradient(112deg,#e8f1f8fa 8%,#e3eff8db 80%,#add5f2ae),url(art/harbor-sky.png) center/cover}
+#station .station-bar{background:#f8fbfff5;box-shadow:0 1px 8px #1d344819}
+#station button,#station #info,#station #bar-title,#station .row b{color:var(--ink)}
+#station button{background:#ffffffe3;border-color:#c1d2de}
+#station button:disabled{opacity:.68;cursor:default}
+#station button:hover{background:#d7ecfa}
+#station #directory{background:#edf5fbd9;box-shadow:1px 0 0 var(--line)}
+#station #directory button{background:none;color:#39556c;border-color:transparent}
+#station #directory button[aria-current=page]{background:linear-gradient(90deg,#fff,#ffffff75);border-color:var(--orange);color:#0a5183}
+#station #directory button:hover{background:#fff}
+#station #base-profile{color:#174866;border:0;background:none}
+#station .row{border-color:var(--line)}
+#station #page-context,#station .hint,#station small{color:#48677e}
+#station section:not(#stages),#station .metrics>div,#station .ranks>div{background:var(--paper);box-shadow:0 5px 16px #0e3a5b0a;border-color:#ccdbe5}
+#station .intel-cover,#station .intel-cover small{color:white;text-shadow:0 1px 5px #102233}
+#station .primary{background:linear-gradient(110deg,#ffb343,#ff8329);border:none}
+#station .route-link span{color:#1b6995}
+#station .tree summary,#station .tree strong{background:#e9f3fa;border-color:#d2e4ed;color:#125378}
+#station .formation{background:linear-gradient(130deg,#143d5f,#14699c)}
+#station .formation span{color:#fff}
+#station #actions{background:transparent}
+#station .metrics strong{color:#105683}
+#station .award i{display:grid;place-items:center;width:36px;height:40px;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%);background:linear-gradient(115deg,#adc1cc,#fff,#a1b6c6)}
+#station .earned i{background:linear-gradient(110deg,#ca7b25,#fff6ae,#e39823);color:#945008}
+#station .tabs,#station .map-buttons,.route-editor div{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+#station .tabs button,#station .map-buttons button,.route-editor button{min-height:32px;font-size:12px;padding:0 10px}
+#station button[aria-pressed=true]:not(.mission){background:#e3f3ff;border:1px solid #1889cf;color:#10669f}
+#station[data-screen=stages]{background:linear-gradient(#22436822,#103554ab),url(art/deck.jpg) center/cover}
+#station[data-screen=stages] :is(#page-title,#section-code,#page-context){color:white;text-shadow:0 1px 4px #184065}
+#station #stages #missions{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;scrollbar-width:thin;padding:3px;position:relative}
+#station #missions .mission{flex:0 0 62%;height:clamp(135px,calc(var(--vh)*.49),425px);scroll-snap-align:center;color:white;text-shadow:0 2px 4px #001c33;border:0}
+#station #missions .mission img{inset:0;width:100%;height:100%;object-fit:cover}
+#station #missions .mission b{font-size:clamp(18px,3vw,36px);bottom:21%;left:5%}
+#station #missions .mission small{position:absolute;bottom:6%;left:5%;color:white;font-size:clamp(10px,1.2vw,17px);letter-spacing:.03em}
+#station #missions .mission[aria-pressed=true]{outline:2px solid #ff9035}
+#station #missions .mission:hover{transform:none}
+#stage-options{display:flex;align-items:center;gap:12px;background:#f4f9fff5;padding:6px 10px;margin-top:10px;border-radius:5px;font-size:13px}
+#station #stage-options .setting{flex:1;min-width:0;border:0;padding:0;white-space:nowrap;min-height:32px}
+#station #stage-options select{flex:1;padding:5px;min-width:55px;max-width:100%}
+#stage-options button{min-height:34px}
+#station .theater{background:url(art/atlas.jpg) center/100% 100%;transform-origin:0 0;border:none;position:absolute;inset:0;height:100%;max-height:none;touch-action:none}
+.map-window{position:relative;overflow:hidden;aspect-ratio:1.6;width:100%}
+#station .theater button{transform:translate(-50%,-50%) scale(var(--scale,1));background:#b92931e6;color:white;border:2px solid white}
+#station .theater button.secured{background:#0071c5}
+#station .theater button small{color:white;position:absolute;top:100%;background:#102e49}
+#station .map-buttons{margin:6px 0 0}
+#station .map-buttons select{font-size:12px}
+.pilots{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.pilots button{padding:0;text-align:left;touch-action:none;justify-content:start;overflow:hidden}
+.pilots i{display:block;width:60px;height:80px;background:url(art/pilots.jpg) 0 center/400% 100%}
+.pilots small{display:block;font-size:11px;letter-spacing:0}
+#station .personnel,.log,.route-editor{margin-top:14px}
+.route-editor svg{width:100%;height:200px;background:linear-gradient(#0a355e80,#0a355e80),url(art/atlas.jpg) center/cover;cursor:crosshair}
+#station h3 select{font-size:11px;margin-left:8px;padding:4px}
+#station .blueprint{position:relative;background:linear-gradient(120deg,#dce9f1,#f3f9ff)}
+#station .blueprint strong{color:#103e65}
+#station .model-card svg,#station .blueprint svg{fill:#245176;stroke:#255578}
+#station #star{position:absolute;top:4px;right:4px;background:none;border:0;font-size:20px;color:#e87518;min-height:26px;padding:0}
+#station #comparison>button{font-size:12px;width:auto;min-height:32px;padding:0 8px;margin:4px 3px 0 0}
+#station #comparison .fit{letter-spacing:.01em}
+#station .goods small{color:#42627b}
+#station[data-screen=shop]{background:linear-gradient(100deg,#edf5fada,#f0f8ffd2),url(art/workshop.jpg) center/cover}
+#station[data-screen=staff],#station[data-screen=map]{background:linear-gradient(120deg,#c8e1f1ed,#e7f4fec4),url(art/atlas.jpg) center/cover}
+@media(orientation:landscape) and (max-height:550px){
+ #menu #base-nav button{height:clamp(44px,14vh,66px)}
+ #menu #switcher{top:68%}
+ #menu #switcher #loadout{font-size:10px}
+ #menu #select{bottom:3%}
+ #menu .unit{font-size:11px}
+ #menu #select #stage-toggle{height:46px}
+ #menu #select #go{height:46px}
+ #menu #stage-photo{width:54px}
+ #menu #select .launch{position:relative}
+ #menu #objective{font-size:10px}
+ #hangar #air-data{width:33%;top:15%;max-height:63%}
+ #hangar #air-stats{font-size:11px}
+ #hangar #air-name{font-size:20px}
+ #hangar #mods{font-size:10px}
+ #hangar #turntable button{font-size:10px;min-height:26px}
+ #hangar #roster button{height:14vh}
+ #station .pilots button{flex-direction:column;font-size:11px;align-items:center}
+ #station .model-card{padding:3px}
+ #station .model-card svg{height:28px}
+ #station #missions .mission{height:calc(var(--vh) - 170px);min-height:120px}
+ #station #stage-options{gap:6px;font-size:11px;padding:5px}
+}
+@media(orientation:portrait){
+ #switcher{top:60%}
+ #menu #base-nav button{height:8vh;font-size:9px}
+ #hangar #air-data{width:90%;top:41%;max-height:28%;background:#fffe;padding:10px}
+ #hangar #turntable{left:3%;top:11%;bottom:60%}
+ #hangar #hangar-bottom{bottom:3%}
+ #station #missions .mission{flex-basis:92%;height:36vh}
+ #stage-options{flex-wrap:wrap}
+ #station .pilots{grid-template-columns:1fr 1fr}
+ #station .tabs button{font-size:11px}
+}
+@media(max-width:690px){
+ #menu .unit{font-size:0}
+ #menu #stage-photo{display:none}
+ #menu #stage-toggle{padding-left:6px}
+ #menu #switcher{top:65%}
+ #station #stage-options .setting{display:grid;gap:2px}
+ #station #stage-options select{width:100%}
+}
+#station .goods span{color:#143550}
+#station .goods small{color:#496c84}
+#station #comparison>button{display:inline-flex;font-size:11px;min-height:31px;padding:0 6px}
+#station .model-card img{display:block;width:100%;height:clamp(26px,9vh,74px);object-fit:contain}
+#station .blueprint img{width:50%;max-height:160px;object-fit:contain}
+.blueprint small{display:block}
+.studio{display:grid;place-items:center;background:linear-gradient(160deg,#f9fbff,#abc4d5);border-radius:4px}
+.studio img{width:100%;filter:drop-shadow(0 12px 8px #20466742)}
+#station .model-card{min-width:0;overflow:hidden}
+#station .award:not(.earned) i{color:#758c9f}
+#station .route-editor button{padding:6px 14px}
+#station .personnel i{flex-shrink:0}
+#menu #select #go{padding-right:14px;letter-spacing:.09em}
+#menu #select #go svg{right:9%}
+#menu #notice.unread:after{box-shadow:0 0 0 1px #fff}
+#panel.promoted:before{content:"★";display:block;margin:auto;text-align:center;font-size:46px;color:#ffbf53;text-shadow:0 1px 20px #ffba5280}
+@media(prefers-reduced-motion:no-preference){
+ .departing:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 40%,#e8f7ff8c);animation:depart .7s both}
+ @keyframes depart{from{opacity:1;transform:scale(.86)}to{opacity:0;transform:scale(1.3)}}
+ .promoted:before{animation:award .7s both}
+ @keyframes award{from{transform:scale(2) rotate(48deg);opacity:.05}to{transform:none;opacity:1}}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #station .blueprint img{height:clamp(45px,16vh,76px)}
+ #station #comparison>button{font-size:10px}
+ #station #comparison #star{padding:0}
+ #station #comparison .blueprint small{font-size:9px;letter-spacing:0}
+ #station .model-card img{height:clamp(23px,8vh,40px)}
+ #station .model-card{font-size:10px}
+ #station .spec{grid-template-columns:4em minmax(10px,1fr) 5.6em 2.1em}
+}

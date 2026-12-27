@@ -53,6 +53,12 @@ export function chart(g){
     c.moveTo(0,Y(i*500));c.lineTo(w,Y(i*500));
   }
   c.stroke();
+  if(g.route?.length){
+    c.strokeStyle='#ffcb46';c.beginPath();c.moveTo(X(g.player.x),Y(g.player.z));
+    for(const point of g.route)c.lineTo(X(point.x),Y(point.z));
+    c.stroke();
+  }
+  if(g.focus?.hp){c.strokeStyle='#ffcb46';c.beginPath();c.arc(X(g.focus.x),Y(g.focus.z),18,0,Math.PI*2);c.stroke()}
   const labels=[g.carrier,...g.objectives];
   const landscape=w>h*1.3;
   for(const o of [...g.units,g.player]){

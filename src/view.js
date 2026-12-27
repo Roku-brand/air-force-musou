@@ -113,7 +113,7 @@ function horizonView(g,cam){
   c.fillRect(-span,high,2*span,top-high);
   c.fillStyle=gradient(c,0,top,0,top-h*2.5,pal[0],'#071733');
   c.fillRect(-span,top,2*span,-span*3);
-  if(cam.pitch>-.24){
+  if(g.cloud!==false&&cam.pitch>-.24){
     const ceiling=high-h*2.75;
     for(let i=-2;i<=2;i++){
       const x=offset+i*sw;
@@ -322,7 +322,7 @@ function scene(g,cam){
     }
     c.restore();
   }
-  for(const s of g.sparks){
+  if(g.fx!==false)for(const s of g.sparks){
     const q=project(s.pos);
     if(q.z<=8)continue;
     c.globalAlpha=min(1,s.life*2);
@@ -333,8 +333,21 @@ function scene(g,cam){
   const sc=min(w/1510,h/1580);
   if(!webgl&&p.hp&&g.plane.id!=='falcon')silhouette(c,g.plane,cx,cy+zoom*.3,min(w*.004,h*.005),p.roll*.7);
   else if(!webgl&&p.hp)falcon(c,cx,cy+zoom*.28,sc,p.roll,(g.camYaw-p.yaw)*1.35,powerLevel(g),g.time);
-  if(p.hp)flightEffects(g,cam,webgl);
+  if(p.hp&&g.fx!==false)flightEffects(g,cam,webgl);
   if(!p.hp)glow(c,cx,cy+zoom*.28,h*.32,'#fffbc1','#ff6800cc','#ff320000');
+  if(g.weather||g.hour===4||g.hour===1){
+    c.save();
+    c.fillStyle=g.hour===4?'#00113c88':g.weather?'#6a82994a':'#ffd28b23';c.fillRect(0,0,w,h);
+    if(g.weather===2){
+      c.strokeStyle='#e4f3ff77';c.beginPath();
+      for(let i=0;i<130;i++){
+        const x=(i*257.6+g.time*40)%w,y=(i*193.3+g.time*700)%h;
+        c.moveTo(x,y);c.lineTo(x+2,y+13);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
   // Keep instruments sharp by applying speed and low-lift effects before the HUD.
   const load=clamp((abs(g.turn)*p.speed-80)/100,0,1);
   const darken=clamp(.13*g.boost+.18*load+.39*g.stall,0,.55);
@@ -491,7 +504,7 @@ function instruments(g,cam,touch,mouse){
     c.restore();
   }
   const left=portrait?hud.left+14:rx+radarR+13,top=portrait?ry+radarR+21:hud.top+27;
-  label('0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
+  label(g.trial?'試験飛行':'0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
   const goal=g.level===6?'撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'海峡確保'):g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
     g.boss?missions[g.level][1]:'残り '+live.length+' 目標';
   label(goal,left,top+19,ink,unit,'left');

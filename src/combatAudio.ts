@@ -36,8 +36,10 @@ export class CombatAudio {
     this.voices.clear();
     this.nextGun=0;
   }
+  weapons=1;explosions=1;
   setVolume(level:number){this.bus.gain.value=level}
   private async play(id:Sample,{gain,pitch=1,start=0,length,pan=0}:Options){
+    gain*=id==='impact'?this.explosions:id==='threat'?1:this.weapons;
     const epoch=this.epoch;
     const clip=await this.clips.get(id);
     if(!clip||this.epoch!==epoch)return;

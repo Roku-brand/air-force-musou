@@ -107,6 +107,30 @@ function initWorld(el:HTMLCanvasElement){
     if(prop)prop.rotation.z=time*44;
     return model;
   }
+  const tagCanvas=document.createElement('canvas');tagCanvas.width=256;tagCanvas.height=96;
+  const tagMap=new T.CanvasTexture(tagCanvas);
+  const tag=new T.Mesh(new T.PlaneGeometry(1.8,.67),new T.MeshBasicMaterial({map:tagMap,transparent:true,side:T.DoubleSide,depthWrite:false}));
+  const stores=new T.Group();
+  for(const side of [-1,1])for(let i=0;i<3;i++){
+    const tube=new T.Mesh(new T.CylinderGeometry(.09,.135,2.9,10),new T.MeshStandardMaterial({color:0xdde4e8}));
+    tube.rotation.x=PI/2;tube.position.set(side*(3+i*1.3),-.64,-1.25);stores.add(tube);
+  }
+  let mark='';
+  function dress(plane:Aircraft,options:{number?:string;badge?:number;ammo?:number;part?:number}={}){
+    if(tag.parent!==own)own.add(tag,stores);
+    const label=['⌁','★','ϟ'][options.badge||0]+' '+(options.number||'07');
+    if(mark!==label){
+      mark=label;
+      const c=tagCanvas.getContext('2d')!;
+      c.clearRect(0,0,256,96);c.font='italic 900 74px Arial';c.fillStyle='#26374c';c.fillText(label,5,77);
+      tagMap.needsUpdate=true;
+    }
+    tag.rotation.x=-PI/2;tag.position.set(plane.tip[0]*.53,.26,plane.tip[1]*.62);
+    tag.scale.setScalar(plane.size);
+    stores.scale.setScalar(plane.size);stores.visible=plane.id!=='zero'&&plane.id!=='b2';
+    const count=((options.ammo||20)+(options.part===1?6:0));
+    stores.children.forEach((o,i)=>o.visible=i%3<(count>20?3:count>12?2:1));
+  }
   const drawTerrain=seaAndLand(T,root);
 
   let level=-1,activePlane:Aircraft|undefined,units:Actor[]=[],stage:T.Group,harbor:T.Group,airfield:T.Group;
@@ -209,6 +233,9 @@ function initWorld(el:HTMLCanvasElement){
     projection.elements[8]=1-2*cam.cx/width;projection.elements[9]=2*cam.cy/height-1;
     camera3D.projectionMatrixInverse.copy(projection).invert();
     playerModel(g.plane,g.time,g.paint);
+    dress(g.plane,g.decoration);
+    renderer.shadowMap.enabled=g.shadows;
+    scene.environmentIntensity=g.reflection?[.64,.78,.57][g.sky]:.08;
     if(own.parent!==root)root.add(own);
     own.visible=p.hp>0;
     own.position.set(p.x,p.y,p.z);rotate(own,axes(p.yaw,p.pitch,p.roll));
@@ -228,7 +255,7 @@ function initWorld(el:HTMLCanvasElement){
       if(!obj.visible)return;
       if(proxy){
         const distance=Math.hypot(e.x-eye.x,e.y-eye.y,e.z-eye.z);
-        copy.visible=distance<range*(copy.visible?1.08:.92);
+        copy.visible=distance<range*g.detail*(copy.visible?1.08:.92);
         proxy.visible=!copy.visible;
       }
       const ship=e.type==='ship';
@@ -248,11 +275,11 @@ function initWorld(el:HTMLCanvasElement){
   key.position.set(-4,8,3);rim.position.set(3,3,-6);
   hangar.add(mount,key,rim,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
   let display:ReturnType<typeof apron>|undefined;
-  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0,site=-1,light=1)=>{
+  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0,site=-1,light=1,options={},zoom=1)=>{
     if(renderer.getContext().isContextLost())return false;
     const width=el.clientWidth,height=el.clientHeight;
     renderer.setViewport(0,0,el.width,el.height);
-    playerModel(plane,t*.18,paint);
+    playerModel(plane,t*.18,paint);dress(plane,options);
     if(own.parent!==mount)mount.add(own);
     own.visible=true;own.position.set(0,0,0);own.rotation.set(0,yaw,0);
     const extent=max(plane.tip[0],plane.nose,abs(plane.tail));
@@ -261,7 +288,7 @@ function initWorld(el:HTMLCanvasElement){
     key.intensity=3.6*light;rim.intensity=4.5*light;
     key.color.setHex(site<0?0xfff1df:light<.55?0x8bbfff:light<1?0xffc185:0xfff1df);
     hangar.environmentIntensity=1.26*light;
-    const distance=extent*4.22*height/min(area.width,area.height*1.17);
+    const distance=extent*4.22/zoom*height/min(area.width,area.height*1.17);
     lens.position.set(0,distance*sin(pitch),distance*cos(pitch));
     lens.lookAt(0,0,0);
     lens.aspect=width/height;lens.updateProjectionMatrix();

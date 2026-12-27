@@ -42,6 +42,10 @@ export class Sortie {
   enemyCarrier?:Unit;
   returning=false;
   readonly beacon=vec(0,320,-600);
+  decoration={};
+  trial=false;difficulty=1;radar=1;missileType=0;cannonType=0;
+  rounds=[0,0];hits=[0,0];detail=1;shadows=true;reflection=true;
+  waypoint:Vec|null=null;focus:Unit|null=null;wingSkill=1;
   aircraftKills=0;
   shipKills=0;
   airOrder='自由交戦';
@@ -190,7 +194,7 @@ export class Sortie {
     for(const e of this.entities){
       if(!e.hp)continue;
       const d=sub(e,muzzle),r=len(d);
-      if(r>rules.range||r<2)continue;
+      if(r>rules.range*this.radar||r<2)continue;
       const cosine=dot(f,d)/r;
       // Small, centre-weighted lock cone. No preference for a boss or a
       // different target just because a previous missile is still in flight.
@@ -291,7 +295,7 @@ export class Sortie {
       return;
     }
     if(this.gunDelay>0)return;
-    this.gunDelay=rules.gunInterval;
+    this.gunDelay=rules.gunInterval*(this.cannonType===1?.8:this.cannonType===2?1.36:1);this.rounds[0]++;
     this.kick=1;
     this.heat=min(1,this.heat+.019);
     if(this.heat>=1)this.hot=true;
@@ -301,10 +305,11 @@ export class Sortie {
   }
   launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'|'airMissile',ally=false){
     const player=kind==='fox',p=this.player;
+    if(player)this.rounds[1]++;
     const pos=player?add(p,forward(p.yaw+PI/2),(p.ammo%2?1:-1)*min(9,this.plane.tip[0]*.8)):vec(from.x,from.y+4,from.z);
     const direct=norm(sub(target??this.aim().point,pos));
     const dir=player&&target?norm(add(forward(p.yaw,p.pitch),direct,.8)):direct;
-    this.shots.push({pos,dir,target,kind,ally,speed:player?565:kind==='gun'?920:kind==='airMissile'?310:248,life:kind==='gun'?1.08:player?5:7,smoke:0});
+    this.shots.push({pos,dir,target,kind,ally,speed:player?(this.missileType===1?635:this.missileType===2?480:565):kind==='gun'?920:kind==='airMissile'?310:248,life:kind==='gun'?1.08:player?5:7,smoke:0});
   }
   maneuver(e:Unit,i:number,target:Target,dist:number,dt:number){
     const side=i%2===0?1:-1,phase=(this.time+i*3.3)%19;
@@ -390,7 +395,7 @@ export class Sortie {
     for(const [i,e] of this.units.entries()){
       if(!e.hp||e.type==='hq')continue;
       e.hit-=dt;
-      e.cd-=dt;
+      e.cd-=dt*(e.ally?this.wingSkill:this.difficulty);
       if(e.launchTime!==undefined){launchWing(e,dt);continue}
       const ship=e.type==='ship';
       const opponents=e.ally?this.entities:this.allies;
@@ -420,6 +425,14 @@ export class Sortie {
               e.cd=9;
             }
           }
+        }
+      }
+      if(e.type==='jet'&&e.ally&&this.waypoint){
+        target=add(this.waypoint,forward(i*2.4),190);dist=Infinity;
+      }else if(e.type==='jet'&&e.ally&&this.focus?.hp){
+        target=this.focus;dist=len(sub(target,e));
+        if(this.focus.type!=='jet'&&e.cd<=0&&dist<1250&&dist>300){
+          this.launch(e,target,'airMissile',true);e.cd=9;
         }
       }
       if(!target){
@@ -552,6 +565,11 @@ export class Sortie {
       const pos=add(old,sub(s.pos,old),first);
       if(victim&&'type' in victim){
         let damage=missile?rules.damage:rules.gunDamage;
+        if(mine){
+          this.hits[missile?1:0]++;
+          if(missile&&this.missileType)damage*=this.missileType===(victim.type==='jet'?1:2)?1.55:.72;
+          if(!missile&&this.cannonType)damage*=this.cannonType===1?.85:1.65;
+        }
         if(s.kind==='cannon'&&this.plane.id==='zero')damage*=2;
         if(s.kind==='fox'&&this.plane.id==='b2'&&victim.type!=='jet')damage*=2;
         this.hit(victim,damage,mine,pos);
@@ -698,7 +716,7 @@ export class Sortie {
       if(arrived)this.result='win';
       return;
     }
-    this.squadron(dt);
+    if(!this.trial)this.squadron(dt);
     this.projectiles(dt,sub(p,before));
     const servicing=this.deck==='landed'||this.deck==='launch';
     const lock=servicing?null:this.acquire();
@@ -706,10 +724,11 @@ export class Sortie {
     this.target=lock;
     this.cannon(dt,!servicing&&input.gun);
     if(!servicing&&input.fire&&p.ammo&&this.next<=0){
-      this.launch(p,lock,'fox');p.ammo--;this.next=rules.cooldown;
+      this.launch(p,lock,'fox');p.ammo--;this.next=rules.cooldown*(this.missileType===2?1.4:1);
       this.sound('fire');
     }
     if(!p.hp)this.result='loss';
+    else if(this.trial)return;
     else if(this.carrier&&!this.carrier.hp){
       this.result='loss';this.reason='味方空母が沈没';
     }else if(this.objectives.every(e=>!e.hp)){

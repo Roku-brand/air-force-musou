@@ -123,16 +123,17 @@ export function apron(parent,gear,airframe){
   const jet=airframe.clone();root.add(jet);
   return (id,t,yaw,extent)=>{
     root.visible=id>=0;if(!root.visible)return;
-    if(!sites[id])sites[id]=site(id);
+    if(id===1&&!sites[id])sites[id]=site(id);
     sites.forEach((s,i)=>s.visible=i===id);
-    const scale=extent/9;
+    const scale=extent/(extent>20?13:9);
     root.scale.setScalar(scale);root.position.y=-2.98*scale;
     wheels.position.y=2.98;wheels.rotation.y=-yaw;
     shadow.scale.set(22,17,1);
+    cart.visible=crew.visible=id===1;
     cart.position.set(18*Math.sin(t*.17),0,-9);
     crew.position.set(-10.6,0,1.4);crew.rotation.y=.8+Math.sin(t)*.3;
     const f=(t%24)/24,x=f*120-60;
-    jet.visible=id!==2;jet.scale.setScalar(.55);
+    jet.visible=id===1||(id===0&&Math.abs(x)>18);jet.scale.setScalar(id===1?.55:.22);
     jet.position.set(x,1.65+Math.max(0,(t%48<24?x:-x)+4)*.23,-16);
     jet.rotation.set(0,Math.PI/2,t%48<24?.11:-.08,'ZXY');
   };

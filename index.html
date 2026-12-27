@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=18">
+<link rel="stylesheet" href="flight.css?v=19">
+<link rel="stylesheet" href="daylight.css?v=19">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -35,7 +36,7 @@
 </header>
 <div class="brand"><h1>空軍無双</h1><div><i></i>SKY DOMINION<i></i></div></div>
 <div id="apron" aria-label="ドラッグで機体を回転"></div>
-<button id="loadout"></button>
+<div id="switcher"><button id="prev-plane" aria-label="前の機体">‹</button><button id="loadout"></button><button id="next-plane" aria-label="次の機体">›</button></div>
 <div id="base-nav">
 <button id="shop"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6M9 20h1m8 0h1" /></svg>ショップ</button>
 <button id="org"><svg viewBox="0 0 24 24"><path d="M9 2h6v6H9zM12 8v4H5v4m7-4h7v4M2 16h6v6H2zm14 0h6v6h-6z"/></svg>組織図</button>
@@ -67,13 +68,21 @@
 </section>
 <section id="hangar" hidden aria-label="機体選択">
   <div class="bay-head"><div class="section-title"><b>整備工場</b><small>HANGAR</small></div><button id="back-menu">戻る</button></div>
-  <div id="turntable" aria-label="ドラッグで機体を回転"></div>
+  <div id="turntable" aria-label="ドラッグで機体を回転"><button data-fit="wing">主翼</button><button data-fit="engine">エンジン</button><button data-fit="armor-up">装甲</button><button data-fit="radar-kit">レーダー</button></div>
   <div id="air-data" aria-live="polite">
     <div class="kicker" id="role"></div>
     <h2 id="air-name"></h2>
     <b id="air-title"></b><p id="air-info"></p>
     <div id="air-stats"></div><div class="kit"><select aria-label="塗装" id="paint"><option value="0">標準塗装</option><option value="1">洋上迷彩色</option><option value="2">砂漠色</option></select><select aria-label="追加装備" id="part"></select></div>
-    <div id="mods"><label><input type="checkbox" id="wing">主翼</label><label><input type="checkbox" id="engine">エンジン</label><label><input type="checkbox" id="armor-up">装甲</label></div>
+    <div id="mods"><label><input type="checkbox" id="wing">主翼</label><label><input type="checkbox" id="engine">エンジン</label><label><input type="checkbox" id="armor-up">装甲</label><label><input type="checkbox" id="radar-kit">レーダー</label></div>
+    <div id="advanced">
+    <label>ミサイル<select id="missiles"><option>汎用</option><option>対空</option><option>対地・対艦</option></select></label>
+    <label>搭載数<select id="ammo"><option>12</option><option>20</option><option>26</option></select></label>
+    <label>機銃<select id="cannon"><option>標準</option><option>速射</option><option>重機銃</option></select></label>
+    <label>機体番号<input id="tail-no" maxlength="3" inputmode="numeric" value="07"></label>
+    <label>部隊章<select id="badge"><option>翼章</option><option>星章</option><option>雷光</option></select></label>
+    <label>構成<select id="preset"><option>カスタム</option><option>制空</option><option>対艦</option><option>対地</option><option>保存枠 A</option><option>保存枠 B</option></select></label>
+    <button id="save-preset">構成を保存</button><button id="test-flight">試験飛行</button></div>
   </div>
   <div id="hangar-bottom">
     <div id="roster"></div>
@@ -82,7 +91,7 @@
 </section>
 <div id="flight" hidden>
 <button id="deck-action" hidden>発艦</button>
-<button id="pause" aria-label="一時停止">Ⅱ</button>
+<button id="trial-end" hidden>試験終了</button><button id="pause" aria-label="一時停止">Ⅱ</button>
 <div id="touch">
   <div id="stick"><i></i></div>
   <div class="throttle">
@@ -116,8 +125,8 @@
   <button id="return-flight">飛行を再開</button>
   <div>ドラッグで視点移動　<button id="closer" aria-label="拡大">＋</button><button id="farther" aria-label="縮小">−</button></div>
 </section>
-<section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div></section>
+<section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=18"></script>
+<script src="dist/sky.js?v=19"></script>
 </body>
 </html>
