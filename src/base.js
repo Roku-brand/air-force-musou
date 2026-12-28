@@ -1,5 +1,5 @@
 import {createAtlas} from './atlas.js';
-import {organization,posting,deploy,holdings} from './organization.js';
+import {organization,posting,deploy,holdings,highestGrade} from './organization.js';
 import {decorateRank} from './deck.js';
 import {yen,baseServices} from './quartermaster.js';
 import {defaults,archive,logbook,recommendation} from './campaign.js';
@@ -72,7 +72,7 @@ export function issue(g){
   refresh();return true;
 }
 export const plan=account.plan??={airOrder:'自由交戦',fleetOrder:'自由交戦'};
-const highest=()=>Math.min(ranks.length-1,Math.floor(account.xp/500));
+const highest=()=>highestGrade(account);
 const rank=()=>Number.isInteger(account.selectedGrade)&&account.selectedGrade>=0&&account.selectedGrade<highest()?account.selectedGrade:highest();
 
 const funds=()=>yen(account.cash);
@@ -186,13 +186,17 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
   const map=createAtlas(facility,visit);
   function career(){
     const top=highest(),active=rank();
-    const cards=ranks.map((name,i)=>{
+    const card=(name,i)=>{
       const status=i===active?'選択中':i===top?'最高階級':i>top?'未到達':'';
       return '<button data-grade="'+i+'" aria-pressed="'+(i===active)+'" '+(i>top?'disabled':'')+'><b>'+name+'</b><small>'+status+'</small><span>'+(i*500).toLocaleString('ja-JP')+' 評価</span></button>';
-    }).join('');
+    };
+    const groups=[['兵',0,4],['下士官',4,7],['准士官',7,8],['尉官',8,11],['佐官',11,14],['将官',14,18],['元帥',18,19]];
+    const cards=groups.map(([title,start,end])=>
+      '<div class="grade-band" role="group" aria-label="'+title+'"><strong>〈'+title+'〉</strong>'+
+      ranks.slice(start,end).map((name,i)=>card(name,start+i)).join('')+'</div>').join('');
     facility('階級表','<div class="grade-summary"><span>現在 <b>'+ranks[active]+'</b></span><span>最高階級 <b>'+ranks[top]+'</b></span><span>累計評価 <b>'+account.xp.toLocaleString('ja-JP')+'</b></span><span>次の昇進 <b>'+(top===18?'到達済み':'あと '+(500-account.xp%500))+'</b></span></div>'+
       personnel.appointment()+
-      '<p class="hint">到達済みの階級を選ぶと役職と指揮権が切り替わります。累計評価は維持されます。</p><div class="grade-list">'+cards+'</div>');
+      '<p class="hint">最高階級より下の'+(top===18?'三軍':'所属軍')+'の部隊は、階級を切り替えても指揮できます。同格の部隊は指揮官への就任が必要です。</p><div class="grade-list">'+cards+'</div>');
     personnel.bind();
     document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{
       const value=Number(b.dataset.grade);

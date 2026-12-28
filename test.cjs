@@ -728,7 +728,22 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(formation(legacy,10).squad,'第一航空機動隊');
   assert.equal(formation(legacy,9).size,2);
   const a={posts:{18:'0-0',16:'2-0',13:'3-0',10:'4-0'},team:{pilot:0}};
-  assert.ok(!issueOrder(a,18,2,[24,24,24]));
+  // Highest achieved rank applies even with a junior grade selected.
+  const junior={branch:'air',xp:6500,posts:{3:'5-0',13:'3-0'}};
+  assert.ok(issueOrder(junior,3,4,[5]));
+  assert.ok(issueOrder(junior,3,5,[6]));
+  assert.ok(!issueOrder(junior,3,3,[12,12,8]));
+  assert.ok(!issueOrder(junior,3,16,[1]));
+  assert.ok(issueOrder(junior,13,3,[12,12,8]));
+  assert.ok(!issueOrder(junior,13,7,[10,10]));
+  assert.ok(!issueOrder(junior,3,2,[32,20,20]));
+  junior.xp=9000;
+  assert.ok(issueOrder(junior,3,16,[2]));
+  assert.ok(!command(junior,3,1).editable);
+  assert.ok(!command(junior,3,0).editable);
+  junior.xp=1500;
+  assert.ok(!issueOrder(junior,3,4,[3]));
+  assert.ok(issueOrder(a,18,2,[32,20,20]));
   assert.ok(!issueOrder(a,16,0,[3000,3000,4000]));
   assert.ok(!issueOrder(a,10,5,[1]));
   assert.ok(!issueOrder(a,9,4,[1]));

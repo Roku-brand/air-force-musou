@@ -370,6 +370,8 @@ try{
   assert.equal(await page.textContent('#rank'),'大尉');
   await page.click('#page-back');
   await page.click('#career');
+  assert.deepEqual(await page.locator('.grade-band').evaluateAll(rows=>rows.map(row=>row.getAttribute('aria-label'))),
+    ['兵','下士官','准士官','尉官','佐官','将官','元帥']);
   assert.equal(await page.locator('[data-grade]:enabled').count(),11);
   assert.ok(await page.isDisabled('[data-grade="11"]'));
   await page.click('[data-grade="3"]');

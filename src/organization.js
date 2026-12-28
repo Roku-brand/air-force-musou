@@ -180,6 +180,16 @@ function fit(values,limit){
   for(let i=0,left=limit-sum(out);i<left;i++)out[priority[i].i]++;
   return out;
 }
+export const highestGrade=a=>Math.min(18,Math.max(0,Math.floor(a.xp/500)));
+
+// Lower commands follow progression even while serving in a junior post.
+// At the ceiling the actual commanding appointment is still required.
+function mayCommand(a,grade,u,post){
+  const ceiling=a.xp==null?grade:highestGrade(a);
+  if(u.id===1||u.grade>ceiling)return false;
+  if(u.grade===ceiling)return grade===ceiling&&post?.key===u.id+'-0';
+  return ceiling===18||u.branch===(a.branch??post?.unit.branch);
+}
 export function command(a,grade,id){
   const u=units[id],f=holdings(a),p=posting(a,grade),direct=children(id);
   const [resource,suffix,cost]=resources[u.branch];
@@ -192,7 +202,7 @@ export function command(a,grade,id){
     const upper=command(a,grade,u.parent);
     limit=upper.amounts[upper.direct.indexOf(u)];
   }
-  const editable=id!==1&&p?.key===id+'-0'&&grade===u.grade;
+  const editable=mayCommand(a,grade,u,p);
   const max=direct.length?limit:Math.min(limit,u.branch==='air'?12:limit);
   const requested=f.orders[id]??[max],amounts=fit(requested,max);
   return {u,direct,resource,suffix,cost,budget,limit,max,amounts,editable,requested};
@@ -305,7 +315,11 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
         (a.servicePosts[a.branch]??={})[rank()]=p.key;
         a.postUnit=p.unit.id;refresh();sync();
         if($('assignment'))renderOrders(p.unit.id);
-        document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('mine',+b.dataset.unit===p.unit.id));
+        document.querySelectorAll('.node[data-unit]').forEach(b=>{
+          const u=units[+b.dataset.unit];
+          b.classList.toggle('mine',u===p.unit);
+          b.classList.toggle('commandable',mayCommand(a,rank(),u,p));
+        });
       };
     }
     document.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{
@@ -314,11 +328,11 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
     });
   }
   function org(){
-    const mine=posting(a,rank()).unit;
-    const node=u=>'<button data-unit="'+u.id+'" class="node '+u.branch+(u===mine?' mine':'')+'"><b>'+u.name+'</b><small>'+ranks[u.grade]+'</small></button>';
+    const post=posting(a,rank()),mine=post.unit;
+    const node=u=>'<button data-unit="'+u.id+'" class="node '+u.branch+(u===mine?' mine':'')+(mayCommand(a,rank(),u,post)?' commandable':'')+'"><b>'+u.name+'</b><small>'+ranks[u.grade]+'</small></button>';
     const tree=children(0).map(u=>'<div class="branch '+u.branch+'">'+node(u)+children(u.id).map(v=>
       '<div class="regiment">'+node(v)+'<div class="detachments">'+children(v.id).map(node).join('')+'</div></div>').join('')+'</div>').join('');
-    facility('軍組織構成',totals()+appointment()+'<div class="hierarchy"><div class="joint-line">'+node(units[0])+'<span>輔弼</span>'+node(units[1])+'</div><div class="branches">'+tree+'</div></div>');
+    facility('軍組織構成',totals()+appointment()+'<div class="command-key">最高階級　'+ranks[highestGrade(a)]+'<span>編成指揮可</span></div><div class="hierarchy"><div class="joint-line">'+node(units[0])+'<span>輔弼</span>'+node(units[1])+'</div><div class="branches">'+tree+'</div></div>');
     bind();
     $('page-scroll').scrollTop=offset;offset=0;
   }
@@ -357,8 +371,13 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
       u.branch==='sea'?'艦船のある練習で、担当する艦艇の配置枠まで出動します。':'海峡海戦で、担当する西岸の砲台・防空陣地の配置枠まで配備します。';
     const flight=!split&&u.branch==='air';
     const automatic=flight&&!holdings(a).orders[id];
+    const top=highestGrade(a);
+    const reason=u.grade>top?'必要な階級は'+ranks[u.grade]+'です。':
+      top<18&&u.branch!==a.branch?'所属軍を'+branches[u.branch]+'に変更してください。'+(u.grade===top?'同格のため指揮官への就任も必要です。':''):
+      ranks[u.grade]+'・'+titles(u,u.grade)[0]+'への就任が必要です。';
     box.innerHTML='<div class="order-title"><b>'+heading+'</b><span>'+(split?'配分可能 ':'配属 ')+quota+'</span></div><p>'+hint+'</p>'+
-      (!editable?'<div class="authority">閲覧のみ　変更には'+ranks[u.grade]+'・'+titles(u,u.grade)[0]+'への就任が必要です。</div>':'')+
+      (!editable?'<div class="authority">閲覧のみ　'+reason+'</div>':
+        u.grade<top?'<div class="command-grant">最高階級「'+ranks[top]+'」の権限で編成できます。</div>':'')+
       (sum(c.requested)>max?'<p>上級組織の配分に合わせて縮小中です。保存すると現在の数で確定します。</p>':'')+
       '<div class="allocations">'+amounts.map((v,i)=>{
         const name=split?direct[i].name:label;
