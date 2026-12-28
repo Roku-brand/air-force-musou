@@ -407,34 +407,6 @@ button{touch-action:manipulation}
  #menu header nav button:not(#open-hangar){min-height:36px;min-width:34px}
  #station #hangar .carousel button{min-height:30px}
 }
-.grade-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.grade-summary{padding:.8em .5em;background:#113452;color:#cee3f7;border-radius:6px;text-align:center}
-.grade-summary b{color:#ffe197;margin-left:.4em}
-#station .grade-list{padding-bottom:14px;display:grid;gap:6px}
-.grade-band{display:grid;grid-template-columns:clamp(75px,11vw,150px) repeat(4,minmax(0,1fr));gap:6px;align-items:stretch;padding:4px;background:#e6f0f8b8;border-radius:6px}
-.grade-band strong{display:grid;place-items:center;white-space:nowrap;color:#234965;letter-spacing:.05em;border-right:1px solid #b1c9da}
-.grade-band:has([aria-pressed=true]) strong{background:#d1e7f6;color:#08476f;border-radius:4px;border-color:transparent}
-#station .grade-list button:disabled{opacity:1}
-.command-key{display:flex;justify-content:center;gap:2em;margin-top:8px;color:#36556d;font-size:.94em;font-weight:bold}
-.command-key span:before,#station .node.commandable small:before{content:"";display:inline-block;width:.58em;height:.58em;background:#13ac80;border-radius:50%;margin-right:.42em;box-shadow:0 0 0 1px #fff;vertical-align:middle}
-.command-grant{padding:.5em .8em;color:#0b604e;background:#daf3ea;border-radius:5px;font-weight:bold}
-
-#station .grade-list button{display:grid;grid-template-columns:1fr auto;gap:.1em;justify-items:start;text-align:left;font-size:inherit;padding:.55em .8em;border-left:3px solid #3983ad;min-height:50px}
-#station .grade-list button span{grid-column:1/-1;font-weight:500;font-size:.86em}
-#station .grade-list button small{font-size:.85em;color:#0c6693}
-#station .grade-list button:disabled{background:#edf3f7;border-color:#c2ced7;color:#536678}
-#station .grade-list button:disabled small{color:#536678}
-#station .grade-list button[aria-pressed=true]:not(.mission){background:#143d5b;color:white;border:1px solid #143d5b;border-left:3px solid #ffbc47}
-#station .grade-list button[aria-pressed=true] small{color:#ffe197}
-@media(max-width:740px){
- .grade-band{gap:4px;padding:3px}
- #station .grade-list button{padding:.35em .45em;min-height:42px}
- .grade-summary b{display:block;margin-left:0}
-}
-@media(max-width:560px){
- .grade-band{grid-template-columns:repeat(2,minmax(0,1fr))}
- .grade-band strong{grid-column:1/-1;border:none;justify-content:start}
-}
 #option-picker{width:min(345px,78vw);max-width:90vw;max-height:calc(100vh - 24px);padding:0;background:#10263bd4;color:white;border:1px solid #e2f2ff52;border-radius:17px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 38px #00172b55;overflow:hidden}
 #option-picker::backdrop{background:#00172b33}
 .sideways #option-picker:modal{position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg)}

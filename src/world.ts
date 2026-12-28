@@ -6,7 +6,7 @@ import type {Material,Texture} from 'three';
 type Basis=[Vec,Vec,Vec];
 type CameraView={eye:Vec;basis:Basis;cx:number;cy:number;zoom:number};
 type Actor={actor:T.Group;copy:T.Group;proxy?:T.Group;range:number};
-import {model} from './assets.ts';
+import {model,loadedModel} from './assets.ts';
 import {distantUnit} from './detail.ts';
 import * as T from '../build/three.js';
 import {sin,cos,abs,min,max,PI,add,vec,forward,axes} from './math.ts';
@@ -86,6 +86,11 @@ function initWorld(el:HTMLCanvasElement){
   }
   const models=modelFactory(T);
   const templates:Record<string,T.Group>={},fleet:Record<string,T.Group>={},proxies:Record<string,T.Group>={};
+  function wingModel(id:Aircraft['id']){
+    const loaded=loadedModel(id);
+    if(loaded)return loaded;
+    return templates['wing-'+id]??=id==='falcon'?models.jet():models.airframe(id);
+  }
   function aircraftModel(id:Aircraft["id"]){
     if(!fleet[id]){
       const airframe=model(id,()=>id==='falcon'?models.jet():models.airframe(id));
@@ -194,9 +199,17 @@ function initWorld(el:HTMLCanvasElement){
     }
     units=g.units.map(e=>{
       const key=e.type==='ship'&&e.primary?'carrier':e.site??e.type;
-      const copy=(key==='jet'&&e.ally?aircraftModel('falcon'):templates[key]).clone();
+      const copy=(key==='jet'&&e.ally?wingModel(e.model==='eagle'?'falcon':e.model??'falcon'):(templates[key]??templates.sam)).clone();
       copy.traverse(m=>{m.castShadow=false;m.receiveShadow=false});
-      if(e.type==='jet')copy.scale.setScalar(1.2);
+      if(e.type==='jet'){
+        copy.scale.setScalar(e.model==='b2'?.86:1.2);
+        if(e.model==='eagle')copy.scale.set(1.08,1.2,1.34);
+      }
+      if(e.type==='ship'&&e.equipment!==undefined){
+        if(e.equipment===0&&templates.carrier){
+          copy.clear();copy.add(templates.carrier.clone());copy.scale.setScalar(.52);
+        }else copy.scale.setScalar([1.1,1.12,1,.9,.94][e.equipment]);
+      }
       const actor=new T.Group();
       actor.add(copy);
       let proxy;

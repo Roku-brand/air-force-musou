@@ -85,7 +85,7 @@ export function preferences(c,fields,save,apply,show,sensitivity,cheats,manual){
         const link=document.createElement('a');link.href=url;link.download='sky-base.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
       });
       b.innerHTML='<p>戦績と機体を残して、操作・音量・画質を初期値に戻します。</p>';
-      button(b,'設定を初期化',()=>{Object.assign(c,defaults,{volume:80,ambient:45,layout:0,quality:1,site:0,time:2,positions:{},inset:0});sensitivity();const s=$('info').querySelector('.sensitivity input');s.value=65;s.dispatchEvent(new Event('input'));save();apply();draw(0)});
+      button(b,'設定を初期化',()=>{Object.assign(c,defaults,{volume:80,ambient:45,layout:0,quality:1,site:0,autoSite:true,time:2,positions:{},inset:0});sensitivity();const s=$('info').querySelector('.sensitivity input');s.value=65;s.dispatchEvent(new Event('input'));save();apply();draw(0)});
     }
   }
   draw(0);

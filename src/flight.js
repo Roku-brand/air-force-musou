@@ -120,6 +120,11 @@ function sound(id,combo=1,source){
     env.gain.exponentialRampToValueAtTime(.0001,t+delay+duration);
     osc.connect(env);env.connect(volume);osc.start(t+delay);osc.stop(t+delay+duration);
   }
+  if(['air','sea','land'].includes(id)){
+    const hz={air:940,sea:480,land:280}[id];
+    note(hz,hz*.8,.15,.18,'triangle');
+    note(hz*1.45,hz*1.7,.36,.16,'sine',.12);
+  }
   if(id==='incoming'){
     const hz=1080+combo*390;
     note(hz,hz,.102,.38,'sine');
@@ -423,7 +428,7 @@ function apply(){
   mix();previous=-1000;
 }
 const pages=createStation({transition,mode:()=>mode,home,uiCue,selected:()=>selected,mission:missions,plane:()=>chosen,planeIndex:()=>aircraft.indexOf(chosen),toggleAudio});
-const facilities=setupBase({show,home,select,current:()=>selected,plane:()=>chosen,visit:pages.visit,orders,sensitivityControl,apply,start,trial});
+const facilities=setupBase({cue:uiCue,show,home,select,current:()=>selected,plane:()=>chosen,visit:pages.visit,orders,sensitivityControl,apply,start,trial});
 function showAircraft(){
   const plane=chosen;ready=null;
   Promise.resolve(renderWorld&&warmup(0,plane)).then(()=>{
@@ -603,7 +608,7 @@ function report(){
   panel.classList.toggle('promoted',payment.includes('昇進'));
   if(win)sound(payment.includes('昇進')?'promote':'win');
   show(win?'MISSION COMPLETE':'MISSION FAILED',win?(selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
-    row('獲得報酬',payment)+row('作戦',missions[selected][0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
+    (game.commission||'')+row('獲得報酬',payment)+row('作戦',missions[selected][0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
     row('ミサイル迎撃',game.intercepts+' 発')+row('最大連撃',game.best)+row('作戦時間',game.time.toFixed(1)+' 秒'),
     [...(next?[['次の練習へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected,game?.command)],['ホームへ',home]]);
 }

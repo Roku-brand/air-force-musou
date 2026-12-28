@@ -211,7 +211,7 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
     navigate(g,e,i,dt);
     guard(g,e,i);
   }
-  if(!g.carrier||e.moored)return;
+  if(!g.carrier||e.moored||(e.type==='ship'&&e.equipment===4))return;
   e.salvo=(e.salvo??(coastal?13+i%4*4:4+i%4*1.6))-dt;
   if(e.salvo>0)return;
   const n=e.volley??0;
@@ -251,4 +251,5 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
     target,speed:205,life:22,smoke:0});
   e.volley=n+1;
   e.salvo=(coastal?29:e.primary?32:g.level===6?17:16)+(i+n)%5;
+  if(e.equipment!==undefined)e.salvo*=coastal?(e.equipment===3?.83:1.06):[1.3,.8,.94,1.12,1][e.equipment];
 }

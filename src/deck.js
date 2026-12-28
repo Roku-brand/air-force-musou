@@ -10,6 +10,10 @@ export function decorateRank(grade){
   lastGrade=grade;
   const badge=$('insignia'),tier=[3,8,11,14,18,19].findIndex(n=>grade<n);
   $('career').dataset.seniority=['crew','nco','officer','field','general','marshal'][tier];
+  badge.innerHTML=rankArt(grade);
+}
+export function rankArt(grade){
+  const tier=[3,8,11,14,18,19].findIndex(n=>grade<n);
   const count=grade-[0,3,8,11,14,18][tier]+1;
   const mirror=path=>path+'<g transform="scale(-1 1)">'+path+'</g>';
   let art=tier>=3?mirror(wings):'';
@@ -23,7 +27,8 @@ export function decorateRank(grade){
     for(let i=0;i<count;i++)art+='<g transform="translate('+((i-(count-1)/2)*spacing)+' '+(tier>=3?-5:0)+') scale('+(tier===2?1:.73)+')">'+star+'</g>';
     if(tier>=3)art+='<path d="M-10 5 0 10 10 5v4L0 14-10 9Z"/>';
   }
-  badge.innerHTML=art;
+  if(tier===1)art+='<path d="M-24-13h3v26h-3zm45 0h3v26h-3z"/>';
+  return art;
 }
 export function welcome(){
   if(promoted&&motion())$('insignia').animate([

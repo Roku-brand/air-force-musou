@@ -7,6 +7,7 @@ export interface Aircraft {
 }
 export interface Player extends Vec {yaw:number; pitch:number; roll:number; speed:number; hp:number; ammo:number}
 export interface Unit extends Vec {
+  equipment?:number;unitId?:number;slot?:number;model?:Aircraft['id']|'eagle';
   type:'jet'|'ship'|'sam'|'hq';name:string;hp:number;maxHp:number;primary:boolean;ally?:boolean;required?:boolean;
   cd:number;hit:number;r:number;yaw:number;pitch?:number;speed?:number;salvo?:number;volley?:number;bank?:number;breakUntil?:number;velocity?:Vec;escapeYaw?:number;tracking?:number;
   site?:'battery'|'magazine'|'fortress'|'hangar'|'warehouse';

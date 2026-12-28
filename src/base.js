@@ -1,5 +1,8 @@
+import {arms,insignia} from './personnel.js';
+import {gameX} from './viewport.ts';
+import {completeExercise} from './strength.js';
 import {createAtlas} from './atlas.js';
-import {organization,posting,deploy,holdings,highestGrade} from './organization.js';
+import {organization,posting,positions,units,deploy,holdings,highestGrade} from './organization.js';
 import {decorateRank} from './deck.js';
 import {yen,baseServices} from './quartermaster.js';
 import {defaults,archive,logbook,recommendation} from './campaign.js';
@@ -17,7 +20,7 @@ if(!account.procurementYen){
   account.procurementYen=true;
 }
 export const config=account.preferences??={
-  pilot:'第07飛行隊',site:0,time:2,quality:1,volume:80,ambient:45,layout:0,
+  pilot:'第07飛行隊',site:1,autoSite:true,time:2,quality:1,volume:80,ambient:45,layout:0,
   squad:'第07飛行隊',leader:0,size:0,position:0,reserve:0
 };
 config.inset??=0;
@@ -84,6 +87,11 @@ export function refresh(){
   $('rank').textContent=ranks[rank()];
   $('post').textContent='（'+role(ranks[rank()])+'）';
   decorateRank(rank());
+  if(account.branch){
+    let badge=$('service-badge');
+    if(!badge){badge=document.createElement('span');badge.id='service-badge';$('career').append(badge)}
+    badge.innerHTML=arms(account.branch);badge.title={air:'空軍',sea:'海軍',land:'陸軍'}[account.branch];
+  }
   $('progress').value=highest()===18?500:account.xp%500;
   $('money').textContent=funds();
   $('base-profile').textContent=ranks[rank()]+'　 '+funds();
@@ -102,7 +110,6 @@ export function equip(g,override,live=false){
   g.focus=null;
   g.priority=g.focus;
   deploy(g,account,rank());
-  Object.assign(g,plan);
   return !live||issue(g);
 }
 export function reward(g){
@@ -117,12 +124,19 @@ export function reward(g){
   const previous=account.records[g.level];
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
   archive(account,g,old,highest(),ranks);
+  completeExercise(account,g);
+  if(highest()>old){
+    const unlocked=positions(highest(),account.branch);
+    const commands=units.filter(u=>u.grade>=old&&u.grade<highest()&&u.branch===account.branch);
+    g.commission='<div class="commission">'+insignia(highest())+'<b>昇進辞令　'+ranks[highest()]+'</b><span>'+
+      unlocked[0].title+' ほか '+(unlocked.length-1)+' 職'+(commands.length?'　／　指揮解放 '+commands.map(u=>u.name).join('・'):'')+'</span></div>';
+  }
   try{localStorage.removeItem("sky.read")}catch{}
   account.last=missions[g.level][0]+(win?'　帰還成功':'　作戦失敗')+'　+'+yen(pay);
   refresh();
   return '+'+yen(pay)+(bonus?'（初回 '+yen(bonus)+' 含む）':'')+'　+'+xp+' 評価'+(highest()>old?'　昇進 '+ranks[highest()]:'');
 }
-export function setupBase({show,home,select,current,plane,visit,orders,sensitivityControl,apply,start,trial}){
+export function setupBase({cue,show,home,select,current,plane,visit,orders,sensitivityControl,apply,start,trial}){
   function facility(title,content,actions=[]){
     show('基地司令部　 /　'+funds(),title,content,actions);
   }
@@ -143,9 +157,11 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
         box.type='range';box.min=0;box.max=100;
       }else box.maxLength=10;
       box.setAttribute('aria-label',name);
-      box.value=config[key];
+      if(key==='site')box.add(new Option('所属軍に連動','-1'));
+      box.value=key==='site'&&config.autoSite?-1:config[key];
       box.oninput=()=>{
-        config[key]=box.type==='text'?box.value.trim().slice(0,10):Number(box.value);
+        if(key==='site')config.autoSite=box.value==='-1';
+        config[key]=key==='site'&&config.autoSite?({air:1,sea:0,land:3})[account.branch]:box.type==='text'?box.value.trim().slice(0,10):Number(box.value);
         refresh();apply();
       };
       row.append(box);
@@ -182,32 +198,68 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
       line('味方（自機を除く）',count(g.allies))+line('敵',count(g.entities))+line('耐久合計　味方 / 敵',(strength(g.allies)+g.player.hp)+' / '+strength(g.entities))+line('戦績',record(i))+'</section></div>',
       [['この作戦を選択',()=>{select(i);home(true)}],['練習を開始',()=>start(i)],['マップ',()=>visit('map')],...(canCommand(i)?[['指揮監督',()=>visit('command',i)]]:[])]);
   }
-  const personnel=organization({account,ranks,rank,refresh,facility,visit});
-  const map=createAtlas(facility,visit);
+  const map=createAtlas(facility,visit,account,rank);
+  const personnel=organization({account,ranks,rank,refresh,facility,visit,cue,map});
   function career(){
     const top=highest(),active=rank();
-    const card=(name,i)=>{
-      const status=i===active?'選択中':i===top?'最高階級':i>top?'未到達':'';
-      return '<button data-grade="'+i+'" aria-pressed="'+(i===active)+'" '+(i>top?'disabled':'')+'><b>'+name+'</b><small>'+status+'</small><span>'+(i*500).toLocaleString('ja-JP')+' 評価</span></button>';
-    };
+    let proposed=active;
     const groups=[['兵',0,4],['下士官',4,7],['准士官',7,8],['尉官',8,11],['佐官',11,14],['将官',14,18],['元帥',18,19]];
     const cards=groups.map(([title,start,end])=>
-      '<div class="grade-band" role="group" aria-label="'+title+'"><strong>〈'+title+'〉</strong>'+
-      ranks.slice(start,end).map((name,i)=>card(name,start+i)).join('')+'</div>').join('');
-    facility('階級表','<div class="grade-summary"><span>現在 <b>'+ranks[active]+'</b></span><span>最高階級 <b>'+ranks[top]+'</b></span><span>累計評価 <b>'+account.xp.toLocaleString('ja-JP')+'</b></span><span>次の昇進 <b>'+(top===18?'到達済み':'あと '+(500-account.xp%500))+'</b></span></div>'+
-      personnel.appointment()+
-      '<p class="hint">最高階級より下の'+(top===18?'三軍':'所属軍')+'の部隊は、階級を切り替えても指揮できます。同格の部隊は指揮官への就任が必要です。</p><div class="grade-list">'+cards+'</div>');
-    personnel.bind();
-    document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{
-      const value=Number(b.dataset.grade);
-      if(!Number.isInteger(value)||value<0||value>highest()||value===rank())return;
-      if(value===highest())delete account.selectedGrade;
-      else account.selectedGrade=value;
-      const scroll=$('page-scroll').scrollTop;
-      refresh();career();
-      $('page-scroll').scrollTop=scroll;
-      document.querySelector('[data-grade="'+value+'"]').focus({preventScroll:true});
+      '<div class="grade-band" role="group" aria-label="'+title+'"><strong>'+title+'</strong><div>'+
+      ranks.slice(start,end).map((name,j)=>{
+        const i=start+j;
+        return '<button data-grade="'+i+'" aria-pressed="'+(i===active)+'" '+(i>top?'disabled':'')+'>'+
+          insignia(i)+'<b>'+name+'</b><small>'+(i===active?'現階級':i===top?'最高階級':i>top?(500*i).toLocaleString()+' 評価':'到達済み')+'</small></button>';
+      }).join('')+'</div></div>').join('');
+    facility('階級表','<div class="rank-board"><div class="promotion-line"><b>最高階級　'+ranks[top]+'</b><progress max="500" value="'+(top===18?500:account.xp%500)+'"></progress><span>'+
+      (top===18?'全階級に到達':ranks[top+1]+'まで '+(500-account.xp%500)+' 評価')+'</span><small>累計 '+account.xp.toLocaleString()+'</small></div>'+
+      '<div class="career-track"><button id="prev-grade" aria-label="前の階級">‹</button><div class="grade-list">'+cards+'</div><button id="next-grade" aria-label="次の階級">›</button></div>'+
+      '<div id="grade-preview"></div></div>');
+    const road=document.querySelector('.grade-list');
+    function preview(){
+      const p=posting(account,proposed),choices=positions(proposed,account.branch);
+      const info=proposed>=17?'三軍共通職':({air:'空軍',sea:'海軍',land:'陸軍'})[account.branch];
+      $('grade-preview').innerHTML='<div class="rank-title">'+insignia(proposed)+'<b>'+ranks[proposed]+'</b><small>'+info+'　'+choices.length+'職</small></div>'+
+        '<div class="rank-detail"><label>役職<select id="posting" aria-label="役職">'+choices.map(o=>'<option value="'+o.key+'" '+(p.key===o.key?'selected':'')+'>'+o.title+'</option>').join('')+
+        '</select></label><span id="privilege"></span></div><button class="primary" id="appoint">階級・役職を適用</button>';
+      const pick=$('posting');
+      function sync(){
+        const o=choices.find(x=>x.key===pick.value);
+        const current=active===proposed&&pick.value===posting(account,active).key;
+        $('appoint').disabled=current;$('appoint').textContent=current?'就任中':'階級・役職を適用';
+        const head=o.unit.grade===proposed&&o.unit.id!==1&&o.key.endsWith('-0');
+        $('privilege').textContent=(head?o.unit.name+'の編成指揮　／　':'')+
+          (top===18?'三軍の下位部隊を指揮可':top>10?ranks[top-1]+'以下の所属軍を指揮可':'最高階級に応じて指揮権を獲得');
+      }
+      pick.onchange=sync;sync();
+      $('appoint').onclick=()=>{
+        if(proposed>highest())return;
+        if(proposed===highest())delete account.selectedGrade;
+        else account.selectedGrade=proposed;
+        personnel.appoint(pick.value);career();
+      };
+      road.querySelectorAll('[data-grade]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.grade===proposed)));
+      const card=road.querySelector('[aria-pressed=true]');
+      road.scrollLeft=card.offsetLeft+(card.offsetWidth-road.clientWidth)/2;
+    }
+    let start,moved=false;
+    road.onpointerdown=e=>{
+      moved=false;start={x:gameX(e),left:road.scrollLeft,id:e.pointerId};
+    };
+    road.onpointermove=e=>{
+      if(start?.id!==e.pointerId)return;
+      const dx=gameX(e)-start.x;
+      if(Math.abs(dx)<6&&!moved)return;
+      moved=true;road.setPointerCapture(e.pointerId);road.scrollLeft=start.left-dx;
+    };
+    road.onpointerup=road.onpointercancel=()=>{start=null};
+    road.querySelectorAll('[data-grade]').forEach(b=>b.onclick=e=>{
+      if(e.detail&&moved)return;
+      proposed=+b.dataset.grade;preview();
     });
+    for(const [id,sign] of [['prev-grade',-1],['next-grade',1]])
+      $(id).onclick=()=>road.scrollBy({left:sign*road.clientWidth*.72,behavior:'smooth'});
+    preview();
   }
   refresh();
   function stages(n){
@@ -226,5 +278,5 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     options.querySelector('button').onclick=()=>visit('briefing',[...deck.children].indexOf(nearest()));
     requestAnimationFrame(()=>deck.children[n].scrollIntoView({inline:'center',block:'nearest'}));
   }
-  return {...services,org:personnel.org,unit:personnel.unit,service:personnel.service,stages,map,career,settings,notice,history:records,briefing:details};
+  return {...services,org:personnel.org,unit:personnel.unit,planning:personnel.planning,service:personnel.service,stages,map,career,settings,notice,history:records,briefing:details};
 }

@@ -102,10 +102,22 @@ export function launchInterval(g:Sortie,carrier:Unit){
 export function manageCarrier(g:Sortie,carrier:Unit){
   if(!carrier.hp)return;
   const squad=carrier.ally?g.allies:g.entities;
-  const due=squad.find(j=>j.type==='jet'&&!j.hp&&g.time-(j.damagedAt??0)>=4);
+  if(carrier.ally&&g.wingOrders){
+    const alive=squad.filter(j=>j.type==='jet'&&j.hp).length;
+    const mode=g.wingOrders.reinforce;
+    if(alive>=g.wingStrength)g.replacing=false;
+    if(mode==='補充なし'||(g.wingReserve!==undefined&&alive>=g.wingStrength))return;
+    if(mode==='半数損失時'){
+      if(alive*2<=g.wingStrength)g.replacing=true;
+      if(!g.replacing)return;
+    }
+  }
+  const due=squad.find(j=>j.type==='jet'&&!j.hp&&g.time-(j.damagedAt??0)>=4&&
+    (!carrier.ally||g.wingReserve===undefined||j.damagedAt===undefined));
   if(!due||g.time<(carrier.nextLaunch??0))return;
   if(carrier.ally&&g.deck&&g.deck!=='return'&&g.deck!=='landed')return;
   carrier.nextLaunch=g.time+launchInterval(g,carrier);
+  if(carrier.ally&&g.wingReserve!==undefined)g.wingReserve--;
   carrier.lastLaunch=g.time;
   const dir=carrier.ally?1:-1;
   // While the player is being serviced, launch from the forward catapult.

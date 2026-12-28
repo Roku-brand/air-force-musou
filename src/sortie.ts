@@ -1,3 +1,4 @@
+import {assignedTarget,recordTrack} from './wing.ts';
 import {station,mounted,rackSize,chasePoint} from './ordnance.ts';
 import {gunSolution,intercept,navalActions} from './naval.ts';
 import {straitFleet,straitSky} from './strait.ts';
@@ -52,6 +53,9 @@ export class Sortie {
   waypoint:Vec|null=null;focus:Unit|null=null;wingSkill=1;
   aircraftKills=0;
   shipKills=0;
+  wingOrders?:{mission:string;shape:string;stance:string;reinforce:string};
+  wingStrength=0;wingReserve?:number;replacing=false;
+  track:[number,...number[][]][]=[];nextSample=0;
   airOrder='自由交戦';
   fleetOrder='自由交戦';
   limited=false;gunAmmo=Infinity;
@@ -329,7 +333,8 @@ export class Sortie {
     const side=i%2===0?1:-1,phase=(this.time+i*3.3)%19;
     // Break before a head-on merge. Following aircraft can stay closer.
     const closing=dot(forward(target.yaw??0,target.pitch),forward(e.yaw,e.pitch));
-    const spacing=435+max(0,-closing)*230;
+    const caution=e.ally?this.wingOrders?.stance:undefined;
+    const spacing=(caution==='慎重'?560:caution==='積極'?370:435)+max(0,-closing)*230;
     const breaking=dist<spacing||e.hit>.19||this.shots.some(s=>s.target===e&&len(sub(s.pos,e))<310);
     if(breaking&&this.time>(e.breakUntil||0)+.75){
       e.breakUntil=this.time+(target===this.player?3.5:5.4)+i%3*.6;
@@ -356,7 +361,8 @@ export class Sortie {
     e.yaw+=e.turnRate*dt;
     const speed=!Number.isFinite(dist)?clamp(this.player.speed+(len(sub(e,target))-200)*.04,85,166):
       away?174:flank?143:dist>1750?163:108+i%3*10;
-    e.speed=approach(dt,e.speed??100,speed,1.45);
+    const factor=e.model==='b2'?.78:e.model==='shade'?1.11:e.model==='eagle'?1.06:1;
+    e.speed=approach(dt,e.speed??100,speed*factor,1.45);
     const altitude=clamp(target.y+sin(phase*.45+i)*92+(flank?146:0)+(away?side*135:0),68,715);
     const ground=this.heightAt(e.x+sin(e.yaw)*96,e.z+cos(e.yaw)*96);
     const climb=clamp((max(ground+68,altitude)-e.y)*.51,-48,63);
@@ -380,7 +386,8 @@ export class Sortie {
     e.tracked=tracking?target:undefined;
     e.tracking=tracking?(e.tracking||0)+dt:0;
     if(target===p&&e.tracking>.22)this.lockedBy.push(e);
-    if(e.tracking>=1.45&&e.cd<=0){
+    const lockTime=e.ally&&this.wingOrders?.stance==='積極'?1.15:e.ally&&this.wingOrders?.stance==='慎重'?1.7:1.45;
+    if(e.tracking>=lockTime&&e.cd<=0){
       this.launch(e,target,'airMissile',!!e.ally);
       this.missileReady.set(target,this.time+(target===p?3.8:6));
       this.sound('launch',1,e);
@@ -431,6 +438,10 @@ export class Sortie {
         const range=len(sub(o,e));
         if(range<dist*(target===p&&this.level===6?1.24:e.ally?1:.88)){target=o;dist=range}
       }
+      if(e.ally&&e.type==='jet'&&this.wingOrders&&this.airOrder==='自由交戦'){
+        target=assignedTarget(this,e,target,dist);
+        dist=target&&'hp' in target?len(sub(target,e)):Infinity;
+      }
       if(e.ally&&e.type==='jet'&&this.carrier){
         if(this.airOrder==='母艦護衛'){
           const base=this.carrier;
@@ -457,7 +468,7 @@ export class Sortie {
         target.y=280;
       }
       if(e.type==='jet'){
-        const directed=e.ally&&(this.waypoint||this.focus?.hp||
+        const directed=e.ally&&((this.wingOrders?.mission==='対地攻撃'&&'type' in target&&target.type!=='jet')||this.waypoint||this.focus?.hp||
           (this.airOrder==='母艦護衛'&&this.carrier)||(this.airOrder==='艦隊攻撃'&&'type' in target&&target.type==='ship'));
         const range=rangeFromCenter(e);
         if(directed||range<radius*.73)this.regrouping.delete(e);
@@ -482,13 +493,21 @@ export class Sortie {
         continue;
       }
       const signature=target===p?this.plane.signature||1:1;
-      if(e.cd>0||dist>1350*signature||dist<130)continue;
+      if(e.type==='sam'&&e.equipment===4){
+        if(dist<2100&&e.cd<=0){
+          for(const ally of this.allies)if(ally.hp&&ally.type==='sam'&&ally!==e)ally.cd-=1;
+          e.cd=8;
+        }
+        continue;
+      }
+      const reach=e.type==='sam'&&e.equipment===0?820:e.type==='sam'&&e.equipment===1?1620:1350;
+      if(e.cd>0||dist>reach*signature||dist<130)continue;
       if(ship&&(dist>960||dot(sub(target,e),forward(target.yaw??0,target.pitch))>dist*.45))continue;
       if(ship&&this.time<(this.gunReady.get(target)??0))continue;
       if(this.time<(this.missileReady.get(target)??0)||!this.visible(e,target))continue;
       e.cd=(ship?15:13)+(i%4)*1.5;
       this.missileReady.set(target,this.time+(ship?1.6:5));
-      if(e.type==='sam'){
+      if(e.type==='sam'&&e.equipment!==0){
         this.launch(e,target,'sam',!!e.ally);this.sound('launch',1,e);
         if(target===p)this.sound('alert');
       }else{
@@ -758,6 +777,7 @@ export class Sortie {
     const dir=(this.carrier&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
     if(this.deck==='parked')return;
     this.time+=dt;
+    recordTrack(this);
     if(!this.deck)tryLanding(this);
     this.warning=max(0,this.warning-dt);
     if(this.deck!=='landed'&&this.deck!=='launch')this.contact(dir);

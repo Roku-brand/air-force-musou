@@ -36,3 +36,5 @@ export function model(id:ModelId,generate:()=>Group):Group{
   return library.get(id)!;
 }
 export function preparePreview(id:ModelId){return preload(id)}
+// A wingman may spawn before a preview finishes loading. Never cache a fallback over its GLB.
+export function loadedModel(id:ModelId){return library.get(id)}
