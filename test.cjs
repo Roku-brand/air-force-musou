@@ -663,7 +663,31 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   console.log('Shared stock, purchase requirement, training and limited ammunition passed');
 }
 {
-  const {units,positions,posting,formation,command,issueOrder,deploy}=require('./src/organization.js');
+  const {units,positions,posting,formation,command,issueOrder,deploy,rosters,takeOffice,sortieRoster}=require('./src/organization.js');
+  for(const u of units){
+    const cards=rosters(u.id);
+    assert.ok(cards.every(card=>card.roles.length),u.name);
+    const own=cards.filter(card=>card.unit===u).flatMap(card=>card.roles.map(r=>r.grade+'@'+r.key)).sort();
+    const expected=Array.from({length:19},(_,g)=>positions(g).filter(p=>p.unit===u).map(p=>g+'@'+p.key)).flat().sort();
+    assert.deepEqual(own,expected,u.name);
+  }
+  const guard={xp:6500,branch:'land',team:{pilot:0}};
+  assert.ok(!takeOffice(guard,14,'30-0'));
+  assert.ok(!takeOffice(guard,10,'4-0'));
+  assert.ok(takeOffice(guard,10,'25-1'));
+  assert.equal(guard.selectedGrade,10);
+  assert.equal(posting(guard,10).title,'近衛総隊・警備中隊長');
+  assert.ok(takeOffice(guard,13,'25-0'));
+  assert.equal(guard.selectedGrade,undefined);
+  assert.ok(command(guard,13,25).editable);
+  assert.ok(issueOrder(guard,13,25,[2]));
+  const lineup=sortieRoster(guard,13);
+  assert.equal(lineup.length,20);
+  assert.equal(lineup.find(v=>v.id===25).size,2);
+  const live=new Sortie(6);
+  deploy(live,guard,13,true);
+  assert.deepEqual(live.friendlyRoster,lineup);
+  for(const v of lineup)assert.ok(live.allies.filter(e=>e.hp&&e.unitId===v.id).length<=v.size);
   assert.equal(units.length,34);
   for(const u of units){
     assert.ok(u.parent===null?u.id===0:u.parent<u.id);
@@ -759,9 +783,10 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   const {recordTrack}=require('./src/wing.ts');
   const options={mission:'護衛',stance:'慎重',shape:'横隊',reinforce:'半数損失時'};
   const assigned=command(a,10,4);
-  assert.ok(!issueOrder(a,10,4,[5],[[5],[0],[0],[0],[0]],options));
-  assert.ok(!issueOrder(a,10,4,[5],assigned.matrix,{...options,mission:'invalid'}));
-  assert.ok(issueOrder(a,10,4,[5],assigned.matrix,options));
+  a.forces.matrices={4:[[1],[0],[0],[0],[0]]};
+  a.forces.tactics={4:options};
+  assert.equal(formation(a,10).size,5);
+  assert.ok(!a.forces.matrices);
   const wing=new Sortie(0);
   deploy(wing,a,10);
   assert.equal(wing.allies.filter(e=>e.type==='jet'&&e.hp).length,5);
@@ -772,7 +797,10 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   active[0].hp--;
   completeExercise(a,wing);
   assert.equal(a.forces.exercise.track[0].length,6);
-  assert.equal(formation(a,10).size,4);
+  assert.equal(formation(a,10).size,5); // One ready reserve fills the opening.
+  assert.ok(issueOrder(a,10,4,[6]));
+  assert.equal(formation(a,10).size,5);
+  assert.ok(issueOrder(a,10,4,[5]));
   assert.equal(command(a,10,3).ready.reduce((n,x)=>n+x),19);
   a.forces.repairs[4].until=Date.now()-1;
   assert.equal(formation(a,10).size,5);

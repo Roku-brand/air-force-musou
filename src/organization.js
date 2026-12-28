@@ -1,7 +1,7 @@
 import {sites} from './sites.js';
-import {arms,chartControls,citation} from './personnel.js';
+import {arms,chartControls,citation,insignia} from './personnel.js';
 import {planning} from './planning.js';
-import {catalog,tactics,sum,fit,column,totals,inventory,allocation,readiness,policy} from './strength.js';
+import {catalog,sum,fit,column,totals,inventory,distribute,readiness,policy} from './strength.js';
 // IDs 0–4 are the original save slots. Keep existing indices stable.
 export const units=[
   ['統合司令部',null,'joint',18,'三軍の最高指揮機関。各軍の作戦目標と優先順位を決め、共通の予備戦力を配分する。'],
@@ -85,6 +85,62 @@ function titles({id,name,grade:level},grade){
   const staff=level===13?['副連隊長','作戦主任']:['参謀長','作戦部長'];
   const office=staff[level-grade-1];
   return office?[name+(level===16?'':'・')+office]:[];
+}
+// Internal formations group existing billets without changing saved post keys
+// or the 20 independent equipment pools. First matching section wins.
+const sections={
+  4:[['要撃編隊',/操縦|編隊/],['管制班',/管制/],['整備分隊']],
+  5:[['護衛飛行隊',/搭乗|操縦|編隊|飛行隊/],['兵装分隊']],
+  6:[['偵察飛行隊',/搭乗|操縦|機長|飛行隊|偵察/],['写真判読班']],
+  8:[['要撃飛行隊',/編隊|飛行隊/],['警戒管制分隊']],
+  9:[['哨戒分隊',/哨戒|航法/],['基地通信班']],
+  11:[['救難飛行班',/機長|操縦|先任/],['救難分隊']],
+  12:[['護衛飛行隊',/洋上|護衛|管制|連絡/],['飛行場勤務分隊']],
+  15:[['護衛艦',/護衛|砲術/],['旗艦空母']],
+  16:[['舟艇隊',/舟艇/],['警備中隊',/警備|小銃|機関銃/],['陸戦大隊']],
+  18:[['対潜分隊',/水測|音響|対潜|水雷/],['旗艦護衛艦']],
+  19:[['掃海隊',/掃海/],['哨戒艇隊']],
+  21:[['防空管制班',/電測|射撃|防空/],['旗艦護衛艦']],
+  22:[['哨戒艇隊',/哨戒|内火艇|甲板/],['輸送艦']],
+  25:[['儀仗中隊',/儀仗|軍旗/],['衛兵小隊',/衛兵/],['首都警備大隊']],
+  26:[['山岳救難分隊',/救護|救難/],['偵察小隊',/偵察|通信/],['特殊作戦中隊']],
+  27:[['需品小隊',/需品|検査/],['輸送中隊']],
+  29:[['山岳偵察小隊',/偵察|山岳/],['高射大隊',/高射/],['歩兵大隊']],
+  30:[['機動歩兵大隊',/歩兵|装甲/],['高射中隊',/高射/],['砲兵連隊',/砲兵/],['戦車小隊']],
+  32:[['歩兵大隊',/歩兵/],['渡河小隊',/渡河|架橋/],['工兵大隊']],
+  33:[['歩兵大隊',/歩兵/],['観測小隊',/観測|測距/],['高射大隊']]
+};
+export function rosters(id){
+  const u=units[id],parts=sections[id]??[];
+  const group=(unit,name)=>({unit,name,roles:[]});
+  const staff=group(u,id<2?u.name:'本部');
+  const groups=parts.map(([name])=>group(u,name));
+  const subordinate=units.filter(v=>v.parent===id).map(v=>group(v,v.name));
+  function collect(v,main){
+    for(let grade=v.grade;grade>=0;grade--){
+      titles(v,grade).forEach((title,i)=>{
+        const role=title.replace(v.name+'・','');
+        const internal=v===u&&parts.length&&grade<v.grade&&!/^(戦車中隊長|副隊長|副総隊長|艦隊参謀長|歩兵連隊長|歩兵連隊副長|工兵連隊長|工兵連隊副長|高射連隊長|高射連隊副長)$/.test(role);
+        const section=internal?groups[parts.findIndex(([,pattern])=>!pattern||pattern.test(role))]:main;
+        section.roles.push({grade,key:v.id+'-'+i,role,title});
+      });
+    }
+  }
+  collect(u,staff);
+  for(const sub of subordinate)collect(sub.unit,sub);
+  return [staff,...subordinate,...groups];
+}
+export function takeOffice(a,grade,key){
+  const top=highestGrade(a);
+  if(!Number.isInteger(grade)||grade<0||grade>top)return;
+  const p=positions(grade,a.branch).find(v=>v.key===key);
+  if(!p)return;
+  if(grade===top)delete a.selectedGrade;
+  else a.selectedGrade=grade;
+  a.servicePosts??={};
+  (a.servicePosts[a.branch]??={})[grade]=p.key;
+  a.postUnit=p.unit.id;
+  return p;
 }
 const services=['air','sea','land'];
 export function positions(grade,branch){
@@ -173,6 +229,9 @@ export function holdings(a){
         a.forces.orders[u.id]=[old.size+(old.reserve||0)];
     }
   }
+  // Legacy saves already keep column totals in orders. Individual models
+  // are assigned by the simulation and no longer constrain those totals.
+  delete a.forces.matrices;
   return a.forces;
 }
 export const highestGrade=a=>Math.min(18,Math.max(0,Math.floor(a.xp/500)));
@@ -200,7 +259,7 @@ export function command(a,grade,id,aggregate=true){
   const limit=sum(pool),editable=mayCommand(a,grade,u,p);
   const max=!direct.length&&u.branch==='air'?Math.min(limit,12):limit;
   const requested=f.orders[id]??[max];
-  const matrix=allocation(f,id,pool,fit(requested,max)),amounts=totals(matrix);
+  const matrix=distribute(pool,fit(requested,max)),amounts=totals(matrix);
   const ready=direct.length?pool.slice():readiness(f,id,pool);
   if(aggregate&&id>1&&direct.length&&f.repairs){
     for(const child of direct){
@@ -208,25 +267,15 @@ export function command(a,grade,id,aggregate=true){
       lower.pool.forEach((n,i)=>ready[i]-=n-lower.ready[i]);
     }
   }
-  const available=direct.length?pool:column(matrix,0).map((n,i)=>Math.min(n,ready[i]));
+  const available=direct.length?pool:fit(ready,amounts[0]);
   return {u,direct,resource,suffix,cost,budget,limit,max,amounts,editable,requested,pool,matrix,ready,available};
 }
-// Both the order and the per-type manifest must pass authorization at commit time.
-export function issueOrder(a,grade,id,values,matrix,options){
+export function issueOrder(a,grade,id,values){
   if(!units[id]||!Array.isArray(values))return false;
   const c=command(a,grade,id);
   if(!c.editable||values.length!==c.amounts.length||
     values.some(v=>!Number.isSafeInteger(v)||v<0||v>c.max)||sum(values)>c.max)return false;
-  if(matrix&&(!Array.isArray(matrix)||matrix.length!==c.pool.length||
-    matrix.some((row,i)=>!Array.isArray(row)||row.length!==values.length||
-      row.some(n=>!Number.isSafeInteger(n)||n<0)||sum(row)>c.pool[i])||
-    totals(matrix).some((n,i)=>n!==values[i])))return false;
-  if(options&&Object.entries(tactics).some(([k,v])=>!v.includes(options[k])))return false;
-  const f=holdings(a);
-  f.orders[id]=values.slice();
-  if(matrix)(f.matrices??={})[id]=matrix.map(row=>row.slice());
-  else if(f.matrices)delete f.matrices[id];
-  if(options)(f.tactics??={})[id]={...options};
+  holdings(a).orders[id]=values.slice();
   return true;
 }
 export function formation(a,grade,level=0){
@@ -240,8 +289,22 @@ function manifest(counts){
   for(let n=0;n<Math.max(...counts);n++)counts.forEach((v,i)=>{if(n<v)list.push(i)});
   return list;
 }
-export function deploy(g,a,grade){
-  const wing=formation(a,grade,g.level),orders=policy(a.forces,wing.id);
+// An operation draws only from the ready detachments assigned by terminal commands.
+export function sortieRoster(a,grade){
+  return units.filter(u=>u.id>1&&!children(u.id).length).map(u=>{
+    const c=command(a,grade,u.id);
+    return {id:u.id,squad:u.name,branch:u.branch,suffix:c.suffix,types:c.available,
+      size:sum(c.available),ordered:sum(c.amounts),ready:c.ready,
+      orders:u.branch==='air'?policy(a.forces,u.id):null};
+  });
+}
+export function deploy(g,a,grade,live=false){
+  const wing=formation(a,grade,g.level);
+  if(live){
+    g.friendlyRoster=sortieRoster(a,grade);
+    Object.assign(wing,g.friendlyRoster.find(v=>v.id===wing.id),{auto:false});
+  }
+  const orders=wing.orders??policy(a.forces,wing.id);
   const jets=g.allies.filter(e=>e.type==='jet'&&e.hp),leader=jets[0];
   const count=wing.auto?Math.min(wing.size,jets.length):wing.size;
   const selected=manifest(wing.types).slice(0,count);
@@ -265,8 +328,13 @@ export function deploy(g,a,grade){
   let airborne=0,reserve=0,escort=0,battery=0;
   const fleet=[15,18,21,19,22,16],army=[33,30,32,29,25,26,27];
   const remaining={};
-  for(const id of [...fleet,...army])remaining[id]=manifest(command(a,grade,id).available);
+  for(const id of [...fleet,...army])remaining[id]=manifest(live?g.friendlyRoster.find(v=>v.id===id).types:command(a,grade,id).available);
   function useSlot(e,id){
+    if(live&&!remaining[id].length){
+      const alternate=(units[id].branch==='sea'?fleet:army).find(v=>remaining[v].length);
+      if(alternate===undefined)return false;
+      id=alternate;
+    }
     const i=remaining[id].shift();
     if(i===undefined)return false;
     const branch=units[id].branch;
@@ -333,16 +401,15 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
       document.querySelector('[data-service="'+id+'"]').focus({preventScroll:true});
     });
   }
-  function appoint(key){
-    const p=positions(rank(),a.branch).find(v=>v.key===key);
-    if(!p)return;
-    a.servicePosts??={};
-    (a.servicePosts[a.branch]??={})[rank()]=p.key;
-    a.postUnit=p.unit.id;state.z=0;refresh();cue('confirm');
-    citation('任命辞令　'+ranks[rank()],p.title,rank());
+  function appoint(key,grade=rank()){
+    const p=takeOffice(a,grade,key);
+    if(!p)return false;
+    state.z=0;refresh();cue('confirm');
+    citation('任命辞令　'+ranks[grade],p.title,grade);
+    return true;
   }
-  function appointment(only){
-    const choices=positions(rank(),a.branch).filter(p=>!only||p.unit===only);
+  function appointment(){
+    const choices=positions(rank(),a.branch);
     if(!choices.length)return '';
     const current=posting(a,rank());
     return '<div class="post-picker"><label>'+branches[a.branch]+'　'+ranks[rank()]+'<select id="posting" aria-label="役職">'+choices.map(p=>
@@ -359,7 +426,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
       choose.onchange=sync;sync();
       $('appoint').onclick=()=>{
         const key=choose.value;appoint(key);
-        if($('org-frame'))org();else unit(+key.split('-')[0]);
+        org();
       };
     }
     document.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>visit('unit',+b.dataset.unit));
@@ -384,37 +451,59 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
       '<div class="chart-legend"><b>最高階級　'+ranks[highestGrade(a)]+'</b><span>所属</span><span>指揮可</span><span>戦力不足</span><span>管轄外</span></div>');
     bind();chartControls(state);
   }
-  function unit(id){
-    const u=units[id],parent=units[u.parent],direct=children(id);
-    const c=command(a,rank(),id),site=sites.find(s=>s.ids.includes(id));
-    const link=(v,kind)=>{
-      const sub=command(a,rank(),v.id);
-      return '<button data-unit="'+v.id+'"><small>'+kind+'　'+ranks[v.grade]+'</small><b>'+v.name+'　›</b>'+
-        (v.id>1?'<span>'+sum(sub.ready)+sub.suffix+' 稼働</span>':'')+'</button>';
-    };
-    const art={air:'coast.png',sea:'fleet.jpg',land:'fort.jpg',joint:'headquarters.png'}[u.branch];
-    const gradePath=ranks.map((r,g)=>titles(u,g).map(t=>'<div><small>'+r+'</small>'+t+'</div>').join('')).join('');
-    const top=highestGrade(a),offline=c.limit-sum(c.ready);
-    const reason=id===1?'参謀本部は幕僚機関です。':u.grade>top?'必要階級　'+ranks[u.grade]:
-      top<18&&u.branch!==a.branch?'所属軍の管轄外です。':titles(u,u.grade)[0]+'への就任が必要です。';
-    const stats=id===1?'':id===0?'統合予算　'+c.limit.toLocaleString()+'億円':
-      (direct.length?'配属':'最小指揮単位　／　配属')+' '+c.limit+c.suffix+'　稼働 '+sum(c.ready)+c.suffix+'　整備中 '+offline+c.suffix;
-    const detail=id>1?catalog[u.branch].map(([name],i)=>'<span>'+name+' <b>'+c.ready[i]+' / '+c.pool[i]+'</b></span>').join(''):'';
-    facility('軍組織構成','<div class="unit-sheet '+u.branch+'"><div class="unit-lead profile" style="--photo:url(art/'+art+')">'+arms(u.branch,id)+
+  function unit(id,opened=-1){
+    const u=units[id],parent=units[u.parent],c=command(a,rank(),id);
+    const site=sites.find(s=>s.ids.includes(id)),top=highestGrade(a);
+    const offline=c.limit-sum(c.ready),groups=rosters(id);
+    const active=posting(a,rank()).key;
+    const isCurrent=r=>r.grade===rank()&&r.key===active;
+    const permitted=(v,r)=>r.grade<=top&&(v.branch==='joint'||v.branch===a.branch);
+    const cards=groups.map(({unit:v,name,roles},i)=>{
+      const mine=roles.some(isCurrent);
+      return '<button class="section-card '+v.branch+(mine?' serving':'')+'" data-section="'+i+'" aria-expanded="'+(i===opened)+'" aria-controls="unit-roles">'+
+        arms(v.branch,v===u?null:v.id)+'<span><b>'+name+'</b><small>'+(mine?'所属中　':'')+roles.length+' 役職</small></span><i>⌄</i></button>';
+    }).join('');
+    const reason=top<18&&u.branch!==a.branch&&id!==0?'所属軍の管轄外':u.grade>top?ranks[u.grade]+'から指揮可':titles(u,u.grade)[0]+'への就任が必要';
+    const stats=id===0?'運用予算 '+c.limit.toLocaleString()+' 億円':'稼働 '+sum(c.ready)+' / '+c.limit+c.suffix+(offline?'　整備中 '+offline+c.suffix:'');
+    facility('軍組織構成','<div class="unit-sheet '+u.branch+'"><div class="unit-lead profile" style="--slice:'+services.indexOf(u.branch)*50+'%">'+arms(u.branch,id)+
       '<div><small>'+branches[u.branch]+'　／　'+(parent?.name??'最高指揮機関')+'　・　'+site.name+'</small><h2>'+u.name+'</h2><p>'+u.description+'</p></div></div>'+
-      '<div class="unit-actions"><b>'+stats+'</b><button id="locate">基地を確認</button>'+
-      (id!==1?'<button id="plan-open" class="primary">'+(c.editable?'編成指揮':'編成を閲覧')+'　›</button>':'')+'</div>'+
-      '<div class="inventory-row">'+detail+'</div>'+
-      (offline&&c.editable&&!direct.length?'<button id="restore-unit">整備・補充を完了　無料</button>':'')+
-      '<div class="authority">'+(c.editable?'編成指揮可　／　最高階級 '+ranks[top]:'閲覧のみ　'+reason)+'</div>'+
-      '<h3>組織構成</h3><div class="relatives">'+(parent?link(parent,id===1?'輔弼先':'上級組織'):'')+(id===0?link(units[1],'輔弼'):'')+
-      direct.map(v=>link(v,'直属')).join('')+'</div>'+
-      '<details><summary>役職と階級　'+ranks[u.grade]+'・'+titles(u,u.grade)[0]+'</summary><div class="grade-path">'+gradePath+'</div></details>'+
-      appointment(u)+'</div>');
+      '<div class="section-deck">'+cards+'</div><div id="unit-roles" hidden></div>'+
+      (id===1?'':'<button id="plan-open" class="'+(c.editable?'primary':'readonly')+'"><b>'+(c.direct.length?'編成指揮':'出撃体制')+'</b><span>'+(c.editable?(c.direct.length?stats:c.resource+'数　'+ '本番 '+sum(c.available)+c.suffix+'　／　稼働 '+sum(c.ready)+c.suffix):'閲覧のみ　'+reason)+'</span> ›</button>')+
+      '<div class="unit-links">'+(parent?'<button data-unit="'+parent.id+'">‹　'+parent.name+'</button>':'')+
+      (offline&&c.editable&&!c.direct.length?'<button id="restore-unit">整備を完了（無料）</button>':'')+
+      '<button id="locate">'+site.name+'　基地を確認　›</button></div></div>');
     bind();
+    const panel=$('unit-roles'),buttons=[...document.querySelectorAll('[data-section]')];
+    function expand(index){
+      opened=index;
+      buttons.forEach((b,i)=>b.setAttribute('aria-expanded',String(i===index)));
+      panel.hidden=index<0;
+      if(panel.hidden){panel.replaceChildren();return}
+      const {unit:v,name,roles}=groups[index];
+      const outside=v.branch!=='joint'&&v.branch!==a.branch;
+      panel.innerHTML='<div class="roster-head"><b>'+(index||id<2?name:u.name+' 本部')+'</b><span>'+(outside?branches[v.branch]+'への転属が必要':'最高階級　'+ranks[top])+'</span>'+
+        (v!==u?'<button id="sub-open">部隊詳細　›</button>':'')+'</div>'+
+        roles.map((r,i)=>{
+          const current=isCurrent(r),can=permitted(v,r);
+          return '<button data-role-index="'+i+'" class="'+(current?'serving':'')+'" '+(current||!can?'disabled':'')+'>'+
+            insignia(r.grade)+'<span>'+ranks[r.grade]+'</span><b>'+r.role+'</b><strong>'+(current?'就任中':outside?'他軍':can?'就任する':'未到達')+'</strong></button>';
+        }).join('');
+      if($('sub-open'))$('sub-open').onclick=()=>visit('unit',v.id);
+      panel.querySelectorAll('[data-role-index]').forEach(b=>b.onclick=()=>{
+        const r=roles[+b.dataset.roleIndex];
+        if(!appoint(r.key,r.grade))return;
+        unit(id,index);
+        $('unit-roles').querySelector('.serving')?.scrollIntoView({block:'nearest'});
+      });
+    }
+    buttons.forEach((b,i)=>b.onclick=()=>{
+      expand(i===opened?-1:i);
+      if(!panel.hidden)panel.scrollIntoView({block:panel.offsetHeight>$('page-scroll').clientHeight?'start':'nearest'});
+    });
+    if(opened>=0)expand(opened);
     $('locate').onclick=()=>{map.locate(id);visit('map')};
     if($('plan-open'))$('plan-open').onclick=()=>visit('planning',id);
-    if($('restore-unit'))$('restore-unit').onclick=()=>{delete a.forces.repairs[id];refresh();unit(id);cue('tool')};
+    if($('restore-unit'))$('restore-unit').onclick=()=>{delete a.forces.repairs[id];refresh();unit(id,opened);cue('tool')};
   }
   return {org,unit,service,appoint,planning:id=>planning({a,rank,facility,refresh,command,issueOrder,cue},id)};
 }

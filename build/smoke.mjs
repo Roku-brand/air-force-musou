@@ -355,6 +355,9 @@ try{
   await page.click('[data-unit="29"]');
   assert.equal(await page.textContent('#bar-title'),'軍組織構成');
   assert.equal(await page.textContent('.unit-lead h2'),'第一師団');
+  await page.click('.section-card:has-text("歩兵大隊")');
+  assert.ok(await page.isDisabled('#unit-roles [data-role-index="0"]'));
+  assert.equal(await page.textContent('#unit-roles .serving strong'),'就任中');
   assert.equal(await page.locator('#assign').count(),0);
   await page.reload();
   await page.waitForSelector('[data-screen=unit]');
@@ -393,8 +396,13 @@ try{
   await page.click('#appoint');
   await page.click('#org-all');
   await page.click('[data-unit="4"]');
-  await page.click('#appoint');
+  await page.click('.section-card:has-text("要撃編隊")');
+  await page.click('#unit-roles [data-role-index="0"]');
+  assert.equal(await page.textContent('#rank'),'中尉');
+  await page.click('[data-section="0"]');
+  await page.click('#unit-roles [data-role-index="0"]');
   assert.equal(await page.textContent('#post'),'（第一航空機動隊長）');
+  assert.equal(await page.textContent('#rank'),'大尉');
   await page.click('#plan-open');
   await page.selectOption('#count','2');
   await page.click('#assign');
@@ -406,6 +414,8 @@ try{
   await page.click('#page-back');
   await page.click('#staff');
   assert.match(await page.innerText('#info'),/準備中/);
+  assert.equal(await page.locator('[data-dispatch]').count(),20);
+  assert.match(await page.textContent('[data-dispatch="4"] strong'),/2機/);
   await page.click('#page-back');
   await page.click('#history');
   await page.click('#page-back');

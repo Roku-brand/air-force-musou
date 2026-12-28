@@ -1,3 +1,5 @@
+import {sortieRoster} from './organization.js';
+import {sum} from './strength.js';
 import {aircraft} from './sortie.ts';
 const $=id=>document.getElementById(id);
 const prices=[0,15_000_000_000,300_000_000_000,600_000_000,24_000_000_000];
@@ -76,7 +78,18 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}
     draw();
   }
   function staff(){
-    facility('参謀本部','<div class="orders-standby"><small>参謀本部　／　作戦指令</small><h2>本番出撃　準備中</h2><p>指令の配信開始まで、練習で各作戦を体験できます。</p></div>',[['練習へ',()=>visit('stages')]]);
+    const roster=sortieRoster(a,rank());
+    const panels=['air','sea','land'].map((branch,i)=>{
+      const list=roster.filter(v=>v.branch===branch);
+      const rows=list.map(v=>{
+        return '<button data-dispatch="'+v.id+'"><b>'+v.squad+'</b><strong>'+v.size+v.suffix+
+          (v.size<v.ordered?'　整備中 '+(v.ordered-v.size):'')+'　›</strong></button>';
+      }).join('');
+      return '<details class="'+branch+'"><summary>'+['空軍　僚機数','海軍　艦船数','陸軍　砲台数'][i]+'　'+sum(list.map(v=>v.size))+list[0].suffix+'　／　'+list.length+'部隊</summary>'+rows+'</details>';
+    }).join('');
+    facility('参謀本部','<div class="orders-standby"><small>参謀本部　／　作戦指令</small><h2>本番出撃　準備中</h2></div>'+
+      '<div id="muster"><h3>本番の味方陣容</h3><p>各部隊が指定した戦力から整備中の装備を除いた数です。常設の母艦は別枠です。</p>'+panels+'</div>',[['練習へ',()=>visit('stages')]]);
+    document.querySelectorAll('[data-dispatch]').forEach(b=>b.onclick=()=>visit('unit',+b.dataset.dispatch));
   }
   return {shop,fighters,product,gear,staff,cheats};
 }

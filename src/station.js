@@ -15,8 +15,9 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=(['planning','unit'].includes(key)?units.length:mission.length))return;
     const hash='#base/'+key+'/'+n;
     const parent=restore?history.state?.parent??parents[key]:
-      key==='planning'?(current?.parent==='map'?'map':'org'):
-      key==='unit'&&active()&&(current?.key==='map'||current?.parent==='map')?'map':
+      key==='planning'?(['map','staff'].includes(current?.parent)?current.parent:'org'):
+      key==='unit'&&active()&&['map','staff'].includes(current?.key)?current.key:
+      key==='unit'&&active()&&['map','staff'].includes(current?.parent)?current.parent:
       key==='gear'&&mode()==='hangar'?'hangar':
       key==='briefing'&&active()&&['map','history','notice'].includes(current?.key)?current.key:parents[key];
     current={key,n,parent};
@@ -46,7 +47,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
   }
   function back(){
     if(current?.key==='planning')visit('unit',current.n);
-    else if(current?.key==='unit')visit(current.parent==='map'?'map':'org');
+    else if(current?.key==='unit')visit(['map','staff'].includes(current.parent)?current.parent:'org');
     else if(current?.parent)visit(current.parent,current.n);
     else home();
   }

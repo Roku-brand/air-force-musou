@@ -109,7 +109,7 @@ export function equip(g,override,live=false){
   g.route=[];
   g.focus=null;
   g.priority=g.focus;
-  deploy(g,account,rank());
+  deploy(g,account,rank(),live);
   return !live||issue(g);
 }
 export function reward(g){
@@ -233,10 +233,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
       }
       pick.onchange=sync;sync();
       $('appoint').onclick=()=>{
-        if(proposed>highest())return;
-        if(proposed===highest())delete account.selectedGrade;
-        else account.selectedGrade=proposed;
-        personnel.appoint(pick.value);career();
+        if(personnel.appoint(pick.value,proposed))career();
       };
       road.querySelectorAll('[data-grade]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.grade===proposed)));
       const card=road.querySelector('[aria-pressed=true]');

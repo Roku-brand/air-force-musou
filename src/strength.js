@@ -22,26 +22,16 @@ export function fit(values,limit){
   return out;
 }
 // Round proportional shares against what is still available, never creating equipment.
-export function distribute(pool,limits,priority=[]){
+export function distribute(pool,limits){
   const rows=pool.map(()=>limits.map(()=>0)),left=pool.slice();
   limits.forEach((limit,j)=>{
-    let needed=limit;
-    for(const i of priority){
-      const n=Math.min(needed,left[i]);
-      rows[i][j]=n;left[i]-=n;needed-=n;
-    }
-    fit(left,needed).forEach((n,i)=>{rows[i][j]+=n;left[i]-=n});
+    fit(left,limit).forEach((n,i)=>{rows[i][j]+=n;left[i]-=n});
   });
   return rows;
 }
 export function inventory(f,branch,budgetLimit){
   const stock=catalog[branch].map(([,n],i)=>n-(branch==='sea'&&i===0?1:0));
   return fit(stock,budgetLimit);
-}
-export function allocation(f,id,pool,limits){
-  const saved=f.matrices?.[id];
-  if(!saved)return distribute(pool,limits);
-  return saved.map((row,i)=>fit(row,pool[i]));
 }
 export function inRepair(f,id){
   const repair=f.repairs?.[id];
