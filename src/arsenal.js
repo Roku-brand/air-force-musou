@@ -45,7 +45,7 @@ export function arsenalPages(a,grade,facility,visit,refresh){
     const money=a.forces.funds[b],canAssign=command(a,grade(),d.hq).editable;
     const groups=state.groups.map(({unit,limit,leaves,reserve,editable})=>
       '<section><button data-plan="'+unit.id+'">'+unit.name+'<b>'+limit+d.suffix+' ›</b></button>'+
-      leaves.map(r=>'<button data-plan="'+r.unit.id+'">'+r.unit.name+'<b>'+r.sortie+' / '+r.limit+' ›</b></button>').join('')+
+      leaves.map(r=>'<button data-plan="'+r.unit.id+'">'+r.unit.name+'<b>'+r.limit+d.suffix+' ›</b></button>').join('')+
       '<small>予備 '+reserve+d.suffix+'　'+(editable?'配分可':'自動管理')+'</small></section>').join('');
     const available=Math.min(100,Math.floor(money/d.price));
     facility(d.name+'軍備管理','<div class="ledger"><div class="ledger-head"><span>'+d.name+'予算　<b>'+yen(money)+'</b>　保有 '+state.total+d.suffix+'</span>'+
@@ -53,7 +53,7 @@ export function arsenalPages(a,grade,facility,visit,refresh){
       '<div class="ledger-purchase"><span>'+d.label+' 1'+d.suffix+'　'+yen(d.price)+'</span>'+
       (canBuy?'<select id="batch" aria-label="調達数">'+Array.from({length:Math.max(1,available)},(_,j)=>'<option value="'+(j+1)+'">'+(j+1)+d.suffix+'</option>').join('')+'</select><button id="procure" class="primary" '+(available?'':'disabled')+'>新規調達</button>':'<small>調達権限　所属軍の准将以上・大将以上は全軍</small>')+
       '<output role="status">'+(notice||'調達分は司令部の予備に追加')+'</output></div>'+
-      '<div class="ledger-caption">司令部予備 '+(state.total-sum(state.groups.map(g=>g.limit)))+d.suffix+'　／　部隊を選択して編成を確認　（出撃予定 / 配備）</div><div class="ledger-cards">'+groups+'</div></div>');
+      '<div class="ledger-caption">司令部予備 '+(state.total-sum(state.groups.map(g=>g.limit)))+d.suffix+'　／　各部隊の配分数　・　タップで編成を確認</div><div class="ledger-cards">'+groups+'</div></div>');
     document.querySelectorAll('[data-plan]').forEach(el=>el.onclick=()=>visit('planning',+el.dataset.plan));
     if(!canBuy)return;
     const price=()=>$('procure').textContent=available?'調達　'+yen(+$('batch').value*d.price):'予算不足';

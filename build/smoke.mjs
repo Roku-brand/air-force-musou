@@ -362,6 +362,7 @@ try{
   assert.equal(rows.length,9);
   assert.ok(rows.every(row=>row.parallel));
   assert.deepEqual(rows[4].ids,[18,19]);
+  assert.match(await page.textContent('[data-unit="18"] small'),/^大佐\s+7隻$/);
   await page.click('[data-unit="29"]');
   assert.equal(await page.locator('#posting').count(),0);
   await page.click('#page-back');

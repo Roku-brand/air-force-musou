@@ -230,7 +230,6 @@
 #station .sub-unit .node .crest{width:26px;height:26px}
 #station .sub-unit .node span{width:100%;flex:none}
 #station .sub-unit .node small{margin-top:2px}
-#station .sub-unit .node i{margin:4px 5px 0}
 #station .regiment>.node{box-shadow:0 2px 5px #173d5621}
 #station .node.external{--service:#576f82;background:#f2f7fa}
 
@@ -238,7 +237,6 @@
 #station .node{position:relative;width:166px;height:58px;display:flex;align-items:center;text-align:left;gap:5px;padding:5px;background:white;border:1px solid #a9c0cf;border-left:5px solid var(--service);border-radius:6px;color:var(--service);font-size:14px;line-height:1.35;box-shadow:0 2px 4px #1232}
 #station .node .crest{width:34px;height:34px;background:var(--service);border-radius:50%;filter:none}
 #station .node small{display:block;font-size:10px;color:#435569;white-space:nowrap}
-.node i{display:block;height:3px;margin-top:3px;background:linear-gradient(90deg,var(--service) var(--ready),#e1eaf2 0)}
 #station #org-tree .node.commandable{border-color:#169972;box-shadow:0 0 0 2px #16a57040}
 #station .node.mine{outline:3px solid #e8af26;background:#fff8df}
 .node.deficit:after{content:'!';position:absolute;top:-6px;right:-6px;border-radius:50%;background:#ba3731;color:white;width:18px;text-align:center}
@@ -272,7 +270,7 @@
 #station .node :is(b,small){letter-spacing:0;white-space:nowrap}
 #station .node span{min-width:0;flex:1}
 #station .node{justify-content:flex-start}
-#station .node small{font-size:10px}
+#station .node small{font-size:12px;font-variant-numeric:tabular-nums}
 #station:is([data-screen=career],[data-screen=service],[data-screen=unit],[data-screen=planning],[data-screen=org],[data-screen=map]) #bar-title{display:block;margin-left:12px}
 #replay>div:last-child{display:flex;justify-content:space-evenly;align-items:center}
 /* Unit detail */

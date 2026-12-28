@@ -472,11 +472,10 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     const node=u=>{
       const c=command(a,rank(),u.id);
       const count=sum(c.ready),pct=c.limit?Math.round(100*count/c.limit):0;
-      const strength=u.id===1?'幕僚機関':u.id===0?'配分 '+c.amounts.join(' / ')+'%':count+' / '+c.limit+c.suffix+'　'+pct+'%';
+      const strength=u.id===1?'幕僚機関':u.id===0?'三軍統括':c.limit+c.suffix;
       return '<button data-unit="'+u.id+'" class="node '+u.branch+(u===mine?' mine':'')+
         (c.editable?' commandable':'')+(u.branch!=='joint'&&u.branch!==a.branch&&!c.editable?' external':'')+
-        (u.id>1&&(!count||pct<80)?' deficit':'')+'">'+arms(u.branch,u.id)+'<span><b>'+u.name+'</b><small>'+ranks[u.grade]+'　'+strength+'</small>'+
-        '<i style="--ready:'+pct+'%"></i></span></button>';
+        (u.id>1&&(!count||pct<80)?' deficit':'')+'">'+arms(u.branch,u.id)+'<span><b>'+u.name+'</b><small>'+ranks[u.grade]+'　'+strength+'</small></span></button>';
     };
     const tree=children(0).map(u=>'<div class="corps '+u.branch+'"><div class="supreme">'+node(u)+
       '<button data-fold aria-label="'+u.name+'の展開切替" aria-expanded="true">−</button></div><div class="regiments">'+children(u.id).map(v=>
@@ -501,11 +500,11 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
         arms(v.branch,v===u?null:v.id)+'<span><b>'+name+'</b><small>'+(mine?'所属中　':'')+roles.length+' 役職</small></span><i>⌄</i></button>';
     }).join('');
     const reason=top<18&&u.branch!==a.branch&&id!==0?'所属軍の管轄外':u.grade>top?ranks[u.grade]+'から指揮可':titles(u,u.grade)[0]+'への就任が必要';
-    const stats=id===0?'追加予算の配分率　'+c.amounts.join(' / ')+'%':'稼働 '+sum(c.ready)+' / '+c.limit+c.suffix+(offline?'　整備中 '+offline+c.suffix:'');
+    const stats=id===0?'追加予算の配分率　'+c.amounts.map((n,i)=>branches[services[i]]+' '+n+'%').join('　'):'配分 '+c.limit+c.suffix+(offline?'　整備中 '+offline+c.suffix:'');
     facility('軍組織構成','<div class="unit-sheet '+u.branch+'"><div class="unit-lead profile" style="--slice:'+services.indexOf(u.branch)*50+'%">'+arms(u.branch,id)+
       '<div><small>'+branches[u.branch]+'　／　'+(parent?.name??'最高指揮機関')+'　・　'+site.name+'</small><h2>'+u.name+'</h2><p>'+u.description+'</p></div></div>'+
       '<div class="section-deck">'+cards+'</div><div id="unit-roles" hidden></div>'+
-      (id===1?'':'<button id="plan-open" class="'+(c.editable?'primary':'readonly')+'"><b>'+(c.direct.length?'編成指揮':'出撃体制')+'</b><span>'+(c.editable?(c.direct.length?stats:c.resource+'数　'+ '本番 '+sum(c.available)+c.suffix+'　／　稼働 '+sum(c.ready)+c.suffix):'閲覧のみ　'+reason)+'</span> ›</button>')+
+      (id===1?'':'<button id="plan-open" class="'+(c.editable?'primary':'readonly')+'"><b>'+(c.direct.length?'編成指揮':'出撃体制')+'</b><span>'+(c.editable?(c.direct.length?stats:c.resource+'数　'+ '本番 '+sum(c.available)+c.suffix+'　稼働 '+sum(c.ready)+c.suffix):'閲覧のみ　'+reason)+'</span> ›</button>')+
       '<div class="unit-links">'+(parent?'<button data-unit="'+parent.id+'">‹　'+parent.name+'</button>':'')+
       (scheduled.length?'<span>定期整備 '+scheduled.length+c.suffix+'　残り '+clock(Math.min(...scheduled.map(v=>v.until))-Date.now())+'</span>':'')+
       (scheduled.length&&c.editable?'<button id="expedite" '+(a.forces.funds[u.branch]<repairPrice*scheduled.length?'disabled':'')+'>即時整備　'+scheduled.length+'億円</button>':'')+

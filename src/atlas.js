@@ -12,7 +12,7 @@ export function createAtlas(facility,visit,a,rank){
     const mine=posting(a,rank()).unit.id;
     const stats=units.map(({id})=>{
       const c=command(a,rank(),id),ready=c.ready.reduce((x,y)=>x+y,0);
-      return {low:id>1&&(!ready||ready<c.limit*.8),label:id>1?'　'+ready+'/'+c.limit+c.suffix:''};
+      return {low:id>1&&(!ready||ready<c.limit*.8),label:id>1?'　'+c.limit+c.suffix:''};
     });
     const pins=sites.map(({x,y,name,branch,type},i)=>
       '<button data-site="'+i+'" class="'+branch+'" style="left:'+x/10+'%;top:'+y/6+'%" aria-label="'+name+' '+type+'"><b>'+symbols[branch]+(sites[i].ids.includes(mine)?'<em>★</em>':'')+(sites[i].ids.some(id=>stats[id].low)?'<i>!</i>':'')+'</b><span>'+name+'</span></button>').join('');
