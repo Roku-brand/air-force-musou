@@ -1,3 +1,5 @@
+import {highestGrade,servicing,clock} from './progression.js';
+export {highestGrade};
 import {southern} from './sortie.ts';
 import {sites} from './sites.js';
 import {arms,chartControls,citation,insignia} from './personnel.js';
@@ -235,7 +237,7 @@ export function holdings(a){
   delete a.forces.matrices;
   return a.forces;
 }
-export const highestGrade=a=>Math.min(18,Math.max(0,Math.floor(a.xp/500)));
+
 
 // Lower commands follow progression even while serving in a junior post.
 // At the ceiling the actual commanding appointment is still required.
@@ -468,6 +470,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     const u=units[id],parent=units[u.parent],c=command(a,rank(),id);
     const site=sites.find(s=>s.ids.includes(id)),top=highestGrade(a);
     const offline=c.limit-sum(c.ready),groups=rosters(id);
+    const scheduled=servicing(a.forces,id);
     const active=posting(a,rank()).key;
     const isCurrent=r=>r.grade===rank()&&r.key===active;
     const permitted=(v,r)=>r.grade<=top&&(v.branch==='joint'||v.branch===a.branch);
@@ -483,7 +486,8 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
       '<div class="section-deck">'+cards+'</div><div id="unit-roles" hidden></div>'+
       (id===1?'':'<button id="plan-open" class="'+(c.editable?'primary':'readonly')+'"><b>'+(c.direct.length?'編成指揮':'出撃体制')+'</b><span>'+(c.editable?(c.direct.length?stats:c.resource+'数　'+ '本番 '+sum(c.available)+c.suffix+'　／　稼働 '+sum(c.ready)+c.suffix):'閲覧のみ　'+reason)+'</span> ›</button>')+
       '<div class="unit-links">'+(parent?'<button data-unit="'+parent.id+'">‹　'+parent.name+'</button>':'')+
-      (offline&&c.editable&&!c.direct.length?'<button id="restore-unit">整備を完了（無料）</button>':'')+
+      (scheduled.length?'<span>定期整備 '+scheduled.length+c.suffix+'　残り '+clock(Math.min(...scheduled.map(v=>v.until))-Date.now())+'</span>':'')+
+      (offline>scheduled.length&&c.editable&&!c.direct.length?'<button id="restore-unit">整備を完了（無料）</button>':'')+
       '<button id="locate">'+site.name+'　基地を確認　›</button></div></div>');
     bind();
     const panel=$('unit-roles'),buttons=[...document.querySelectorAll('[data-section]')];

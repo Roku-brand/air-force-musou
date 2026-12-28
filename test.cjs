@@ -694,7 +694,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
     const expected=Array.from({length:19},(_,g)=>positions(g).filter(p=>p.unit===u).map(p=>g+'@'+p.key)).flat().sort();
     assert.deepEqual(own,expected,u.name);
   }
-  const guard={xp:6500,branch:'land',team:{pilot:0}};
+  const guard={xp:4950,branch:'land',team:{pilot:0}};
   assert.ok(!takeOffice(guard,14,'30-0'));
   assert.ok(!takeOffice(guard,10,'4-0'));
   assert.ok(takeOffice(guard,10,'25-1'));
@@ -704,7 +704,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(guard.selectedGrade,undefined);
   assert.ok(command(guard,13,25).editable);
   assert.ok(issueOrder(guard,13,25,[2]));
-  const patrolAccount={xp:9000,branch:'sea',team:{pilot:0}};
+  const patrolAccount={xp:18200,branch:'sea',team:{pilot:0}};
   assert.ok(issueOrder(patrolAccount,18,22,[2]));
   assert.ok(issueOrder(patrolAccount,18,11,[3]));
   const coastal=new Sortie(7);
@@ -784,7 +784,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(formation(legacy,9).size,2);
   const a={posts:{18:'0-0',16:'2-0',13:'3-0',10:'4-0'},team:{pilot:0}};
   // Highest achieved rank applies even with a junior grade selected.
-  const junior={branch:'air',xp:6500,posts:{3:'5-0',13:'3-0'}};
+  const junior={branch:'air',xp:4950,posts:{3:'5-0',13:'3-0'}};
   assert.ok(issueOrder(junior,3,4,[5]));
   assert.ok(issueOrder(junior,3,5,[6]));
   assert.ok(!issueOrder(junior,3,3,[12,12,8]));
@@ -792,11 +792,11 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.ok(issueOrder(junior,13,3,[12,12,8]));
   assert.ok(!issueOrder(junior,13,7,[10,10]));
   assert.ok(!issueOrder(junior,3,2,[32,20,20]));
-  junior.xp=9000;
+  junior.xp=18200;
   assert.ok(issueOrder(junior,3,16,[2]));
   assert.ok(!command(junior,3,1).editable);
   assert.ok(!command(junior,3,0).editable);
-  junior.xp=1500;
+  junior.xp=210;
   assert.ok(!issueOrder(junior,3,4,[3]));
   assert.ok(issueOrder(a,18,2,[32,20,20]));
   assert.ok(!issueOrder(a,16,0,[3000,3000,4000]));
@@ -847,4 +847,27 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(formation(a,10).size,0);
   assert.ok(!issueOrder({posts:{18:'0-1'}},18,0,[1,2,3]));
   console.log('Organization, rank selection and legacy formations passed');
+}
+{
+  const {consume,fuelStatus,interval,highestGrade,migrateGrade,startDuty,finishDuty,serviceStatus,servicing}=require('./src/progression.js');
+  const a={forces:{},xp:6500};
+  migrateGrade(a);assert.equal(highestGrade(a),13);
+  assert.equal(highestGrade({xp:320}),4);
+  for(let i=0;i<5;i++)assert.ok(consume(a,i*12000));
+  assert.ok(!consume(a,interval-1));
+  assert.equal(fuelStatus(a,interval).value,1);
+  assert.equal(fuelStatus(a,interval*5).value,5);
+  a.cheats=a.unlimitedFuel=true;
+  assert.ok(consume(a,interval*6));assert.equal(a.fuel.value,5);
+  const sortie={limited:true,plane:{id:'falcon'},allies:[{hp:2,unitId:11},{hp:1,unitId:22},{hp:0,unitId:22}]};
+  for(let i=1;i<=5;i++){
+    startDuty(a,sortie);
+    assert.equal(finishDuty(a,1000*i),i===5?3:0);
+    assert.equal(finishDuty(a,1000*i),0);
+  }
+  assert.equal(serviceStatus(a,'falcon',5000).wait,interval);
+  assert.equal(servicing(a.forces,22,5000).length,1);
+  assert.equal(servicing(a.forces,11,interval+5000).length,0);
+  assert.equal(serviceStatus(a,'falcon',interval+5000).wait,0);
+  console.log('Fuel, progressive grades and service rotation passed');
 }

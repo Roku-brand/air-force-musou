@@ -1,3 +1,4 @@
+import {servicing} from './progression.js';
 // Rows are equipment classes, columns are immediately subordinate commands.
 export const catalog={
   air:[['F-35A',24,'f35'],['F-15',20,'eagle'],['F-07',16,'falcon'],['B-2',4,'b2'],['X-01',8,'shade']],
@@ -39,7 +40,8 @@ export function inRepair(f,id){
 }
 export function readiness(f,id,pool){
   const down=inRepair(f,id);
-  return pool.map((n,i)=>Math.max(0,n-(down[i]||0)));
+  const ready=pool.map((n,i)=>Math.max(0,n-(down[i]||0)));
+  return fit(ready,Math.max(0,sum(ready)-servicing(f,id).length));
 }
 export function policy(f,id){
   const saved=f.tactics?.[id];
@@ -49,7 +51,7 @@ export function completeExercise(a,g){
   const f=a.forces;
   if(!f||g.trial)return;
   const damaged={};
-  for(const e of g.allies??[]){
+  for(const e of g.limited?[]:g.allies??[]){
     if(e.unitId==null||e.hp===e.maxHp||(!e.hp&&e.damagedAt==null))continue;
     const counts=damaged[e.unitId]??=Array(5).fill(0);
     counts[e.equipment]++;

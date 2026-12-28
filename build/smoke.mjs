@@ -273,6 +273,13 @@ try{
     await page.goto(server.resolvedUrls.local[0]);
   }
   await checkControls();
+  assert.equal(await page.locator('#fuel .filled').count(),3);
+  await page.click('#settings');
+  await page.getByRole('button',{name:'チート解放'}).click();
+  await page.check('#cheat');
+  await page.check('#unlimited-fuel');
+  await page.click('#page-back');
+  assert.match(await page.textContent('#fuel'),/無制限/);
   await page.click('#sound');
   for(let i=0;i<5;i++){
     await sortie(i);console.log('Sortie OK',await page.textContent('#current-plane'));

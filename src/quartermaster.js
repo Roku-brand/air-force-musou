@@ -1,3 +1,4 @@
+import {thresholds,serviceStatus,clock} from './progression.js';
 import {sortieRoster} from './organization.js';
 import {sum} from './strength.js';
 import {aircraft,southern} from './sortie.ts';
@@ -57,12 +58,14 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial,
   }
   function cheats(holder,editor){
     holder.innerHTML='<h3>プレビュー版</h3><label class="row">チート解放<input id="cheat" type="checkbox"></label><p>変更はこの端末のセーブデータに反映されます。</p>';
-    editor.innerHTML='<label class="row">資金（円）<input id="balance" type="number" inputmode="numeric" min="0" max="999999999999999"></label><label class="row">最高階級<select id="grade"></select></label><button id="apply-preview" class="primary">変更を保存</button><span id="saved" role="status"></span>';
+    editor.innerHTML='<label class="row">燃料無制限<input type="checkbox" id="unlimited-fuel"></label><label class="row">資金（円）<input id="balance" type="number" inputmode="numeric" min="0" max="999999999999999"></label><label class="row">最高階級<select id="grade"></select></label><button id="apply-preview" class="primary">変更を保存</button><span id="saved" role="status"></span>';
     ranks.forEach((name,i)=>$('grade').add(new Option(name,i)));
     const toggle=$('cheat');toggle.checked=!!a.cheats;
     const draw=()=>{editor.hidden=!toggle.checked;$('balance').value=a.cash;$('grade').value=rank();$('saved').textContent=''};
     const hint=()=>$('saved').textContent=$('balance').validity.valid&&$('balance').value?yen($('balance').valueAsNumber):'';
     $('balance').oninput=hint;
+    $('unlimited-fuel').checked=!!a.unlimitedFuel;
+    $('unlimited-fuel').onchange=e=>{a.unlimitedFuel=e.target.checked;refresh()};
     toggle.onchange=()=>{a.cheats=toggle.checked;refresh();draw()};
     $('apply-preview').onclick=()=>{
       if(!a.cheats)return;
@@ -70,7 +73,7 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial,
       if(!Number.isInteger(amount)||amount<0||amount>999999999999999){$('saved').textContent='1,000兆円未満の非負整数を入力してください';return}
       a.cash=amount;
       if(+$('grade').value!==rank()){
-        a.xp=+$('grade').value*500;
+        a.xp=thresholds[+$('grade').value];
         delete a.selectedGrade;
       }
       refresh();$('saved').textContent='保存済み';
@@ -88,16 +91,17 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial,
       return '<details class="'+branch+'"><summary>'+['空軍　僚機数','海軍　艦船数','陸軍　砲台数'][i]+'　'+sum(list.map(v=>v.size))+list[0].suffix+'　／　'+list.length+'部隊</summary>'+rows+'</details>';
     }).join('');
     const p=plane(),m=staffLoadout(p.id),owned=a.owned.includes(p.id),armed=m.ammo||m.bullets;
+    const service=serviceStatus(a,p.id);
     const record=a.records[southern.level];
     const units=[southern.fleet,southern.wing].map(id=>{
       const v=roster.find(o=>o.id===id);
       return '<button data-request="'+id+'">'+v.squad+'　<b>'+v.size+v.suffix+'</b>　›</button>';
     }).join('');
-    const load=owned?armed?(m.grant?'初回支給　':'搭載済み　')+'ミサイル '+m.ammo+'発　機銃弾 '+m.bullets+'発':'整備工場で弾薬を搭載してください':'整備工場で保有機を選択してください';
+    const load=service.wait?'定期整備中　残り <span id="service-clock">'+clock(service.wait)+'</span>':owned?armed?(m.grant?'初回支給　':'搭載済み　')+'ミサイル '+m.ammo+'発　機銃弾 '+m.bullets+'発':'整備工場で弾薬を搭載してください':'整備工場で保有機を選択してください';
     facility('参謀本部','<section id="patrol"><div class="dispatch-art"><small>作戦指令　01　／　'+(record?record.wins+'回達成　最短 '+record.best+'秒':'緊急出撃')+'</small>'+
       '<h2>'+southern.title+'</h2><p>南部海岸にて領海侵犯発生。第四区艦隊、858航空隊に出撃を要請する。</p><strong>'+southern.objective+'</strong></div>'+
       '<div class="dispatch-prep"><div>'+units+'</div><button id="patrol-fit"><b>'+p.name+'</b>　'+load+'　›</button>'+
-      '<button id="patrol-go" class="primary" '+(!owned||!armed?'disabled':'')+'>'+(owned&&armed?'本番出撃　›':'出撃準備が必要です')+'</button><small>出撃時に搭載弾薬を消費します。再出撃には再装填が必要です。</small></div></section>'+
+      '<button id="patrol-go" class="primary" '+(!owned||!armed||service.wait?'disabled':'')+'>'+(service.wait?'整備中':owned&&armed?'本番出撃　›':'出撃準備が必要です')+'</button><small>'+(service.wait?'整備完了後に再出撃できます。':'定期整備まで '+(5-service.uses)+'戦　／　出撃時に搭載弾薬を消費')+'</small></div></section>'+
       '<div id="muster"><h3>全軍の出撃体制</h3>'+panels+'</div>');
     $('patrol-fit').onclick=()=>visit('hangar');
     $('patrol-go').onclick=()=>{if(!$('patrol-go').disabled)start(southern.level)};

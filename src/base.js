@@ -1,3 +1,4 @@
+import {progress,thresholds,migrateGrade,clock,fuelStatus,consume,serviceStatus,startDuty,finishDuty} from './progression.js';
 import {arms,insignia} from './personnel.js';
 import {gameX} from './viewport.ts';
 import {completeExercise} from './strength.js';
@@ -33,6 +34,30 @@ export const firstBonus=i=>account.records[i]?0:1000*fundingScale*(i+1);
 const stats=account.stats??={flights:0,returns:0,jets:0,ships:0};
 export const stock=account.stock??={missiles:0,bullets:0};
 holdings(account);
+migrateGrade(account);
+finishDuty(account);
+export function maintenance(id){return serviceStatus(account,id)}
+export function fuel(){return fuelStatus(account)}
+export function beginBattle(g){
+  if(!consume(account))return false;
+  startDuty(account,g);refresh();return true;
+}
+export function closeBattle(){
+  if(!account.duty)return;
+  const count=finishDuty(account);
+  refresh();return count;
+}
+export function paintFuel(){
+  const el=$('fuel');
+  if(!el)return;
+  const f=fuel();
+  const label=f.free?'∞ 無制限':f.value===5?'満タン':clock(f.wait);
+  const key=f.value+label;
+  if(el.dataset.state===key)return;
+  el.dataset.state=key;
+  el.innerHTML='<div>'+Array.from({length:5},(_,i)=>'<svg class="'+(f.free||i<f.value?'filled':'')+'" viewBox="0 0 24 24"><path d="M11 1H13L14 9 23 15V17L14 14V19L17 22V23L12 22 7 23V22L10 19V14L1 17V15L10 9Z"/></svg>').join('')+'</div><span>燃料　'+label+'</span>';
+  el.setAttribute('aria-label','燃料 '+(f.free?'無制限':f.value+' / 5　'+(f.wait?'次の回復まで '+label:label)));
+}
 export const owned=id=>account.owned.includes(id);
 export const kit=id=>account.kits[id]??={paint:0};
 // These are gameplay limits, independent of training ammunition.
@@ -73,7 +98,7 @@ export function staffLoadout(id){
 }
 export function issue(g){
   const id=g.plane.id;
-  if(!owned(id)||g.limited)return false;
+  if(!owned(id)||g.limited||maintenance(id).wait)return false;
   const patrol=g.level===southern.level;
   const m=patrol?staffLoadout(id):loadout(id);
   if(patrol){
@@ -102,7 +127,9 @@ export function refresh(){
     if(!badge){badge=document.createElement('span');badge.id='service-badge';$('career').append(badge)}
     badge.innerHTML=arms(account.branch);badge.title={air:'空軍',sea:'海軍',land:'陸軍'}[account.branch];
   }
-  $('progress').value=highest()===18?500:account.xp%500;
+  const bar=progress(account);
+  $('progress').max=bar.span;$('progress').value=bar.value;
+  paintFuel();
   $('money').textContent=funds();
   $('base-profile').textContent=ranks[rank()]+'　 '+funds();
   try{localStorage.setItem('sky.base.v1',JSON.stringify(account))}catch{}
@@ -135,6 +162,9 @@ export function reward(g){
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
   archive(account,g,old,highest(),ranks);
   completeExercise(account,g);
+  g.serviced=closeBattle()||0;
+  g.summary={xp,pay:yen(pay),bonus:bonus>0,rank:ranks[highest()],next:ranks[highest()+1],...progress(account)};
+  g.summary.rating=win?(g.player.hp>=g.plane.hp*.9?'S':g.player.hp>=g.plane.hp*.6?'A':g.player.hp>=g.plane.hp*.3?'B':'C'):'—';
   if(highest()>old){
     const unlocked=positions(highest(),account.branch);
     const commands=units.filter(u=>u.grade>=old&&u.grade<highest()&&u.branch===account.branch);
@@ -211,7 +241,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
   const map=createAtlas(facility,visit,account,rank);
   const personnel=organization({account,ranks,rank,refresh,facility,visit,cue,map});
   function career(){
-    const top=highest(),active=rank();
+    const top=highest(),active=rank(),bar=progress(account);
     let proposed=active;
     const groups=[['兵',0,4],['下士官',4,7],['准士官',7,8],['尉官',8,11],['佐官',11,14],['将官',14,18],['元帥',18,19]];
     const cards=groups.map(([title,start,end])=>
@@ -219,10 +249,10 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
       ranks.slice(start,end).map((name,j)=>{
         const i=start+j;
         return '<button data-grade="'+i+'" aria-pressed="'+(i===active)+'" '+(i>top?'disabled':'')+'>'+
-          insignia(i)+'<b>'+name+'</b><small>'+(i===active?'現階級':i===top?'最高階級':i>top?(500*i).toLocaleString()+' 評価':'到達済み')+'</small></button>';
+          insignia(i)+'<b>'+name+'</b><small>'+(i===active?'現階級':i===top?'最高階級':i>top?thresholds[i].toLocaleString()+' 評価':'到達済み')+'</small></button>';
       }).join('')+'</div></div>').join('');
-    facility('階級表','<div class="rank-board"><div class="promotion-line"><b>最高階級　'+ranks[top]+'</b><progress max="500" value="'+(top===18?500:account.xp%500)+'"></progress><span>'+
-      (top===18?'全階級に到達':ranks[top+1]+'まで '+(500-account.xp%500)+' 評価')+'</span><small>累計 '+account.xp.toLocaleString()+'</small></div>'+
+    facility('階級表','<div class="rank-board"><div class="promotion-line"><b>最高階級　'+ranks[top]+'</b><progress max="'+bar.span+'" value="'+bar.value+'" ></progress><span>'+
+      (top===18?'全階級に到達':ranks[top+1]+'まで '+(bar.span-bar.value)+' 評価')+'</span><small>累計 '+account.xp.toLocaleString()+'</small></div>'+
       '<div class="career-track"><button id="prev-grade" aria-label="前の階級">‹</button><div class="grade-list">'+cards+'</div><button id="next-grade" aria-label="次の階級">›</button></div>'+
       '<div id="grade-preview"></div></div>');
     const road=document.querySelector('.grade-list');

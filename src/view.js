@@ -622,6 +622,11 @@ function instruments(g,cam,touch,mouse){
   c.fillStyle='#506074';c.fillRect(start+38,26,barWidth-86,10);
   c.fillStyle=healthColor;c.fillRect(start+38,26,(barWidth-86)*integrity,10);
   label(Math.ceil(integrity*100)+'%',w-76,36,healthColor,unit,'right');
+  if(g.limited){
+    c.fillStyle='#061828d9';c.fillRect(start,52,barWidth,24);
+    label('ミサイル '+p.ammo,start+6,68,p.ammo<=2?gold:ink,unit,'left');
+    label('機銃 '+g.gunAmmo,start+barWidth-6,68,g.gunAmmo<=80?gold:ink,unit,'right');
+  }
   c.restore();
   if(!touch){
     const sx=w-hud.right-106,sy=h-hud.bottom-22;

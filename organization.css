@@ -347,3 +347,43 @@
 #station .dispatch-prep #patrol-fit{white-space:normal;line-height:1.5}
 #station #patrol-go:disabled{background:#d3dfe7;color:#53697a}
 @media(max-height:470px){.dispatch-art,.dispatch-prep{padding:12px;gap:7px}}
+/* Flight availability and debrief */
+#menu header #fuel{position:absolute;right:calc(clamp(36px,5vw,60px)*3 + 14px);top:50%;transform:translateY(-50%);background:#0d253ecf;border:1px solid #ffffff48;box-shadow:0 2px 6px #16365533;border-radius:5px;color:#fff;padding:3px 7px;display:grid;justify-items:center;gap:1px;line-height:1.1;font-size:clamp(10px,1.25vw,15px);font-weight:bold;white-space:nowrap}
+#menu header #fuel svg{height:clamp(12px,2vw,25px);width:clamp(12px,2vw,25px);fill:#7690a7;stroke:none}
+#menu header #fuel svg.filled{fill:#ffdb7e}
+#fuel div{display:flex}
+@media(max-width:730px){#menu header #fuel{right:116px;padding:3px}#menu header nav{padding:0}}
+@media(max-width:620px){#menu header #fuel{right:0;top:100%;transform:none;display:flex;gap:4px;padding:2px 4px}}
+#mission-banner,#flight-notice{position:fixed;z-index:100;left:50%;top:calc(var(--top) + 17vh);transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap;background:linear-gradient(90deg,transparent,#071f38e8 17%,#123b5bf5 50%,#071f38e8 83%,transparent);color:white;text-shadow:0 2px 3px #001426;padding:1.3vh 9vw;animation:reveal .5s ease-out}
+#mission-banner:before,#mission-banner:after{content:"";display:block;height:2px;background:linear-gradient(90deg,transparent,#ffcf6a,transparent);margin:4px}
+#mission-banner b,#mission-banner small{display:block}
+#mission-banner b{font-size:clamp(24px,5.7vh,58px);letter-spacing:.14em;color:#ffe097}
+#mission-banner small{font-size:clamp(10px,2.3vh,22px);letter-spacing:.28em}
+#mission-banner span{font-size:clamp(12px,2.7vh,22px)}
+#mission-banner.returned{top:calc(var(--top) + 5vh)}
+#mission-banner.returned b{font-size:clamp(32px,8vh,84px)}
+#flight-notice{top:39%;font-size:clamp(12px,2vw,20px);background:#0f2946f7;border:1px solid #ffcb67;padding:1em 2em;border-radius:7px;color:#ffdb89}
+#panel.debrief{width:min(750px,90vw);padding:clamp(12px,3vh,30px) clamp(16px,3vw,40px);background:linear-gradient(115deg,#071b30fa,#143958fa);color:white;border:1px solid #7093ab;border-top:3px solid #ffc358;animation:reveal .42s ease-out}
+#panel.debrief:before{display:none}
+#panel.debrief h2{font-size:clamp(20px,4.6vh,36px);margin:2px 0;color:#ffdc90}
+#panel.debrief .kicker{float:right;margin-top:6px;color:#c4daec}
+#panel.debrief #info{font-size:clamp(11px,2.6vh,16px)}
+.report-top,.report-pay,.report-progress{display:flex;align-items:center;gap:1em;margin:.6em 0}
+.report-top{border-top:1px solid #ffffff38;padding-top:.4em}
+.report-top strong{font-size:1.4em;color:#fff}
+.report-top p{margin:.35em 0 0}
+.rating{display:flex;align-items:center;gap:.7em;padding:.4em 1.45em;background:linear-gradient(120deg,#8c5422,#efb64e,#875416);color:#fff;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);text-shadow:0 1px 3px #542406}
+.rating b{font:italic 900 3em/1 Georgia,serif}
+.report-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.report-stats div{text-align:center;background:#ecf7ff13;border-bottom:2px solid #72c6f0;padding:.42em}
+.report-stats b{display:block;font-size:1.6em;color:white;font-variant-numeric:tabular-nums}
+.report-pay{color:#ffdc80;justify-content:space-between;font-size:1.18em}
+.report-progress progress{flex:1;height:9px;accent-color:#ffbf50}
+#panel.debrief .commission{padding:5px 10px;gap:8px;flex-wrap:nowrap}
+#panel.debrief .commission svg{width:3em;height:2em;flex:none}
+#panel.debrief .commission span{font-size:.9em}
+#panel.debrief #actions{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:.65em}
+#panel.debrief #actions button{min-height:38px;padding:6px}
+.repair-result{color:#ffcb75;font-weight:bold}
+@keyframes reveal{from{opacity:0;filter:brightness(2.5);clip-path:inset(0 43%)}to{opacity:1;clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){#panel.debrief,#mission-banner,#flight-notice{animation:none}}
