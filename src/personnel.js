@@ -54,7 +54,8 @@ export function chartControls(state){
       toggle.setAttribute('aria-expanded','true');toggle.textContent='−';
     }
     if(!current)return;
-    zoom(Math.min(1,Math.max(.72,frame.clientHeight/250),frame.clientWidth/550));
+    const row=current.closest('.regiment')?.offsetWidth??320;
+    zoom(Math.min(1.15,Math.max(.8,frame.clientHeight/198),frame.clientWidth/(row+40)));
     focus(current);
   }
   $('org-mine').onclick=mine;

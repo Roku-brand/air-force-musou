@@ -707,7 +707,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.ok(!takeOffice(guard,10,'4-0'));
   assert.ok(takeOffice(guard,10,'25-1'));
   assert.equal(guard.selectedGrade,10);
-  assert.equal(posting(guard,10).title,'近衛総隊・警備中隊長');
+  assert.equal(posting(guard,10).title,'近衛師団・警備中隊長');
   assert.ok(takeOffice(guard,13,'25-0'));
   assert.equal(guard.selectedGrade,undefined);
   assert.ok(command(guard,13,25).editable);
@@ -755,8 +755,11 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   const sub=id=>units.filter(u=>u.parent===id).map(u=>u.name);
   assert.deepEqual(sub(2),['中央航空連隊','第一航空連隊','第二航空連隊']);
   assert.deepEqual(sub(13),['中央艦隊','北海艦隊','南海艦隊']);
-  assert.deepEqual(sub(23),['中央師団','東部師団','西部方面隊']);
-  assert.deepEqual(sub(24),['近衛総隊','特殊作戦隊','補給作戦隊']);
+  assert.deepEqual(sub(17),['第一区艦隊','第二区艦隊']);
+  assert.equal(posting({branch:'land',posts:{15:'28-0'}},15).title,'東部方面総監');
+  assert.equal(posting({branch:'land',posts:{15:'24-0'}},15).title,'中央総隊司令官');
+  assert.deepEqual(sub(23),['中央総隊','東部方面隊','西部方面隊']);
+  assert.deepEqual(sub(24),['近衛師団','特殊作戦隊','補給作戦隊']);
   for(const [branch,count] of [['air',7],['sea',6],['land',7]]){
     const leaves=units.filter(u=>u.branch===branch&&!sub(u.id).length);
     assert.equal(leaves.length,count);
@@ -769,7 +772,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(posting({branch:'sea',posts:{13:'15-0'}},13).title,'機動艦隊・空母艦長');
   assert.equal(posting({branch:'land',posts:{10:'29-1'}},10).title,'第一師団・高射中隊長');
   assert.equal(posting({branch:'land',posts:{11:'29-0'}},11).title,'第一師団・歩兵大隊長');
-  assert.equal(posting({branch:'land',posts:{13:'25-0'}},13).title,'近衛総隊長');
+  assert.equal(posting({branch:'land',posts:{13:'25-0'}},13).title,'近衛師団長');
   const v2={branch:'land',postUnit:27,servicePosts:{land:{11:'27-0'},sea:{12:'15-0'}},
     forces:{structure:2,air:72,sea:36,land:48,budget:10000,orders:{
       0:[4000,3500,2500],13:[15,14,6],14:[2,3,10],18:[2,3,9],22:[4,2],

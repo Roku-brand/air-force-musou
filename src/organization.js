@@ -32,11 +32,11 @@ export const units=[
   ['第三区艦隊',20,'sea',13,'海峡を通過する船団の護衛を担当する。防空護衛艦を旗艦とし、第二航空連隊と連携する。'],
   ['第四区艦隊',20,'sea',12,'島嶼間の航路を哨戒する。哨戒艇と輸送艦を運用し、遠島の前進飛行場への補給を支える。'],
   ['陸軍司令部',0,'land',16,'中央・東部・西部の地上部隊を統括する。首都の防衛と両国境の警戒に必要な戦力を配分する。'],
-  ['中央師団',23,'land',15,'首都の警備と全軍の予備を受け持つ。中央河谷の補給網を維持し、東西両方面への増援を支える。'],
-  ['近衛総隊',24,'land',13,'首都の官庁街と統合司令部を警護する。首都警備大隊が重要施設を守り、儀仗中隊が国家式典を担う。'],
+  ['中央総隊',23,'land',15,'首都の警備と全軍の予備を受け持つ。中央河谷の補給網を維持し、東西両方面への増援を支える。'],
+  ['近衛師団',24,'land',13,'首都の官庁街と統合司令部を警護する。首都警備大隊が重要施設を守り、儀仗中隊が国家式典を担う。'],
   ['特殊作戦隊',24,'land',12,'中央山麓に駐屯する。山岳地での捜索や孤立した要員の救出に備え、偵察班と救難班を編成する。'],
   ['補給作戦隊',24,'land',11,'舟橋の内陸港と貨物駅を結ぶ。輸送中隊と整備班が協力し、各方面の補給を維持する。'],
-  ['東部師団',23,'land',15,'東部国境を管轄する上級司令部。山岳部の第一師団と盆地の第二師団を統括する。'],
+  ['東部方面隊',23,'land',15,'東部国境を管轄する上級司令部。山岳部の第一師団と盆地の第二師団を統括する。'],
   ['第一師団',28,'land',14,'東部山岳地帯を担当する。歩兵大隊が峠の監視所を維持し、高射中隊が峠と幹線道路を守る。'],
   ['第二師団',28,'land',14,'東部盆地に駐屯する。機動歩兵と砲兵を擁し、高射中隊が飛行場の防空を受け持つ。'],
   ['西部方面隊',23,'land',15,'西部山地と河谷を管轄する。第三師団と第四師団を統括し、国境から首都へ向かう鉄道を守る。'],
@@ -63,7 +63,7 @@ const billets={
   19:'甲板員 掃海員 掃海具操作員 掃海班副班長 掃海班長 掃海具長 掌帆長 作業艇長 航海士 掃海士 掃海艇長 掃海隊司令',
   21:'見張員 電測員 射撃指揮装置員 電測班副班長 電測班長 射撃管制班長 電測長 先任電測員 砲術士 防空管制士 砲術長 護衛艦副長 護衛艦長',
   22:'甲板員 操舵員 操舵手 操舵班副班長 操舵班長 操舵長 掌帆長 内火艇長 航海士 輸送艦航海長 哨戒艇長 輸送艦長',
-  25:'近衛兵 儀仗兵 軍旗衛兵 衛兵班副班長 衛兵伍長 衛兵司令補佐 儀仗隊旗手 儀仗隊教官 儀仗小隊長 衛兵司令 儀仗中隊長/警備中隊長 首都警備大隊長 副総隊長',
+  25:'近衛兵 儀仗兵 軍旗衛兵 衛兵班副班長 衛兵伍長 衛兵司令補佐 儀仗隊旗手 儀仗隊教官 儀仗小隊長 衛兵司令 儀仗中隊長/警備中隊長 首都警備大隊長 副師団長',
   26:'通信兵 救護兵 山岳救難員 偵察班副班長 偵察班長 救難班長 山岳救難分隊長 先任降下長 偵察小隊長 救難小隊長 特殊作戦中隊長 作戦群長',
   27:'輸送兵 車両運転手 牽引車運転手 車両班副班長 車両班長 輸送分隊長 車列長 車両検査官 輸送小隊長 需品小隊長 輸送中隊長',
   29:'小銃手 擲弾手 機関銃手 副分隊長 分隊長 偵察分隊長 小隊先任下士官 山岳戦教官 歩兵小隊長 山岳偵察小隊長 歩兵中隊長/高射中隊長 歩兵大隊長/高射大隊長 歩兵連隊副長 歩兵連隊長',
@@ -78,7 +78,7 @@ const leaders={
   2:'空軍司令官',13:'海軍司令官',23:'陸軍司令官',
   14:'中央艦隊司令長官',17:'北海艦隊司令長官',20:'南海艦隊司令長官',
   15:'機動艦隊司令官',18:'第一区艦隊司令',19:'第二区艦隊司令',21:'第三区艦隊司令',22:'第四区艦隊司令',
-  31:'西部方面総監'
+  24:'中央総隊司令官',28:'東部方面総監',31:'西部方面総監'
 };
 function titles({id,name,grade:level},grade){
   if(id===0)return grade===18?['統合司令官','統合幕僚議長']:grade===17?['統合副司令官']:[];
@@ -124,7 +124,7 @@ export function rosters(id){
     for(let grade=v.grade;grade>=0;grade--){
       titles(v,grade).forEach((title,i)=>{
         const role=title.replace(v.name+'・','');
-        const internal=v===u&&parts.length&&grade<v.grade&&!/^(戦車中隊長|副隊長|副総隊長|艦隊参謀長|歩兵連隊長|歩兵連隊副長|工兵連隊長|工兵連隊副長|高射連隊長|高射連隊副長)$/.test(role);
+        const internal=v===u&&parts.length&&grade<v.grade&&!/^(戦車中隊長|副隊長|副師団長|艦隊参謀長|歩兵連隊長|歩兵連隊副長|工兵連隊長|工兵連隊副長|高射連隊長|高射連隊副長)$/.test(role);
         const section=internal?groups[parts.findIndex(([,pattern])=>!pattern||pattern.test(role))]:main;
         section.roles.push({grade,key:v.id+'-'+i,role,title});
       });
@@ -480,7 +480,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     };
     const tree=children(0).map(u=>'<div class="corps '+u.branch+'"><div class="supreme">'+node(u)+
       '<button data-fold aria-label="'+u.name+'の展開切替" aria-expanded="true">−</button></div><div class="regiments">'+children(u.id).map(v=>
-      '<div class="regiment">'+node(v)+'<div class="detachments">'+children(v.id).map(node).join('')+'</div></div>').join('')+'</div></div>').join('');
+      '<div class="regiment">'+node(v)+'<div class="detachments" role="group" aria-label="'+v.name+'の直属部隊">'+children(v.id).map(child=>'<div class="sub-unit">'+node(child)+'</div>').join('')+'</div></div>').join('')+'</div></div>').join('');
     facility('軍組織構成','<div class="org-tools">'+appointment()+'<button id="org-mine">所属部隊</button><button id="org-all">全体</button>'+
       '<button id="org-minus" aria-label="縮小">−</button><output id="org-scale"></output><button id="org-plus" aria-label="拡大">＋</button></div>'+
       '<div id="org-frame" tabindex="0"><div id="org-tree"><div class="joint-line">'+node(units[0])+'<span>輔弼</span>'+node(units[1])+'</div><div class="org-columns">'+tree+'</div></div></div>'+

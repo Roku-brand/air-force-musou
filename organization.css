@@ -212,23 +212,35 @@
 .joint-line,.supreme{justify-content:center;position:relative;margin-bottom:28px}
 .joint-line{padding-left:212px;gap:0}
 .joint-line span:not(.node span){width:46px;text-align:center;border-bottom:2px dashed #738694;color:#395069}
-.org-columns,.regiments{align-items:start;gap:24px;position:relative}
-.regiments{gap:12px}
-.regiment,.detachments{display:grid;justify-items:center;gap:12px;position:relative}
-.org-columns:before,.regiments:before,.supreme:after,.joint-line:after,.regiment:before,.detachments:before,.supreme:before{content:"";position:absolute;top:-14px;left:50%;height:14px;border-left:2px solid #7395aa}
-.org-columns:before,.regiments:before{left:16%;right:16%;height:0;border:0;border-top:2px solid #7395aa}
-.supreme:after,.joint-line:after{top:100%}
-.detachments:before{height:100%;z-index:-1}
-.corps.folded .regiments,.corps.folded .supreme:after{display:none}
-.corps{min-width:522px}
+/* Each level has one shared rail. Its ends stop at the outer child centres. */
+#org-tree{--wire:2px solid #668ca5;--stem:14px}
+.org-columns,.regiments,.detachments{display:flex;align-items:start;gap:0;position:relative}
+.corps,.regiment,.sub-unit{position:relative;padding:0 5px}
+.corps{padding:0 12px}
+.regiment{display:grid;justify-items:center;gap:28px;padding:0 8px}
+.regiments:before,.detachments:before,.joint-line:after,.corps:before,.regiment:before,.sub-unit:before{
+ content:"";position:absolute;left:calc(50% - 1px);top:calc(-1 * var(--stem));height:var(--stem);border-left:var(--wire);pointer-events:none}
+.joint-line:after{top:100%}
+.regiments:before,.detachments:before{top:calc(-2 * var(--stem))}
+.corps:after,.regiment:after,.sub-unit:after{content:"";position:absolute;top:calc(-1 * var(--stem));left:0;right:0;border-top:var(--wire);pointer-events:none}
+:is(.corps,.regiment,.sub-unit):first-child:after{left:50%}
+:is(.corps,.regiment,.sub-unit):last-child:after{right:50%}
+.corps.folded .regiments{visibility:hidden;height:0}
+#station .sub-unit .node{width:108px;height:86px;flex-direction:column;justify-content:center;gap:3px;font-size:13px;border-left-width:1px;border-top:4px solid var(--service);text-align:center}
+#station .sub-unit .node .crest{width:26px;height:26px}
+#station .sub-unit .node span{width:100%;flex:none}
+#station .sub-unit .node small{margin-top:2px}
+#station .sub-unit .node i{margin:4px 5px 0}
+#station .regiment>.node{box-shadow:0 2px 5px #173d5621}
+#station .node.external{--service:#576f82;background:#f2f7fa}
+
 #station [data-fold]{position:absolute;left:calc(50% + 88px);padding:0;width:34px;height:34px}
 #station .node{position:relative;width:166px;height:58px;display:flex;align-items:center;text-align:left;gap:5px;padding:5px;background:white;border:1px solid #a9c0cf;border-left:5px solid var(--service);border-radius:6px;color:var(--service);font-size:14px;line-height:1.35;box-shadow:0 2px 4px #1232}
 #station .node .crest{width:34px;height:34px;background:var(--service);border-radius:50%;filter:none}
 #station .node small{display:block;font-size:10px;color:#435569;white-space:nowrap}
 .node i{display:block;height:3px;margin-top:3px;background:linear-gradient(90deg,var(--service) var(--ready),#e1eaf2 0)}
-#station .node.commandable{border-color:#169972;box-shadow:0 0 0 2px #16a57040}
+#station #org-tree .node.commandable{border-color:#169972;box-shadow:0 0 0 2px #16a57040}
 #station .node.mine{outline:3px solid #e8af26;background:#fff8df}
-.node.external{opacity:.65}
 .node.deficit:after{content:'!';position:absolute;top:-6px;right:-6px;border-radius:50%;background:#ba3731;color:white;width:18px;text-align:center}
 .chart-legend{justify-content:center;gap:2vw;font-size:clamp(10px,1.4vw,14px);color:#274662}
 .chart-legend span:before{content:'●';margin-right:5px;color:#d09a18}

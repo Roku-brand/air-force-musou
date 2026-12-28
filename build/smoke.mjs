@@ -352,6 +352,16 @@ try{
   await page.click('[data-personnel=org]');
   assert.equal(await page.inputValue('#posting'),'16-0');
   await page.click('#org-all');
+  const rows=await page.locator('.regiment').evaluateAll(groups=>groups.map(group=>{
+    const parent=group.querySelector('[data-unit]').getBoundingClientRect();
+    const children=[...group.querySelectorAll('.detachments [data-unit]')];
+    const boxes=children.map(child=>child.getBoundingClientRect());
+    return {ids:children.map(child=>Number(child.dataset.unit)),
+      parallel:boxes.every((r,i)=>r.top>parent.bottom&&Math.abs(r.top-boxes[0].top)<1&&(!i||r.left>boxes[i-1].right))};
+  }));
+  assert.equal(rows.length,9);
+  assert.ok(rows.every(row=>row.parallel));
+  assert.deepEqual(rows[4].ids,[18,19]);
   await page.click('[data-unit="29"]');
   assert.equal(await page.locator('#posting').count(),0);
   await page.click('#page-back');
