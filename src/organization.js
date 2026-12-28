@@ -6,37 +6,51 @@ export const units=[
   ['中央航空連隊',2,'air',13,'中央の航空予備戦力。二個機動隊と偵察航空隊を束ね、各方面の要請に応じて派遣する。'],
   ['第一機動隊',3,'air',10,'中央航空連隊の即応部隊。平時の警戒待機と、緊急発進時の要撃任務を担う。'],
   ['第二機動隊',3,'air',10,'第一機動隊と交代で空域を警戒し、長時間の護衛任務や方面部隊への増援を担当する。'],
-  ['偵察航空隊',3,'air',10,'洋上と沿岸の状況を空から記録し、各部隊の報告と照合して連隊の状況図を更新する。'],
+  ['偵察航空隊',3,'air',11,'洋上と沿岸の状況を空から記録し、各部隊の報告と照合して連隊の状況図を更新する。'],
   ['第一方面連隊',2,'air',13,'本土沿岸の防空を担当する。07航空隊と09航空隊の哨戒区域を調整する。'],
   ['07航空隊',7,'air',10,'沿岸基地を拠点に港湾と周辺空域を警戒し、沿岸部の航空交通を守る。'],
-  ['09航空隊',7,'air',10,'第一方面の外縁を巡回し、洋上を飛行する偵察機や輸送機を護衛する。'],
+  ['09航空隊',7,'air',9,'第一方面の外縁を巡回し、洋上を飛行する偵察機や輸送機を護衛する。'],
   ['第二方面隊',2,'air',13,'離島と海峡にまたがる第二方面を担当する。海軍と連絡を取り、遠隔地の航空支援を調整する。'],
   ['88航空隊',10,'air',10,'島嶼部の前進飛行場を拠点に、離島間の哨戒と基地の防空を担当する。'],
-  ['89航空隊',10,'air',10,'海峡を通る船団に航空護衛を提供し、海上航空部隊と警戒情報を共有する。'],
-  ['海軍司令部',0,'sea',16,'艦隊と沿岸防備、海上航空の各部隊を統括する。海上交通路の安全と港湾機能の維持を担う。'],
-  ['第一機動艦隊',13,'sea',13,'空母と護衛艦を中心に編成された洋上部隊。長期航海中の航空運用と艦隊の安全を管理する。'],
-  ['第一空母隊',14,'sea',10,'空母の飛行甲板を管理し、艦載機の発着艦、整備、補給の順序を調整する。'],
-  ['第一護衛隊',14,'sea',10,'護衛艦を運用し、空母や補給船の周囲を警戒する。航行中の救難にも対応する。'],
-  ['沿岸防備隊',13,'sea',13,'軍港と近海の安全を担当する。海上哨戒の報告を集約し、港内の航行を管理する。'],
-  ['港湾警備隊',17,'sea',10,'港内の巡視と入出港手続きを担い、岸壁や停泊中の艦船を守る。'],
-  ['掃海隊',17,'sea',10,'港口と航路の安全を調査し、船舶が通航できる水域の情報を更新する。'],
-  ['海上航空団',13,'sea',13,'空母と陸上基地で運用する海軍航空部隊を束ね、艦隊と空軍をつなぐ。'],
-  ['艦上航空隊',20,'sea',10,'空母から発進して艦隊の上空を警戒する。飛行甲板の運用班と連携して交代機を送り出す。'],
-  ['海上哨戒隊',20,'sea',10,'沿岸基地から広範囲の海面を監視し、船舶の動静や遭難情報を艦隊に伝える。'],
-  ['陸軍司令部',0,'land',16,'地上部隊の運用、基地防空、後方支援を統括する。飛行場と港湾の陸側を守る。'],
-  ['第一機動連隊',23,'land',13,'各拠点を結ぶ地上の機動部隊。基地警備と輸送路の確保を調整する。'],
-  ['第一歩兵中隊',24,'land',10,'飛行場や駐屯地の警備を担当し、周辺の状況を連隊に報告する。'],
-  ['第二装甲中隊',24,'land',10,'装甲車両を運用し、拠点間を移動する人員と補給車両を護衛する。'],
-  ['高射連隊',23,'land',13,'地上からの防空を担当する。空軍の警戒情報と地上の観測を統合する。'],
-  ['高射中隊',27,'land',10,'飛行場や港湾の防空装備を管理し、警戒管制隊と連携して上空を警戒する。'],
-  ['警戒管制隊',27,'land',10,'地上レーダーの観測を集約し、航空機の識別情報を高射中隊と空軍に共有する。'],
-  ['後方支援連隊',23,'land',13,'物資輸送と施設復旧を統括し、前線の各拠点が継続して活動できるよう支える。'],
-  ['輸送中隊',30,'land',10,'港湾と飛行場の間で燃料や整備部品を運び、各拠点の在庫を維持する。'],
-  ['施設中隊',30,'land',10,'滑走路、橋梁、道路の点検と復旧を担当し、補給路と飛行場の利用を支える。']
+  ['89航空隊',10,'air',9,'海峡を通る船団に航空護衛を提供し、海上航空部隊と警戒情報を共有する。'],
+  ['海軍司令部',0,'sea',16,'南北の艦隊を統括し、沿岸警備団と港の警備・艦艇の整備日程を調整する。'],
+  ['北海艦隊',13,'sea',15,'深い湾を母港とし、北海の通商路と北の河口を守る。'],
+  ['旗艦司令部',14,'sea',12,'北海艦隊の旗艦に乗り組む幕僚組織。各艦の位置を把握し、艦隊運動を調整する。'],
+  ['空母隊司令部',14,'sea',13,'北海の空母と随伴する補給艦を指揮する。荒天時の飛行計画を沿岸基地と調整する。'],
+  ['護衛艦隊司令部',14,'sea',11,'北方の船団護衛と湾口の対潜警戒を担当する。'],
+  ['南海艦隊',13,'sea',15,'南海の島々と海峡を管轄し、外洋から南の河口へ続く航路を守る。'],
+  ['旗艦司令部',18,'sea',12,'南海艦隊の旗艦から各艦の報告を集約し、島嶼間の航行を統制する。'],
+  ['空母隊司令部',18,'sea',13,'南海の空母と補給艦を指揮し、島の飛行場と艦載機の受け入れを調整する。'],
+  ['護衛艦隊司令部',18,'sea',11,'海峡を通過する船団を護衛し、島嶼間の哨戒を行う。'],
+  ['沿岸警備団',13,'sea',13,'河口港の警備と水路の保全を担い、南北の艦隊に港湾機能を提供する。'],
+  ['陸戦隊',22,'sea',10,'警備艇で港内を巡回し、埠頭や水門の警備にあたる。'],
+  ['港湾施設隊',22,'sea',9,'作業艇を運用し、岸壁や航路標識の点検と補修を行う。'],
+  ['陸軍司令部',0,'land',16,'東西の国境防衛と首都警備を統括し、中央の補給網を通じて両方面を支える。'],
+  ['中央師団',25,'land',15,'首都圏の警備と全軍の予備を受け持ち、東西へ向かう補給路を維持する。'],
+  ['近衛大隊',26,'land',11,'首都の官庁街と統合司令部を警護し、重要施設の防衛にあたる。'],
+  ['特殊作戦隊',26,'land',10,'中央山麓を拠点に、山岳地での偵察と孤立した要員の救出を担当する。'],
+  ['補給作戦隊',26,'land',9,'内陸港で物資を受け取り、鉄道と車列を組み合わせて各師団へ送り出す。'],
+  ['東部師団',25,'land',15,'東部国境の峠と盆地を担当し、国境から首都に通じる幹線を守る。'],
+  ['師団司令部',30,'land',12,'東部師団長を補佐する幕僚組織。峠の監視情報を集約し、各隊の交代を調整する。'],
+  ['歩兵大隊',30,'land',11,'東の峠道と盆地の集落を警備し、国境の監視所を維持する。'],
+  ['高射中隊',30,'land',10,'東部盆地の上空を監視し、飛行場と交通結節点の防空にあたる。'],
+  ['西部師団',25,'land',15,'西部国境の山地と河谷を受け持ち、西から首都に続く鉄道を守る。'],
+  ['師団司令部',34,'land',12,'西部師団長を補佐する幕僚組織。河谷の部隊と連絡し、補給計画を取りまとめる。'],
+  ['歩兵大隊',34,'land',11,'西部の谷筋に監視所を設け、国境の道路と鉄道橋を警備する。'],
+  ['高射中隊',34,'land',10,'西側山地の空域を監視し、鉄道橋と補給拠点の防空を受け持つ。'],
 ].map(([name,parent,branch,grade,description],id)=>({id,name,parent,branch,grade,description}));
 
 const branches={joint:'統合',air:'空軍',sea:'海軍',land:'陸軍'};
-const junior=['員','上級隊員','先任隊員','班長補佐','班長','分隊長','先任下士官','隊付准尉','小隊長','副隊長','長'];
+export function unitLabel(u){
+  return units.some(v=>v!==u&&v.name===u.name)?units[u.parent].name+'・'+u.name:u.name;
+}
+// Specialty and entry grade for each detachment.
+const duties={
+  4:['機付',0],5:['兵装',0],6:['写真判読',2],8:['整備',0],9:['通信',1],11:['給油',0],12:['航空管制',2],
+  15:['航海',4],16:['飛行甲板',1],17:['水測',2],19:['信号',4],20:['航空整備',1],21:['電測',2],
+  23:['警備',0],24:['港務',0],27:['警護',0],28:['偵察',4],29:['輸送',0],
+  31:['作戦',5],32:['小銃',0],33:['測距',1],35:['兵站',5],36:['小銃',0],37:['測距',1]
+};
 function titles(unit,grade){
   const {id,name,grade:level}=unit;
   if(id===0)return grade===18?['統合司令官','統合幕僚議長']:grade===17?['統合副司令官']:[];
@@ -44,18 +58,22 @@ function titles(unit,grade){
   if(level===16){
     if(grade===16)return [name.slice(0,2)+'司令官'];
     if(grade===15||grade===14)return [name+(grade===15?'参謀長':'作戦部長')];
+    return [];
   }
-  if(level===13){
-    const head=name.endsWith('艦隊')?'司令官':name.endsWith('航空団')?'団長':name.endsWith('連隊')?'連隊長':'隊長';
-    if(grade===13)return [name+(head==='司令官'?head:'長')];
-    if(grade===12)return [name+'副'+head];
-    if(grade===11)return [name+'作戦主任'];
-  }
-  if(level===10&&grade>=0&&grade<=10){
-    const suffix=name.endsWith('中隊')&&grade===9?'副中隊長':junior[grade];
-    return [name+suffix];
-  }
-  return [];
+  const label=unitLabel(unit),staff=name.endsWith('司令部');
+  const head=staff?(name==='師団司令部'?'幕僚長':name==='旗艦司令部'?'首席幕僚':'司令'):
+    name.endsWith('艦隊')?'司令官':(name.match(/(連隊|師団|大隊|中隊|団|隊)$/)?.[0]??'隊')+'長';
+  if(grade===level)return [label+(staff||head==='司令官'?head:'長')];
+  if(grade===level-1)return [label+(staff?'作戦主任':'副'+head)];
+  if(grade>level)return [];
+  if(!duties[id])return grade===level-2?[name+'作戦参謀']:[];
+  const [specialty,min]=duties[id];
+  if(grade<min)return [];
+  if(id===4&&grade===0)return ['第一機動隊員'];
+  if(!staff&&grade>=8)return [label+(unit.branch==='air'?(grade===9?'飛行班長':'編隊長'):grade===9?'中隊長':'小隊長')];
+  const role=['手','員','上級員','班長補佐','班長','分隊長','先任曹長','担当准尉',
+    '班付士官','士官', '主任士官'][grade];
+  return [label+'・'+specialty+role];
 }
 export function positions(grade){
   const list=units.flatMap(u=>titles(u,grade).map((title,i)=>({title,unit:u,key:u.id+'-'+i})));
@@ -79,14 +97,34 @@ const resources={
 };
 const sum=values=>values.reduce((n,x)=>n+x,0);
 export function holdings(a){
+  if(!a.forces?.structure){
+    // Old IDs were positional. Move roles before resolving any command permissions.
+    const ids=[...Array.from({length:14},(_,i)=>i),14,16,17,22,23,24,18,20,21,25,30,32,36,34,37,33,26,29,27];
+    if(a.postUnit!=null)a.postUnit=ids[a.postUnit];
+    for(const [grade,key] of Object.entries(a.posts??{})){
+      if(typeof key!=='string')continue;
+      const [id,slot]=key.split('-');
+      a.posts[grade]=ids[id]+'-'+slot;
+    }
+    if(a.forces){
+      const old=a.forces.orders;
+      const next=Object.fromEntries(Object.entries(old).filter(([id])=>+id<13));
+      const expand=([x,y])=>[0,x,y];
+      Object.assign(next,{13:[old[13][0],old[13][2],old[13][1]],14:expand(old[14]),18:expand(old[20]),22:old[17],
+        25:[old[23][2],old[23][0],old[23][1]],26:[old[30][1],0,old[30][0]],30:expand(old[24]),34:expand(old[27])});
+      for(const id of [15,16,18,19,21,22,25,28,31,32])if(old[id])next[ids[id]]=old[id];
+      a.forces.orders=next;
+      a.forces.structure=2;
+    }
+  }
   if(!a.forces){
-    a.forces={budget:10000,air:72,sea:36,land:48,
+    a.forces={structure:2,budget:10000,air:72,sea:36,land:48,
       orders:{0:[4000,3500,2500],2:[32,20,20],3:[12,12,8],7:[10,10],10:[10,10],
-        13:[15,10,10],14:[3,12],17:[6,4],20:[6,4],
-        23:[16,20,12],24:[8,8],27:[12,8],30:[6,6]}};
+        13:[15,14,6],14:[2,3,10],18:[2,3,9],22:[4,2],
+        25:[12,18,18],26:[6,4,2],30:[2,6,10],34:[2,6,10]}};
     for(const u of units){
       const old=a.formations?.[u.id];
-      if(u.branch==='air'&&u.grade===10&&old?.size)
+      if(u.branch==='air'&&!children(u.id).length&&old?.size)
         a.forces.orders[u.id]=[old.size+(old.reserve||0)];
     }
   }
@@ -128,7 +166,7 @@ export function issueOrder(a,grade,id,values){
 }
 export function formation(a,grade,level=0){
   const post=posting(a,grade).unit;
-  const id=post.branch==='air'&&post.grade===10?post.id:[4,8,6,5,9,11,12][level]??4;
+  const id=post.branch==='air'&&!children(post.id).length?post.id:[4,8,6,5,9,11,12][level]??4;
   const c=command(a,grade,id);
   return {size:c.amounts[0],auto:!a.forces.orders[id],squad:c.u.name};
 }
@@ -148,13 +186,13 @@ export function deploy(g,a,grade){
   let airborne=0,reserve=0,escort=0,battery=0;
   // The carrier is the launch and recovery point. The other ships and
   // coastal emplacements occupy a fixed set of mission-specific positions.
-  const fleet=[15,16,18,19,21,22],army=[25,26,28,29,31,32];
+  const fleet=[17,21,15,19,16,20,23,24],army=[37,33,36,32,27,28,29,35,31];
   const remaining={};
   for(const id of [...fleet,...army])remaining[id]=command(a,grade,id).amounts[0];
   function useSlot(e,id){
     if(!remaining[id])return false;
     remaining[id]--;
-    e.name=units[id].name+' '+e.name;
+    e.name=unitLabel(units[id])+' '+e.name;
     return true;
   }
   g.allies=g.allies.filter(e=>{
@@ -221,7 +259,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
     const u=units[id],parent=units[u.parent],direct=children(id);
     const link=(v,kind)=>'<button data-unit="'+v.id+'"><small>'+kind+'</small><b>'+v.name+'　›</b></button>';
     const own=command(a,rank(),id);
-    const structure=u.grade===10?'<div class="unit-strength">配属'+own.resource+'　<b>'+own.limit+own.suffix+'</b>　／　指揮官　'+titles(u,u.grade)[0]+'</div>':'';
+    const structure=!direct.length&&id!==1?'<div class="unit-strength">配属'+own.resource+'　<b>'+own.limit+own.suffix+'</b>　／　指揮官　'+titles(u,u.grade)[0]+'</div>':'';
     const gradePath=ranks.map((r,g)=>titles(u,g).map(t=>'<div><small>'+r+'</small>'+t+'</div>').join('')).join('');
     facility('軍組織構成','<div class="unit-sheet '+u.branch+'"><div class="unit-lead"><small>'+branches[u.branch]+'　／　'+(id===1?'輔弼機関':parent?parent.name:'最高指揮機関')+'</small><h2>'+u.name+'</h2><p>'+u.description+'</p></div>'+
       '<h3>組織構成</h3>'+structure+'<div class="relatives">'+(parent?link(parent,id===1?'輔弼先':'上級組織'):'')+(id===0?link(units[1],'輔弼'):'')+

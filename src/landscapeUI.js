@@ -50,18 +50,51 @@ function horizontalTrack(track,portrait){
   return b=>scroll(center(b),false);
 }
 
+export function chooseOption(title,items,index,choose){
+  const picker=$('option-picker'),cards=$('option-cards');
+  $('close-picker').onclick=()=>picker.close();
+  $('option-name').textContent=title;
+  cards.replaceChildren();
+  items.forEach(({label,disabled},i)=>{
+    const item=document.createElement('button');
+    item.textContent=label;
+    item.disabled=!!disabled;
+    item.setAttribute('aria-pressed',String(i===index));
+    item.onclick=()=>{
+      picker.close();
+      if(i!==index)choose(i);
+    };
+    cards.append(item);
+  });
+  picker.showModal();
+  cards.children[index]?.focus({preventScroll:true});
+  centerOption();
+}
+function centerOption(){
+  const cards=$('option-cards'),active=cards.querySelector('[aria-pressed=true]');
+  if(active)cards.scrollTop=active.offsetTop+(active.offsetHeight-cards.clientHeight)/2;
+}
 function installPicker(portrait){
   const picker=$('option-picker'),cards=$('option-cards');
-  const reveal=horizontalTrack(cards,portrait);
-  const step=direction=>cards.scrollBy({left:direction*(cards.children[0]?.offsetWidth+8),behavior:'smooth'});
-  $('close-picker').onclick=()=>picker.close();
-  $('prev-option').onclick=()=>step(-1);
-  $('next-option').onclick=()=>step(1);
-  const sync=()=>{
-    $('prev-option').disabled=cards.scrollLeft<=1;
-    $('next-option').disabled=cards.scrollLeft+cards.clientWidth>=cards.scrollWidth-1;
+  picker.onclick=e=>{if(e.target===picker)picker.close()};
+  let drag,skip=false;
+  cards.onpointerdown=e=>{
+    if(!e.isPrimary||e.pointerType==='mouse')return;
+    skip=false;drag={id:e.pointerId,y:gameY(e),top:cards.scrollTop};
   };
-  cards.onscroll=sync;
+  cards.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const delta=drag.y-gameY(e);
+    if(!skip&&Math.abs(delta)<6)return;
+    skip=true;
+    cards.setPointerCapture(e.pointerId);
+    cards.scrollTop=drag.top+delta;
+  };
+  cards.onpointerup=cards.onpointercancel=()=>{drag=null};
+  cards.addEventListener('click',e=>{
+    if(skip&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+    skip=false;
+  },true);
   const matches=target=>target instanceof HTMLSelectElement&&!target.disabled&&!target.multiple;
   document.addEventListener('mousedown',e=>{if(matches(e.target))e.preventDefault()},true);
   document.addEventListener('click',e=>{
@@ -69,33 +102,18 @@ function installPicker(portrait){
     if(!matches(select))return;
     e.preventDefault();
     const label=select.labels?.[0]?.firstChild;
-    $('option-name').textContent=select.getAttribute('aria-label')||
+    const title=select.getAttribute('aria-label')||
       (label?.nodeType===Node.TEXT_NODE&&label.textContent.trim())||'項目を選択';
-    cards.replaceChildren();
-    for(const option of select.options){
-      const item=document.createElement('button');
-      item.textContent=option.label;
-      item.disabled=option.disabled;
-      item.setAttribute('aria-pressed',String(option.selected));
-      item.onclick=()=>{
-        picker.close();
-        if(!select.isConnected||select.disabled||option.index===select.selectedIndex)return;
-        select.selectedIndex=option.index;
-        for(const type of ['input','change'])select.dispatchEvent(new Event(type,{bubbles:true}));
-      };
-      cards.append(item);
-    }
-    picker.showModal();
-    const active=cards.children[select.selectedIndex];
-    if(active){active.focus({preventScroll:true});reveal(active)}
-    sync();
+    chooseOption(title,Array.from(select.options),select.selectedIndex,i=>{
+      if(!select.isConnected||select.disabled)return;
+      select.selectedIndex=i;
+      for(const type of ['input','change'])select.dispatchEvent(new Event(type,{bubbles:true}));
+    });
   },true);
-  portrait.addEventListener('change',()=>requestAnimationFrame(()=>{
-    if(!picker.open)return;
-    const active=cards.querySelector('[aria-pressed=true]');
-    if(active)reveal(active);
-    sync();
-  }));
+  portrait.addEventListener('change',()=>{
+    drag=null;skip=false;
+    if(picker.open)requestAnimationFrame(centerOption);
+  });
   window.addEventListener('popstate',()=>picker.close());
 }
 

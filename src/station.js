@@ -2,7 +2,7 @@ import {units} from './organization.js';
 const $=id=>document.getElementById(id);
 const sections={
   fighters:['戦闘機','AIRCRAFT'],gear:['追加装備','SUPPLIES'],product:['機体詳細','AIRFRAME'],stages:['練習','TRAINING'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
-  org:['軍組織構成','COMMAND STRUCTURE'],unit:['組織詳細','UNIT'],map:['情勢マップ','THEATER'],staff:['参謀本部','OPERATIONS'],
+  org:['軍組織構成','COMMAND STRUCTURE'],unit:['組織詳細','UNIT'],map:['マップ','BASE MAP'],staff:['参謀本部','OPERATIONS'],
   history:['戦績','RECORDS'],settings:['設定','SYSTEM'],career:['階級','SERVICE'],
   notice:['通知','DISPATCH'],briefing:['作戦詳細','BRIEFING'],help:['操作方法','MANUAL'],command:['指揮監督','COMMAND']
 };
@@ -15,6 +15,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=(key==='unit'?units.length:mission.length))return;
     const hash='#base/'+key+'/'+n;
     const parent=restore?history.state?.parent??parents[key]:
+      key==='unit'&&active()&&(current?.key==='map'||current?.parent==='map')?'map':
       key==='gear'&&mode()==='hangar'?'hangar':
       key==='briefing'&&active()&&['map','history','notice'].includes(current?.key)?current.key:parents[key];
     current={key,n,parent};
@@ -43,7 +44,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     buttons.get(key)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function back(){
-    if(current?.key==='unit')visit('org');
+    if(current?.key==='unit')visit(current.parent==='map'?'map':'org');
     else if(current?.parent)visit(current.parent,current.n);
     else home();
   }

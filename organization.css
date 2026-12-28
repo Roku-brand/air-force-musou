@@ -130,3 +130,34 @@
 @media(max-width:480px){
  #station .unit-sheet .relatives:has(>button:nth-child(4)){grid-template-columns:1fr}
 }
+
+/* Base locations and relief sheet */
+#station[data-screen=map] :is(.page-heading,#actions){display:none}
+#station[data-screen=map] :is(#page-scroll,#page,#page-content,#info){height:100%;max-width:none;padding:0;margin:0;overflow:hidden}
+#atlas{display:grid;grid-template-columns:minmax(0,1fr) clamp(175px,25vw,350px);height:100%;background:#0d3047}
+#terrain{position:relative;overflow:hidden;touch-action:none;color:white}
+#sheet{position:absolute;background:url(art/relief.jpg) center/100% 100%;cursor:grab}
+#sheet:active{cursor:grabbing}
+#sheet svg{width:100%;height:100%;pointer-events:none}
+#sheet text{fill:white;text-anchor:middle;font:bold 25px sans-serif;paint-order:stroke;stroke:#15314299;stroke-width:5}
+#sheet text:nth-last-child(-n+2){writing-mode:vertical-rl;font-size:22px;letter-spacing:6px}
+#station #sheet button{position:absolute;display:grid;place-items:center;background:none;border:none;box-shadow:none;padding:0;margin:0;min-height:0;width:44px;height:32px;transform:translate(-50%,-50%);color:white}
+#sheet button>*{pointer-events:none}
+#sheet button b{display:grid;place-items:center;width:clamp(20px,3vw,36px);aspect-ratio:1;background:#183854;border:1.5px solid white;box-shadow:0 2px 6px #00121baa;border-radius:50%;font:700 clamp(13px,1.9vw,22px)/1 sans-serif}
+#sheet button.air b{background:#11699e}
+#sheet button.land b{background:#315635}
+#sheet button.sea b{background:#193879}
+#sheet button span{position:absolute;top:calc(50% + clamp(10px,1.5vw,18px));white-space:nowrap;font-size:clamp(10px,1.3vw,16px);background:#0c223cda;padding:1px 5px;border-radius:3px;line-height:1.35}
+#sheet [aria-pressed=true]:is(button) :is(span,b){background:#ffce64;color:#182d43;border-color:#fff6cc}
+#north,#magnify{position:absolute;left:7px;text-align:center}
+#north{top:7px;font:bold 12px/1 sans-serif}
+#magnify{bottom:7px;display:flex;gap:3px}
+#station #magnify button{margin:0;border:1px solid #ffffff66;background:#112a40d9;color:white;min-height:32px;padding:0 8px;font-size:13px}
+#garrison{display:flex;flex-direction:column;min-height:0;background:#edf4f8}
+#station #garrison select{width:100%;min-height:42px;padding:0 5px;background:#15334e;color:white;border-radius:0;font-weight:bold;font-size:clamp(12px,1.5vw,18px);border:0}
+#site-detail{overflow:auto;padding:0 clamp(7px,1.2vw,18px) 10px;scrollbar-width:thin}
+#station #site-detail p{font-size:clamp(11px,1.3vw,16px);margin:10px 0;line-height:1.6;color:#37536b}
+#site-detail strong{font-size:.9em;color:#28658c}
+#station #site-detail button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;border:none;border-bottom:1px solid #cad9e6;background:transparent;box-shadow:none;padding:5px 0;min-height:36px;margin:0;font-size:clamp(11px,1.28vw,16px)}
+#site-detail button:after{content:'›';color:#487596}
+#station #site-detail button:hover{background:#d3e7f6}

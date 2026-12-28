@@ -328,11 +328,11 @@ body[data-mode=menu] #world{filter:brightness(1.14)}
 #station #hangar #air-data{top:1.5%;max-height:74%;width:39%;padding:clamp(6px,1.1vw,16px)}
 #station #air-data .ammo-caption{display:flex;align-items:center;justify-content:space-between;font-size:clamp(11px,1.2vw,17px);font-weight:bold;margin:3px 0}
 #station #air-data .ammo-caption small{font-weight:500;color:#4e6b80}
-.carousel{display:flex;align-items:center;background:#e5eef4;border-radius:4px;overflow:hidden}
+.carousel{display:flex;align-items:center;background:#b0d0e940;border-radius:6px;overflow:hidden}
 #station #hangar .carousel button{display:flex;width:20%;height:clamp(30px,8vh,48px);min-height:0;margin:0;border:none;background:white;color:#084c7a;font-size:24px}
 #station #hangar .carousel button:disabled{opacity:.35}
-.carousel [role=slider]{display:grid;grid-template-columns:1fr 1.3fr 1fr;flex:1;text-align:center;align-items:center;touch-action:none;cursor:ew-resize;align-self:stretch;overflow:hidden}
-#station #air-data .carousel small{color:#5c768c;font-size:clamp(10px,1.1vw,14px)}
+.carousel [role=slider]{display:grid;grid-template-columns:1fr;flex:1;text-align:center;align-items:center;touch-action:none;cursor:ns-resize;align-self:stretch;overflow:hidden}
+#station #air-data .carousel small{display:none;color:#5c768c;font-size:clamp(10px,1.1vw,14px)}
 .carousel b{font-size:clamp(16px,2.1vw,27px);color:#0a4a74}
 #station #hangar #resupply{width:100%;min-height:29px}
 .bay-actions{display:flex;gap:6px}
@@ -430,19 +430,18 @@ button{touch-action:manipulation}
  .grade-summary b{display:block;margin-left:0}
 }
 @media(max-width:520px){.grade-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#option-picker{width:min(560px,calc(var(--vw) - 28px));max-width:calc(var(--vw) - 28px);padding:12px 14px 18px;background:#edf5fc;color:#153752;border-top:3px solid #ffb441}
+#option-picker{width:min(345px,78vw);max-width:90vw;max-height:calc(100vh - 24px);padding:0;background:#10263bd4;color:white;border:1px solid #e2f2ff52;border-radius:17px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 12px 38px #00172b55;overflow:hidden}
+#option-picker::backdrop{background:#00172b33}
 .sideways #option-picker:modal{position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg)}
-#option-picker header{position:static;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-#option-picker button{min-height:38px;font-size:14px;color:#153752;background:white;border:1px solid #bfd0df}
-#option-picker .picker-track{display:flex;align-items:stretch;gap:8px}
-#option-picker .picker-track>button{flex:0 0 38px;font:26px Arial}
+#option-picker header{position:static;display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 16px;background:#ffffff0c;color:white;font-size:14px}
+#option-picker button{display:block;width:100%;margin:0;min-height:44px;font-size:15px;font-weight:500;color:white;background:transparent;border:none;border-top:1px solid #ffffff26;border-radius:0;padding:7px 15px;box-shadow:none}
+#option-picker #close-picker{width:auto;border:0;color:#a6e2ff;font-size:13px;padding:0 3px}
 #option-picker button:disabled{opacity:.4}
-#option-cards{position:relative;flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
-#option-cards button{flex:0 0 calc((100% - 16px)/3);min-width:0;min-height:62px;overflow-wrap:anywhere;padding:5px}
-#option-cards [aria-pressed=true]{background:#143e60;color:#fff;border-bottom:4px solid #ffbc43}
+#option-cards{position:relative;max-height:min(308px,calc(100vh - 83px - var(--top,0px) - var(--bottom-safe,0px)));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:none}
+#option-cards button[aria-pressed=true]{color:#ffdc85;background:#ffffff20;font-weight:bold;box-shadow:inset 3px 0 #ffca60}
+#option-cards button:active{background:#ffffff40}
 @media(any-pointer:coarse){
  html,body{overflow:hidden;overscroll-behavior:none}
  #station #stages #missions,#option-cards{touch-action:none;scroll-snap-type:none}
  #station #fullscreen-toggle{min-height:34px;font-size:inherit;margin-top:5px;padding:4px 12px}
 }
-@media(max-width:530px){#option-cards button{flex-basis:calc(50% - 4px)}}

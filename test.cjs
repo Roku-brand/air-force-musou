@@ -653,7 +653,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
 }
 {
   const {units,positions,posting,formation,command,issueOrder,deploy}=require('./src/organization.js');
-  assert.equal(units.length,33);
+  assert.equal(units.length,38);
   for(const u of units){
     assert.ok(u.parent===null?u.id===0:u.parent<u.id);
     assert.ok(positions(u.grade).some(p=>p.unit.id===u.id));
@@ -666,6 +666,20 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   }
   assert.equal(new Set(Array.from({length:10},(_,g)=>posting({},g).title)).size,10);
   assert.equal(posting({branch:'sea'},15).title,'海軍司令部参謀長');
+  const {sites}=require('./src/sites.js');
+  assert.deepEqual(sites.flatMap(s=>s.ids).sort((a,b)=>a-b),units.map(u=>u.id));
+  const sub=id=>units.filter(u=>u.parent===id).map(u=>u.name);
+  assert.deepEqual(sub(13),['北海艦隊','南海艦隊','沿岸警備団']);
+  assert.deepEqual(sub(14),sub(18));
+  assert.deepEqual(sub(25),['中央師団','東部師団','西部師団']);
+  assert.deepEqual(sub(30),sub(34));
+  const prior={posts:{16:'23-0',10:'18-0'},postUnit:18,forces:{budget:10000,air:72,sea:36,land:48,
+    orders:{0:[4000,3500,2500],2:[32,20,20],13:[15,10,10],14:[3,12],17:[6,4],20:[6,4],
+      23:[16,20,12],24:[8,8],27:[12,8],30:[6,6]}}};
+  assert.deepEqual(command(prior,16,25).amounts,[12,16,20]);
+  assert.ok(command(prior,16,25).editable);
+  assert.equal(posting(prior,10).title,'陸戦隊長');
+  assert.equal(command(prior,10,23).limit,6);
   const legacy={activeUnit:4,formations:{4:{size:2,position:1,reserve:0}}};
   assert.equal(formation(legacy,10).squad,'第一機動隊');
   assert.equal(formation(legacy,9).size,2);

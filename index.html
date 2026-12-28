@@ -8,12 +8,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
-<link rel="manifest" href="manifest.webmanifest?v=30">
+<link rel="manifest" href="manifest.webmanifest?v=31">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=30">
-<link rel="stylesheet" href="daylight.css?v=30">
-<link rel="stylesheet" href="deck.css?v=30">
-<link rel="stylesheet" href="organization.css?v=30">
+<link rel="stylesheet" href="flight.css?v=31">
+<link rel="stylesheet" href="daylight.css?v=31">
+<link rel="stylesheet" href="deck.css?v=31">
+<link rel="stylesheet" href="organization.css?v=31">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -48,7 +48,7 @@
 <div id="base-nav">
 <button id="shop"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6M9 20h1m8 0h1" /></svg>ショップ</button>
 <button id="org"><svg viewBox="0 0 24 24"><path d="M9 2h6v6H9zM12 8v4H5v4m7-4h7v4M2 16h6v6H2zm14 0h6v6h-6z"/></svg>軍組織構成</button>
-<button id="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/></svg>情勢マップ</button>
+<button id="map"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="5" ry="10"/><path d="M2 12h20"/></svg>マップ</button>
 <button id="staff"><svg viewBox="0 0 24 24"><path d="M2 9l10-6 10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20"/></svg>参謀本部</button>
 <button id="history"><svg viewBox="0 0 24 24"><path d="M5 3h14v6a7 7 0 0 1-14 0zM12 16v5m-5 0h10M5 5H1q0 7 5 7m13-7h4q0 7-5 7"/></svg>戦績</button>
 </div>
@@ -127,12 +127,8 @@
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
 <dialog id="option-picker" aria-labelledby="option-name">
   <header><strong id="option-name"></strong><button type="button" id="close-picker">閉じる</button></header>
-  <div class="picker-track">
-    <button id="prev-option" aria-label="前の選択肢">‹</button>
-    <div id="option-cards"></div>
-    <button id="next-option" aria-label="次の選択肢">›</button>
-  </div>
+  <div id="option-cards"></div>
 </dialog>
-<script src="dist/sky.js?v=30"></script>
+<script src="dist/sky.js?v=31"></script>
 </body>
 </html>

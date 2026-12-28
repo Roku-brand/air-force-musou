@@ -1,3 +1,4 @@
+import {chooseOption} from './landscapeUI.js';
 import {gameX,gameY,gameRect} from './viewport.ts';
 import './orientation.js';
 import {deckControls,welcome} from './deck.js';
@@ -315,7 +316,7 @@ function renderAmmo(){
 for(const [key,title,pool,step] of armament){
   const row=$(key+'-row');
   row.innerHTML='<div class="ammo-caption">'+title+'<small id="'+key+'-limit"></small></div>'+
-    '<div class="carousel"><button aria-label="'+title+'を減らす">‹</button><div id="'+key+'" tabindex="0" role="slider" aria-label="'+title+'" aria-valuemin="0"><small></small><b></b><small></small></div><button aria-label="'+title+'を増やす">›</button></div>';
+    '<div class="carousel"><button aria-label="'+title+'を減らす">−</button><div id="'+key+'" tabindex="0" role="slider" aria-orientation="vertical" aria-label="'+title+'" aria-valuemin="0"><small></small><b></b><small></small></div><button aria-label="'+title+'を増やす">＋</button></div>';
   const slider=$(key);
   const change=steps=>{
     const id=aircraft[candidate].id,now=loadout(id)[key];
@@ -323,27 +324,30 @@ for(const [key,title,pool,step] of armament){
     if(next===now||!allocate(id,key,next))return;
     renderAmmo();uiCue('switch');
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
-      slider.children[1].animate([{transform:'translateX('+(steps>0?12:-12)+'px)'},{transform:'none'}],{duration:125});
+      slider.children[1].animate([{transform:'translateY('+(steps>0?12:-12)+'px)'},{transform:'none'}],{duration:125});
   };
   const [left,right]=row.querySelectorAll('button');
   left.onclick=()=>change(-1);right.onclick=()=>change(1);
   let origin,dragged;
   slider.onpointerdown=e=>{
-    origin=gameX(e);dragged=false;
+    origin=gameY(e);dragged=false;
     try{slider.setPointerCapture(e.pointerId)}catch{}
   };
-  slider.onpointerup=e=>{
-    if(dragged||Math.abs(origin-gameX(e))>9)return;
-    const r=gameRect(slider),part=(gameX(e)-r.left)/r.width;
-    if(part<.32||part>.68)change(part<.32?-1:1);
+  slider.onclick=()=>{
+    if(dragged)return;
+    const now=Number(slider.getAttribute('aria-valuenow')),max=Number(slider.getAttribute('aria-valuemax'));
+    const values=Array.from({length:Math.floor(max/step)+1},(_,i)=>i*step);
+    for(const n of [now,max])if(!values.includes(n))values.push(n);
+    values.sort((a,b)=>a-b);
+    chooseOption(title+'の搭載数',values.map(n=>({label:n+' 発'})),values.indexOf(now),i=>change((values[i]-now)/step));
   };
   slider.onpointermove=e=>{
     if(!slider.hasPointerCapture(e.pointerId))return;
-    const steps=Math.trunc((origin-gameX(e))/22);
+    const steps=Math.trunc((origin-gameY(e))/22);
     if(steps){dragged=true;change(steps);origin-=22*steps}
   };
   slider.onkeydown=e=>{
-    const steps={ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key];
+    const steps={ArrowUp:1,ArrowDown:-1,ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key];
     if(steps){e.stopPropagation();e.preventDefault();change(steps)}
   };
 }

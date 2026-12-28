@@ -37,45 +37,6 @@ export function logbook(a,ranks,rank){
     const r=a.byPlane?.[p.id];return grid(p.name,(r?.jets||0)+' 機　／　'+(r?.ships||0)+' 隻');
   }).join('')+'</section><section><h3>昇進履歴</h3>'+((a.promotions||[]).map(o=>grid(o.date,o.promotion)).join('')||'昇進記録なし')+'<h3>戦闘履歴　直近40件</h3>'+((a.log||[]).map(o=>grid(o.grade+'　'+missions[o.i][0],aircraft.find(p=>p.id===o.plane).name+' ／ '+o.kills+' 撃破 ／ '+o.time+'秒')).join('')||'出撃記録なし')+'</section></div>';
 }
-export function zoomMap(visit,select,home){
-  const map=document.querySelector('.theater'),wrap=document.createElement('div');
-  wrap.className='map-window';map.replaceWith(wrap);wrap.append(map);
-  const controls=document.createElement('div');controls.className='map-buttons';
-  controls.innerHTML='<button>−</button><button>＋</button><button>全域</button><select aria-label="表示部隊"><option>全戦力</option><option>航空隊</option><option>艦隊</option><option>基地</option></select>';
-  wrap.after(controls);
-  const units=['jet','ship','base'];
-  const layers=[...map.querySelectorAll('button')].map((b,i)=>{
-    const g=new Sortie(i),tag=document.createElement('small');b.append(tag);
-    return k=>{
-      const counts=units.map(type=>g.entities.filter(o=>o.hp&&(type==='base'?!['jet','ship'].includes(o.type):o.type===type)).length);
-      tag.textContent=k?counts[k-1]+['',' 機',' 隻',' 基'][k]:'';
-      b.style.opacity=k&&!counts[k-1]?.42:1;
-    };
-  });
-  controls.querySelector('select').onchange=e=>layers.forEach(fn=>fn(e.target.selectedIndex));
-  let z=1,x=0,y=0,d=0,drag=false;
-  function draw(){
-    x=Math.max(-map.offsetWidth*(z-1),Math.min(0,x));y=Math.max(-map.offsetHeight*(z-1),Math.min(0,y));
-    map.style.transform='translate('+x+'px,'+y+'px) scale('+z+')';map.style.setProperty('--scale',1/z);
-  }
-  function zoom(next){
-    next=Math.min(4,Math.max(1,next));
-    x=(x-wrap.clientWidth/2)*next/z+wrap.clientWidth/2;y=(y-wrap.clientHeight/2)*next/z+wrap.clientHeight/2;z=next;draw();
-  }
-  controls.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>zoom([z/1.4,z*1.4,1][i]));
-  const fingers=new Map();
-  const dist=()=>{const [a,b]=fingers.values();return b?Math.hypot(a.x-b.x,a.y-b.y):0};
-  map.onpointerdown=e=>{if(!fingers.size)drag=false;fingers.set(e.pointerId,e);e.target.setPointerCapture(e.pointerId);d=dist()};
-  map.onpointermove=e=>{
-    const p=fingers.get(e.pointerId);if(!p)return;
-    if(!drag&&Math.hypot(e.x-p.x,e.y-p.y)<4)return;
-    drag=true;fingers.set(e.pointerId,e);
-    if(d)zoom(z*dist()/d);else{x+=e.x-p.x;y+=e.y-p.y;draw()}d=dist();
-  };
-  map.onlostpointercapture=map.onpointerup=map.onpointercancel=e=>{fingers.delete(e.pointerId);d=dist()};
-  map.addEventListener('click',e=>{if(drag)e.stopPropagation()},true);
-  map.onwheel=e=>{e.preventDefault();zoom(z*(e.deltaY<0?1.15:.87))};
-}
 export function campaignPlan(i,plan,save){
   const g=new Sortie(i),p=plan.routes??={},r=p[i]??={points:[],priority:-1};
   const box=document.createElement('section');box.className='route-editor';

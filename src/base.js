@@ -1,7 +1,8 @@
+import {createAtlas} from './atlas.js';
 import {organization,posting,deploy,holdings} from './organization.js';
 import {decorateRank} from './deck.js';
 import {yen,baseServices} from './quartermaster.js';
-import {defaults,archive,logbook,zoomMap,recommendation} from './campaign.js';
+import {defaults,archive,logbook,recommendation} from './campaign.js';
 import {preferences} from './options.js';
 import {aircraft,missions,Sortie} from './sortie.ts';
 
@@ -179,21 +180,9 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     facility('練習詳細','<div class="columns">'+headline(i,missions[i][1])+'<section><h3>出撃計画</h3>'+
       line('搭乗機',plane().name+' ／ 練習用弾薬')+line('出撃',i===5?'空母甲板':'作戦空域')+line('帰還先',g.carrier?.name??'南方の帰還ポイント')+
       line('味方（自機を除く）',count(g.allies))+line('敵',count(g.entities))+line('耐久合計　味方 / 敵',(strength(g.allies)+g.player.hp)+' / '+strength(g.entities))+line('戦績',record(i))+'</section></div>',
-      [['この作戦を選択',()=>{select(i);home(true)}],['練習を開始',()=>start(i)],['情勢マップ',()=>visit('map')],...(canCommand(i)?[['指揮監督',()=>visit('command',i)]]:[])]);
+      [['この作戦を選択',()=>{select(i);home(true)}],['練習を開始',()=>start(i)],['マップ',()=>visit('map')],...(canCommand(i)?[['指揮監督',()=>visit('command',i)]]:[])]);
   }
-  function map(){
-    const points=[[35,65],[67,36],[15,21],[68,78],[49,28],[84,19],[49,55]];
-    const borders=points.map(([x,y],i)=>points.map(([a,b],j)=>{
-      if(i>=j||!!account.records[i]===!!account.records[j]||Math.hypot(x-a,y-b)>39)return '';
-      const u=(x+a)/2,v=(y+b)/2,dx=(y-b)*.22,dy=(a-x)*.22;
-      return '<line x1="'+(u-dx)*4+'" y1="'+(v-dy)*2.6+'" x2="'+(u+dx)*4+'" y2="'+(v+dy)*2.6+'" stroke="#ffcb46" stroke-width="3" stroke-dasharray="5 3"/>';
-    }).join('')).join('');
-    const tiles=points.map(([x,y],i)=>'<button data-site="'+i+'" style="left:'+x+'%;top:'+y+'%" class="'+(account.records[i]?'secured':'')+'" aria-label="'+missions[i][0]+'">0'+(i+1)+'</button>').join('');
-    facility('情勢マップ','<div class="columns atlas"><section><div class="theater"><svg viewBox="0 0 400 260" preserveAspectRatio="none"><path d="M376 35v-22l-6 12 6-3 6 3-6-12" fill="#daefff" stroke="white"/>'+borders+'</svg>'+tiles+'</div><p>水色は確保済み、赤は敵支配地域。点線は両陣営の境界です。</p></section><section><h3>確保地域　'+cleared()+' / 7</h3>'+missions.map(([title],i)=>'<button class="route-link" data-region="'+i+'">0'+(i+1)+'　'+title+'<span>'+(account.records[i]?'確保済':'未攻略')+' ›</span></button>').join('')+'</section></div>');
-    zoomMap();
-    $('info').querySelector('.atlas h3').textContent+='　制圧率 '+Math.round(cleared()/7*100)+'%';
-    document.querySelectorAll('[data-site],[data-region]').forEach(b=>b.onclick=briefing(Number(b.dataset.site??b.dataset.region)));
-  }
+  const map=createAtlas(facility,visit);
   function career(){
     const top=highest(),active=rank();
     const cards=ranks.map((name,i)=>{
