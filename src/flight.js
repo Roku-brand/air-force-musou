@@ -1,5 +1,6 @@
+import {debrief,bindReport} from './report.js';
 import {clock} from './progression.js';
-import {paintFuel,fuel,maintenance,beginBattle,closeBattle} from './base.js';
+import {paintFuel,fuel,maintenance,fastRepair,beginBattle,closeBattle} from './base.js';
 import {chooseOption} from './landscapeUI.js';
 import {gameX,gameY,gameRect} from './viewport.ts';
 import './orientation.js';
@@ -41,12 +42,21 @@ function mix(){
     baseNoise.jet.gain.setTargetAtTime(.22*gain,audio.currentTime,.12);
   }
 }
-function clearance(){
+function transmit(text,urgent=false){
+  if(!urgent&&game.time<(game.radioAt??0))return;
+  game.radioAt=game.time+5;
+  $('transmission')?.remove();
+  const el=document.createElement('div');el.id='transmission';
+  el.textContent='◉　'+text;document.body.append(el);
+  setTimeout(()=>el.remove(),3100);
+  radio();
+
   if(muted||!config.volume||!config.radioVol)return;
   const synth=window.speechSynthesis;
   const voice=synth?.getVoices().find(v=>v.localService&&v.lang.startsWith('ja'));
   if(!voice)return;
-  const msg=new SpeechSynthesisUtterance(game.deck==='parked'?'発艦を許可する':'作戦開始');
+  if(urgent)synth.cancel();
+  const msg=new SpeechSynthesisUtterance(text);
   msg.voice=voice;msg.lang='ja-JP';msg.volume=config.volume*config.radioVol/12500;msg.rate=1.12;
   synth.speak(msg);
 }
@@ -197,6 +207,10 @@ missions.forEach(([title],i)=>{
 function transition(next){
   resetInput();
   mode=next;
+  if(next!=='play'){
+    $('transmission')?.remove();
+    window.speechSynthesis?.cancel();
+  }
   if(next!=='play'&&next!=='outro')$('mission-banner')?.remove();
   $('flight-notice')?.remove();
   if(next!=='result')panel.classList.remove('debrief','promoted');
@@ -254,7 +268,7 @@ function start(i,command=false,demo=null){
   if(!demo){
     const f=fuel(),repair=maintenance(chosen.id);
     if(repair.wait)return flightNotice('定期整備中　残り '+clock(repair.wait)+'　他の機体を選択してください');
-    if(!f.free&&!f.value)return flightNotice('燃料不足　次の回復まで '+clock(f.wait));
+    if(i===southern.level&&!f.free&&!f.value)return flightNotice('燃料不足　次の回復まで '+clock(f.wait));
   }
   unlock();
   const live=i===southern.level;
@@ -297,16 +311,17 @@ function start(i,command=false,demo=null){
   lag=0;budget.reset();outro=0;setQuality(1);
   transition('play');
   updateDeck();
-  sound('launch');radio();clearance();
+  sound('launch');
+  if(!demo)transmit(live?'こちら858航空隊、南部海岸に到達。':game.deck==='parked'?'発艦を許可する。':'作戦開始。',true);
   setTimeout(()=>flight.classList.remove('departing'),750);
   if(game.target)sound('lock');
 }
 function returnToStaff(){
-  closeBattle();
+  closeBattle(game);
   game=null;setQuality(1);pages.visit('staff');
 }
 function home(confirmed=false){
-  closeBattle();
+  closeBattle(game);
   uiCue(confirmed===true?'confirm':'back');
   shoppingDraft=null;
   transition('menu');game=null;changeTime=performance.now();welcome();showAircraft();
@@ -413,10 +428,21 @@ function showPerformance(plane){
     return '<label>'+label+'<meter min="0" max="'+limit+'" value="'+value+'"></meter><b>'+value+'</b></label>';
   }).join('');
 }
+$('fast-repair').onclick=()=>{
+  const plane=aircraft[candidate];
+  if(fastRepair(plane.id,true)){uiCue('tool');updateService(plane);updateLoadout()}
+};
 function updateService(plane){
   const state=maintenance(plane.id);
   const title=state.wait?'整備中 '+clock(state.wait):owned(plane.id)?'保有機　整備まで '+(5-state.uses)+'戦':'練習専用';
-  if($('air-title').textContent!==title)$('air-title').textContent=title;
+  const key=plane.id+title;
+  if($('air-title').dataset.state!==key){
+    $('air-title').dataset.state=key;
+    $('air-title').textContent=title;
+    if(owned(plane.id))$('air-title').insertAdjacentHTML('beforeend','<span class="usage">'+Array.from({length:5},(_,i)=>'<i class="'+(!state.wait&&i<5-state.uses?'ready':'')+'"></i>').join('')+'</span>');
+  }
+  $('fast-repair').hidden=!state.wait;
+  $('fast-repair').disabled=!fastRepair(plane.id);
 }
 function browse(i){
   candidate=(i+aircraft.length)%aircraft.length;
@@ -633,28 +659,32 @@ $('return-flight').onclick=pause;
 function toggleAudio(){
   muted=!muted;unlock();
   engine.muted=muted;
-  if(muted)combat?.stop();
+  if(muted){combat?.stop();window.speechSynthesis?.cancel()}
   $('base-audio').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').querySelector('use').setAttribute('href',muted?'#mute':'#audio');
   $('sound').setAttribute('aria-pressed',String(!muted));
   if(mode==='paused')$('actions').children[2].textContent='音声を'+(muted?'オン':'オフ');
   sound('confirm');
 }
-function debrief(g){
-  const s=g.summary;
-  const score=(title,n)=>'<div><small>'+title+'</small><b>'+n+'</b></div>';
-  const rate=sum=>sum[0]+sum[1];
-  const accuracy=rate(g.rounds)?Math.min(100,Math.round(rate(g.hits)*100/rate(g.rounds)))+'%':'—';
-  return '<div class="report-top"><div class="rating"><small>作戦評価</small><b>'+s.rating+'</b></div><div><strong>'+missionAt(g.level)[0]+'</strong><p>'+g.plane.name+'　／　'+g.time.toFixed(1)+' 秒　／　命中率 '+accuracy+'</p></div></div>'+
-    '<div class="report-stats">'+score('自機撃破',g.kills)+score('味方撃破',g.assists)+score('ミサイル迎撃',g.intercepts)+score('最大連撃',g.best)+'</div>'+
-    '<div class="report-pay"><b>報酬　+'+s.pay+(s.bonus?'　<small>初回報酬含む</small>':'')+'</b><strong>評価　+'+s.xp+'</strong></div>'+
-    '<div class="report-progress">'+s.rank+'<progress max="'+s.span+'" value="'+s.value+'"></progress>'+(s.next?s.next+'まで '+(s.span-s.value):'最高階級')+'</div>'+
-    (g.commission||'')+(g.serviced?'<div class="repair-result">定期整備　'+g.serviced+'件　／　15分後に復帰</div>':'');
+let replayAt=0;
+function reportView(now){
+  const screen=$('return-view');
+  if(!screen||!screen.offsetWidth||now<replayAt||!game?.orbit)return;
+  replayAt=now+65;
+  game.orbit.yaw-=.009;
+  scene(game,camera(game));
+  const c=screen.getContext('2d');
+  c.clearRect(0,0,400,240);
+  for(const id of ['horizon','world','sky']){
+    const source=$(id),w=Math.min(source.width,source.height*5/3),h=w*.6;
+    c.drawImage(source,(source.width-w)/2,(source.height-h)/2,w,h,0,0,400,240);
+  }
 }
 function report(){
   transition('result');
   const win=game.result==='win',next=win&&game.level!==southern.level&&selected<missions.length-1;
   if(game.trial){show('TEST FLIGHT','試験終了','戦績・資金への影響はありません',[['戻る',endTrial]]);return}
+  if(win)game.orbit={yaw:game.player.yaw-.86,pitch:-.33,distance:36*game.plane.size};
   const payment=game.payment;
   panel.classList.add('debrief');
   try{localStorage.removeItem('sky.read')}catch{}
@@ -663,6 +693,7 @@ function report(){
   show(win?'MISSION COMPLETE':'MISSION FAILED',win?(game.level===southern.level?'南部海岸を確保':selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
     debrief(game),
     [...(next?[['次の練習へ',()=>start(selected+1)]]:[]),game.level===southern.level?['参謀本部へ',returnToStaff]:['再出撃',()=>start(selected,game?.command)],['ホームへ',home]]);
+  bindReport(uiCue);
 }
 $('go').onclick=()=>start(selected);
 $('sound').onclick=toggleAudio;
@@ -792,6 +823,7 @@ function animate(now){
   const dt=clamp((now-before)*.001,0,.1);
   before=now;
   if(!menu.hidden)showcase(now);
+  else if(mode==='result')reportView(now);
   else if(mode==='hangar')turntable(now);
   else if(mode==='inspect'){
     scene(game,camera(game));
@@ -807,9 +839,17 @@ function animate(now){
         const deckBefore=game.deck;
         game.waypoint=game.route[0];
         if(game.waypoint&&game.allies.some(o=>o.hp&&o.type==='jet'&&Math.hypot(o.x-game.waypoint.x,o.z-game.waypoint.z)<480))game.route.shift();
-        const cleared=game.objectivesMet;
+        const cleared=game.objectivesMet,kills=game.aircraftKills;
         game.step(1/120,game.command?autoPilot(game):tick);
-        if(!cleared&&game.objectivesMet&&!game.result)missionBanner(false);
+        if(!cleared&&game.objectivesMet&&!game.result){
+          missionBanner(false);transmit('目標達成。全機、帰投せよ。',true);
+        }else if(game.aircraftKills>kills)transmit('敵機撃墜を確認。');
+        else if(game.limited&&!game.supportCalled&&game.time>6&&game.allies.some(o=>o.type==='ship'&&o.hp)){
+          game.supportCalled=true;transmit('第四区艦隊より、航空支援を要請！');
+        }
+        if(game.lockedBy.length&&!game.coverCalled&&game.allies.some(o=>o.hp&&o.type==='jet'&&!o.retreat)){
+          game.coverCalled=true;transmit('僚機より、後方を援護する。');
+        }
         if(deckBefore!=='landed'&&game.deck==='landed')sound('touchdown');
         pointers.consume();deckTap=false;
         lag-=1/120;

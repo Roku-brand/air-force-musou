@@ -10,7 +10,7 @@ export function advanceFlight(motion:FlightState,dt:number,input:PilotInput){
     const stick=(v:number)=>Math.sign(v)*clamp((abs(v)-dead)/(1-dead),0,1)**(2.19-gain);
     const fine=input.thrust<0;
     motion.precision=fine;
-    const bank=stick(input.x),turnScale=fine?.56:1;
+    const bank=stick(input.x),turnScale=(fine?.56:1)*(1-.17*clamp(1-p.hp/plane.hp,0,1));
     const response=2.1+gain*2.2;
     p.roll=approach(dt,p.roll,bank*.81,4.1);
     motion.turn=approach(dt,motion.turn,turnScale*(bank*plane.turn+input.fine*.19),bank?response:9);

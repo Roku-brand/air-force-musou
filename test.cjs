@@ -680,9 +680,17 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.ok(base.equip(retry,undefined,true));
   assert.equal(retry.player.ammo,2);
   assert.equal(base.loadout('falcon').ammo,0);
+  assert.ok(base.beginBattle(practice));
+  assert.equal(base.fuel().value,5);
+  assert.ok(base.beginBattle(retry));
+  assert.equal(base.fuel().value,4);
+  retry.player.ammo=1;
   retry.result='win';
   assert.match(base.reward(retry),/初回/);
   assert.equal(base.firstBonus(7),0);
+  assert.equal(base.loadout('falcon').ammo,1);
+  assert.equal(base.fuel().value,5);
+  assert.ok(retry.newMedals.includes('南部海岸防衛章'));
   console.log('Shared stock, purchase requirement, training and limited ammunition passed');
 }
 {
@@ -870,4 +878,30 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(servicing(a.forces,11,interval+5000).length,0);
   assert.equal(serviceStatus(a,'falcon',interval+5000).wait,0);
   console.log('Fuel, progressive grades and service rotation passed');
+}
+{
+  const {expedite,repairPrice,finishDuty,interval}=require('./src/progression.js');
+  const a={cash:repairPrice-1,maintenance:{falcon:{uses:4}},forces:{},duty:{id:'falcon',dispatched:{11:1}}};
+  const battle={player:{hp:0},allies:[{unitId:11,losses:1}]};
+  assert.equal(finishDuty(a,1000,battle),2);
+  const item=a.maintenance.falcon;
+  assert.equal(item.until,1000+interval+300000);
+  assert.equal(a.forces.service[11][0].until,301000);
+  assert.ok(!expedite(a,[item],1001));
+  a.cash++;
+  assert.ok(expedite(a,[item],1001));
+  assert.equal(item.until,0);assert.equal(a.cash,0);
+  assert.ok(!expedite(a,[item],1002));
+  const {strengthReport}=require('./src/report.js');
+  const {reserveFlight,coordinate}=require('./src/battle.ts');
+  const jet={x:0,y:170,z:0,hp:1,maxHp:5,type:'jet',ally:true,losses:1};
+  const g={allies:[jet],player:{hp:1},objectives:[],shots:[],time:50,carrier:{hp:1,x:0,z:0},wingOrders:{},lockedBy:[{x:10,y:160,z:0}]};
+  assert.equal(coordinate(g,jet,null,900),g.lockedBy[0]);
+  assert.ok(reserveFlight(g,jet,0,.01));
+  assert.equal(jet.hp,0);
+  assert.equal(strengthReport(g)[0].back,1);
+  assert.equal(strengthReport(g)[0].lost,1);
+  jet.hp=5;jet.retreat=0;jet.endurance=0;g.objectives=[jet];
+  assert.ok(!reserveFlight(g,jet,0,.01));
+  console.log('Emergency repairs, wing cover, withdrawal and replacement accounting passed');
 }

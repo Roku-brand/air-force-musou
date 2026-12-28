@@ -387,3 +387,25 @@
 .repair-result{color:#ffcb75;font-weight:bold}
 @keyframes reveal{from{opacity:0;filter:brightness(2.5);clip-path:inset(0 43%)}to{opacity:1;clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){#panel.debrief,#mission-banner,#flight-notice{animation:none}}
+#panel.debrief[open]{display:flex;flex-direction:column;max-height:calc(96vh - var(--top) - var(--bottom-safe))}
+#panel.debrief .kicker{position:absolute;right:18px}
+#panel.debrief #info{min-height:0;overflow:auto}
+#report-tabs,.weapon-results,.report-overview{display:flex;gap:.65em;align-items:center}
+#report-tabs button{flex:1;min-height:34px;padding:4px;border:none;border-radius:2px;border-bottom:2px solid transparent;background:#ffffff0e;color:#bed2e5;font-size:1.1em}
+#report-tabs button[aria-pressed=true]{color:#ffda80;background:#e89b2121;border-color:#ffc050}
+.report-page[hidden],#station #hangar #fast-repair[hidden]{display:none!important}
+.report-page{padding-top:.55em}
+.report-overview>div{flex:1}
+.report-overview .report-top{border:none;padding:0;margin:0}
+#panel #return-view{position:static;display:block;width:25%;height:auto;aspect-ratio:5/3;border-radius:5px;pointer-events:none}
+.losses{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.losses :is(td,th){padding:.52em;border-bottom:1px solid #ffffff24}
+.losses :is(td,th):first-child{text-align:left}
+.losses th,.weapon-results b{color:#95daff}
+.weapon-results span{flex:1;text-align:center;padding:.8em 0}
+.citations{color:#ffdd89;padding:.35em;font-weight:bold}
+#air-title .usage{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}
+.usage i{width:10px;height:7px;background:#8294a899;transform:skew(-14deg)}
+.usage i.ready{background:#119a86}
+#station #hangar #fast-repair:not([hidden]){display:inline-block;font-size:12px;background:#ffc25a;color:#192c40;border:none;padding:5px 10px;min-height:32px}
+#transmission{position:fixed;z-index:6;bottom:calc(8% + var(--bottom-safe));left:50%;transform:translateX(-50%);max-width:52%;pointer-events:none;color:white;font-size:clamp(11px,2.8vh,16px);background:#091e34c7;border-left:3px solid #86ddff;padding:.48em 1em}

@@ -1,3 +1,4 @@
+import {coordinate,reserveFlight} from './battle.ts';
 import {assignedTarget,recordTrack} from './wing.ts';
 import {station,mounted,rackSize,chasePoint} from './ordnance.ts';
 import {gunSolution,intercept,navalActions} from './naval.ts';
@@ -57,6 +58,7 @@ export class Sortie {
   aircraftKills=0;
   shipKills=0;
   wingOrders?:{mission:string;shape:string;stance:string;reinforce:string};
+  strain=0;command=false;
   wingStrength=0;wingReserve?:number;replacing=false;
   track:[number,...number[][]][]=[];nextSample=0;
   airOrder='自由交戦';
@@ -263,6 +265,8 @@ export class Sortie {
     e.hit=.23;
     this.burst(pos,e.hp?6:26,e.hp?7:23,'#ffae39');
     if(e.hp){if(byPlayer)this.sound('hit');return}
+    e.losses=(e.losses??0)+1;
+    if(e.type==='ship')e.sunkAt=this.time;
     this.wrecks.push({...e,age:0,smoke:0});
     if(!byPlayer){
       this.sound('distantHit',1,e);
@@ -332,6 +336,12 @@ export class Sortie {
     this.sound('cannon');
   }
   launch(from:Vec,target:Target|null,kind:'fox'|'gun'|'sam'|'airMissile',ally=false){
+    if('type' in from&&from.type==='jet'){
+      const jet=from as Unit,store=kind==='gun'?'bullets':'missiles';
+      const stock=jet[store]??(kind==='gun'?160:8);
+      if(stock<=0)return;
+      jet[store]=stock-1;
+    }
     const player=kind==='fox',p=this.player;
     const slot=this.rounds[1]%rackSize(this.capacity);
     if(player){this.rounds[1]++;this.railReady[slot]=this.time+.76}
@@ -367,7 +377,7 @@ export class Sortie {
     if(dist>2100&&!away)heading=chase;
     if(dist<340)heading=chase+PI;
     const rate=away?1:flank?.8:.72;
-    const requested=clamp(wrap(heading-e.yaw)*2.8,-rate,rate);
+    const requested=clamp(wrap(heading-e.yaw)*2.8,-rate,rate)*(e.hp/e.maxHp<.5?.82:1);
     e.turnRate=approach(dt,e.turnRate??0,requested,3.55);
     e.bank=approach(dt,e.bank||0,clamp(e.turnRate*1.08,-.9,.9),4.1);
     e.yaw+=e.turnRate*dt;
@@ -392,7 +402,7 @@ export class Sortie {
     const signature=target===p?this.plane.signature||1:1;
     const onAxis=Number.isFinite(dist)&&dist<1470*signature&&
       dot(norm(sub(target,e)),forward(e.yaw,e.pitch))>.88&&this.visible(e,target);
-    const tracking=onAxis&&dist>600&&e.cd<1.55&&
+    const tracking=e.missiles!==0&&onAxis&&dist>600&&e.cd<1.55&&
       !(target===p&&this.flareActive>0)&&this.time>=(this.missileReady.get(target)??0);
     if(e.tracked!==target)e.tracking=0;
     e.tracked=tracking?target:undefined;
@@ -411,7 +421,7 @@ export class Sortie {
       e.rounds=0;
       return;
     }
-    if(e.gunWait>0)return;
+    if(e.gunWait>0||e.bullets===0)return;
     if(!e.rounds||e.gunTarget!==target){
       if(this.time<(this.gunReady.get(target)??0))return;
       this.gunReady.set(target,this.time+3.5);
@@ -438,6 +448,7 @@ export class Sortie {
       e.hit-=dt;
       e.cd-=dt*(e.ally?this.wingSkill:this.difficulty);
       if(e.launchTime!==undefined){launchWing(e,dt);continue}
+      if(e.type==='jet'&&this.wingOrders&&reserveFlight(this,e,i,dt))continue;
       const ship=e.type==='ship';
       const opponents=e.ally?this.entities:this.allies;
       const coastal=e.site==='battery';
@@ -453,6 +464,10 @@ export class Sortie {
       if(e.ally&&e.type==='jet'&&this.wingOrders&&this.airOrder==='自由交戦'){
         target=assignedTarget(this,e,target,dist);
         dist=target&&'hp' in target?len(sub(target,e)):Infinity;
+      }
+      if(e.type==='jet'){
+        const assigned=coordinate(this,e,target,dist);
+        if(assigned!==target){target=assigned;dist=target?.hp?len(sub(target,e)):Infinity}
       }
       if(this.level===southern.level&&e.ally&&e.type==='jet'&&(!target||((e.slot??0)%3===0&&dist>700))){
         const vessel=this.objectives.find(o=>o.hp);
@@ -498,7 +513,7 @@ export class Sortie {
         }
         this.maneuver(e,i,target,dist,dt);
         if('type' in target&&target.type!=='jet'){
-          if(e.cd<=0&&dist<1250&&dist>300&&this.time>=(this.missileReady.get(target)??0)
+          if(e.missiles!==0&&e.cd<=0&&dist<1250&&dist>300&&this.time>=(this.missileReady.get(target)??0)
             &&dot(norm(sub(target,e)),forward(e.yaw,e.pitch))>.76&&this.visible(e,target)){
             this.launch(e,target,'airMissile',true);
             this.sound('launch',1,e);
@@ -793,6 +808,8 @@ export class Sortie {
     const dir=(this.carrier&&deckFlight(this,dt,input))||advanceFlight(this,dt,input);
     if(this.deck==='parked')return;
     this.time+=dt;
+    const load=p.speed*hypot(this.turn*cos(p.pitch),this.pitchRate)/9.81;
+    this.strain=approach(dt,this.strain,clamp((load-5)/8,0,1),load>5?1.3:2.1);
     recordTrack(this);
     if(!this.deck)tryLanding(this);
     this.warning=max(0,this.warning-dt);

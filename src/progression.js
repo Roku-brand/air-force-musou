@@ -49,28 +49,41 @@ export function startDuty(a,g){
   a.duty={id:g.plane.id,dispatched};
 }
 // Count each launch once, including an abandoned operation on the next load.
-export function finishDuty(a,now=Date.now()){
+export function finishDuty(a,now=Date.now(),battle){
   if(!a.duty)return 0;
   const {id,dispatched}=a.duty;
   delete a.duty;
   let serviced=0;
-  function fly(item){
-    if(++item.uses>=5){
-      item.uses=0;item.until=now+interval;serviced++;
+  function fly(item,lost=false){
+    const overhaul=++item.uses>=5;
+    if(overhaul)item.uses=0;
+    if(overhaul||lost){
+      item.until=now+(overhaul?interval:0)+(lost?300000:0);
+      serviced++;
     }
   }
-  fly((a.maintenance??={})[id]??={uses:0});
+  fly((a.maintenance??={})[id]??={uses:0},battle?.player.hp===0);
   const pools=a.forces.service??={};
   for(const [unit,n] of Object.entries(dispatched)){
+    let losses=battle?.allies.filter(e=>e.unitId===+unit&&e.losses).length??0;
     const pool=pools[unit]??=[];
     for(let i=0,left=n;left>0;i++){
       const item=pool[i]??={uses:0};
       if(item.until>now)continue;
-      fly(item);left--;
+      fly(item,losses-- > 0);left--;
     }
   }
   return serviced;
 }
 export function servicing(f,id,now=Date.now()){
   return (f.service?.[id]??[]).filter(o=>o.until>now);
+}
+export const repairPrice=100000000;
+export function expedite(a,items,now=Date.now()){
+  const due=items.filter(o=>o?.until>now);
+  const cost=due.length*repairPrice;
+  if(!cost||a.cash<cost)return false;
+  a.cash-=cost;
+  for(const o of due)o.until=0;
+  return true;
 }

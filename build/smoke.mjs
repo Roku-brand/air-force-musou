@@ -273,7 +273,7 @@ try{
     await page.goto(server.resolvedUrls.local[0]);
   }
   await checkControls();
-  assert.equal(await page.locator('#fuel .filled').count(),3);
+  assert.equal(await page.locator('#fuel .filled').count(),5);
   await page.click('#settings');
   await page.getByRole('button',{name:'チート解放'}).click();
   await page.check('#cheat');

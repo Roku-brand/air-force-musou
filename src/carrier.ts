@@ -93,7 +93,7 @@ export function deckFlight(g:Sortie,dt:number,input:PilotInput){
 
 // A deck cycles aircraft indefinitely, up to the number of active slots.
 export function launchInterval(g:Sortie,carrier:Unit){
-  const count=(list:Unit[])=>list.filter(j=>j.type==='jet'&&j.hp>0).length;
+  const count=(list:Unit[])=>list.filter(j=>j.type==='jet'&&j.hp>0&&!j.retreat).length;
   const pressure=count(g.entities)-count(g.allies);
   const vulnerable=g.player.hp/g.plane.hp<=.4;
   const delay=(g.level>=5?9:12)+clamp(pressure-1,-2,3)*1.5+(vulnerable?5:0);
@@ -122,7 +122,7 @@ export function manageCarrier(g:Sortie,carrier:Unit){
   const dir=carrier.ally?1:-1;
   // While the player is being serviced, launch from the forward catapult.
   const offset=carrier.ally&&g.deck==='landed'?55:-75;
-  Object.assign(due,{hp:due.maxHp,x:carrier.x-dir*6,y:25,z:carrier.z+dir*offset,
+  Object.assign(due,{retreat:0,missiles:8,bullets:160,endurance:210,hp:due.maxHp,x:carrier.x-dir*6,y:25,z:carrier.z+dir*offset,
     yaw:carrier.ally?0:PI,pitch:0,bank:0,speed:46,turnRate:0,breakUntil:0,hit:0,tracking:0,
     tracked:undefined,gunTarget:undefined,escapeYaw:undefined,rounds:0,velocity:vec(),cd:6,gunWait:5,launchTime:0,damagedAt:undefined});
   g.missileReady.delete(due);

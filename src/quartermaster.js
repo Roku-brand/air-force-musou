@@ -101,7 +101,7 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial,
     facility('参謀本部','<section id="patrol"><div class="dispatch-art"><small>作戦指令　01　／　'+(record?record.wins+'回達成　最短 '+record.best+'秒':'緊急出撃')+'</small>'+
       '<h2>'+southern.title+'</h2><p>南部海岸にて領海侵犯発生。第四区艦隊、858航空隊に出撃を要請する。</p><strong>'+southern.objective+'</strong></div>'+
       '<div class="dispatch-prep"><div>'+units+'</div><button id="patrol-fit"><b>'+p.name+'</b>　'+load+'　›</button>'+
-      '<button id="patrol-go" class="primary" '+(!owned||!armed||service.wait?'disabled':'')+'>'+(service.wait?'整備中':owned&&armed?'本番出撃　›':'出撃準備が必要です')+'</button><small>'+(service.wait?'整備完了後に再出撃できます。':'定期整備まで '+(5-service.uses)+'戦　／　出撃時に搭載弾薬を消費')+'</small></div></section>'+
+      '<button id="patrol-go" class="primary" '+(!owned||!armed||service.wait?'disabled':'')+'>'+(service.wait?'整備中':owned&&armed?'本番出撃　›':'出撃準備が必要です')+'</button><small>'+(service.wait?'整備完了後に再出撃できます。':'定期整備まで '+(5-service.uses)+'戦　／　帰還時に残弾を保持')+'</small></div></section>'+
       '<div id="muster"><h3>全軍の出撃体制</h3>'+panels+'</div>');
     $('patrol-fit').onclick=()=>visit('hangar');
     $('patrol-go').onclick=()=>{if(!$('patrol-go').disabled)start(southern.level)};

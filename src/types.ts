@@ -14,6 +14,8 @@ export interface Unit extends Vec {
   screen?:boolean;commandShip?:boolean;nextStrike?:number;helm?:number;origin?:Vec;course?:number;lane?:number;heading?:number;cruise?:number;
   scan?:number;dodge?:number;gunReady?:number;defending?:Shot;
   moored?:boolean;damagedAt?:number;nextLaunch?:number;lastLaunch?:number;launchTime?:number;
+  lead?:Unit;endurance?:number;missiles?:number;bullets?:number;retreat?:number;
+  withdrawn?:number;losses?:number;sunkAt?:number;
   gunWait?:number;rounds?:number;gunTarget?:Target;tracked?:Target;turnRate?:number;
 }
 export type Target=Vec & {hp?:number; yaw?:number; pitch?:number; speed?:number};

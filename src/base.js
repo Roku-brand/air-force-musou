@@ -1,4 +1,4 @@
-import {progress,thresholds,migrateGrade,clock,fuelStatus,consume,serviceStatus,startDuty,finishDuty} from './progression.js';
+import {progress,thresholds,migrateGrade,clock,fuelStatus,consume,serviceStatus,startDuty,finishDuty,expedite,repairPrice} from './progression.js';
 import {arms,insignia} from './personnel.js';
 import {gameX} from './viewport.ts';
 import {completeExercise} from './strength.js';
@@ -39,12 +39,19 @@ finishDuty(account);
 export function maintenance(id){return serviceStatus(account,id)}
 export function fuel(){return fuelStatus(account)}
 export function beginBattle(g){
+  if(!g.limited)return true;
   if(!consume(account))return false;
   startDuty(account,g);refresh();return true;
 }
-export function closeBattle(){
+export function fastRepair(id,pay=false){
+  const item=account.maintenance?.[id];
+  if(!pay)return account.cash>=repairPrice;
+  if(!expedite(account,[item]))return false;
+  refresh();return true;
+}
+export function closeBattle(g){
   if(!account.duty)return;
-  const count=finishDuty(account);
+  const count=finishDuty(account,Date.now(),g);
   refresh();return count;
 }
 export function paintFuel(){
@@ -128,6 +135,8 @@ export function refresh(){
     badge.innerHTML=arms(account.branch);badge.title={air:'空軍',sea:'海軍',land:'陸軍'}[account.branch];
   }
   const bar=progress(account);
+  const count=medals().filter(([,n,max])=>n>=max).length;
+  $('career').dataset.medals=count||'';
   $('progress').max=bar.span;$('progress').value=bar.value;
   paintFuel();
   $('money').textContent=funds();
@@ -149,11 +158,21 @@ export function equip(g,override,live=false){
   deploy(g,account,rank(),live);
   return !live||issue(g);
 }
+const cleared=()=>missions.filter((_,i)=>account.records[i]).length;
+function medals(){
+  return [['初帰還',stats.returns,1],['エース',stats.jets,5],['海上撃破章',stats.ships,3],['全域制覇',cleared(),7],['南部海岸防衛章',account.records[southern.level]?.wins??0,1],['連撃章',stats.combo??0,5]];
+}
 export function reward(g){
   const win=g.result==='win',old=highest();
-  const xp=win?150+g.kills*15+g.intercepts*5+(g.carrier?50:0):0;
-  const bonus=win?firstBonus(g.level):0;
+  const scale=g.limited?1:.4;
+  const xp=win?Math.round((150+g.kills*15+g.intercepts*5+(g.carrier?50:0))*scale):0;
+  const bonus=win?Math.round(firstBonus(g.level)*scale):0;
   const pay=Math.round(xp*20*[.75,1,1.5][config.difficulty])*fundingScale+bonus;
+  const awards=medals().map(([,n,goal])=>n>=goal);
+  if(win&&g.limited){
+    const m=kit(g.plane.id);
+    m.loaded=g.player.ammo;m.bullets=g.gunAmmo;
+  }
   stats.flights++;stats.returns+=Number(win);
   stats.jets+=g.aircraftKills;stats.ships+=g.shipKills;
   account.xp+=xp;
@@ -162,7 +181,9 @@ export function reward(g){
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
   archive(account,g,old,highest(),ranks);
   completeExercise(account,g);
-  g.serviced=closeBattle()||0;
+  g.serviced=closeBattle(g)||0;
+  g.newMedals=medals().filter(([,n,goal],i)=>!awards[i]&&n>=goal).map(([title])=>title);
+  if(highest()>old)account.fuel={value:5,at:0};
   g.summary={xp,pay:yen(pay),bonus:bonus>0,rank:ranks[highest()],next:ranks[highest()+1],...progress(account)};
   g.summary.rating=win?(g.player.hp>=g.plane.hp*.9?'S':g.player.hp>=g.plane.hp*.6?'A':g.player.hp>=g.plane.hp*.3?'B':'C'):'—';
   if(highest()>old){
@@ -183,7 +204,6 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
   const record=i=>account.records[i]?.wins?account.records[i].wins+'勝　最短 '+account.records[i].best+'秒':'未攻略';
   const line=(name,value)=>'<div class="row"><span>'+name+'</span><b>'+value+'</b></div>';
   const photo=i=>$('art').children[i].src;
-  const cleared=()=>missions.filter((_,i)=>account.records[i]).length;
   const briefing=i=>()=>visit('briefing',i);
   const headline=(i,text)=>'<div class="intel-cover" style="background-image:linear-gradient(0deg,#041827ed,transparent),url('+photo(i)+')"><small>OPERATION　0'+(i+1)+'</small><strong>'+missions[i][0]+'</strong><span>'+text+'</span></div>';
   function fields(rows,target=$('info')){
@@ -217,7 +237,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
   const services=baseServices({account,ranks,rank:highest,refresh,facility,visit,trial,plane,start,staffLoadout});
   function settings(){preferences(config,fields,refresh,apply,facility,sensitivityControl,services.cheats,()=>visit('help'))}
   function records(){
-    const awards=[['初帰還',stats.returns,1],['エース',stats.jets,5],['海上撃破章',stats.ships,3],['全域制覇',cleared(),7]];
+    const awards=medals();
     facility('戦績','<div class="metrics">'+[['出撃完了',stats.flights+' 回'],['生還率',stats.flights?Math.round(stats.returns/stats.flights*100)+'%':'—'],['撃墜',stats.jets+' 機'],['撃沈',stats.ships+' 隻']].map(([label,value])=>'<div>'+label+'<strong>'+value+'</strong></div>').join('')+'</div>'+
       '<div class="columns"><section><h3>作戦別の戦績</h3>'+missions.map(([title],j)=>'<button class="route-link" data-record="'+j+'">'+title+'<span>'+record(j)+' ›</span></button>').join('')+'</section>'+
       '<section><h3>勲章</h3>'+awards.map(([title,n,max])=>'<div class="award '+(n>=max?'earned':'')+'"><i>★</i><span>'+title+'<progress max="'+max+'" value="'+Math.min(n,max)+'"></progress></span><b>'+(n>=max?'獲得済み':n+' / '+max)+'</b></div>').join('')+'</section></div>');
@@ -252,7 +272,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
           insignia(i)+'<b>'+name+'</b><small>'+(i===active?'現階級':i===top?'最高階級':i>top?thresholds[i].toLocaleString()+' 評価':'到達済み')+'</small></button>';
       }).join('')+'</div></div>').join('');
     facility('階級表','<div class="rank-board"><div class="promotion-line"><b>最高階級　'+ranks[top]+'</b><progress max="'+bar.span+'" value="'+bar.value+'" ></progress><span>'+
-      (top===18?'全階級に到達':ranks[top+1]+'まで '+(bar.span-bar.value)+' 評価')+'</span><small>累計 '+account.xp.toLocaleString()+'</small></div>'+
+      (top===18?'全階級に到達':ranks[top+1]+'まで '+(bar.span-bar.value)+' 評価')+'</span><small>★ '+($('career').dataset.medals||0)+'　累計 '+account.xp.toLocaleString()+'</small></div>'+
       '<div class="career-track"><button id="prev-grade" aria-label="前の階級">‹</button><div class="grade-list">'+cards+'</div><button id="next-grade" aria-label="次の階級">›</button></div>'+
       '<div id="grade-preview"></div></div>');
     const road=document.querySelector('.grade-list');

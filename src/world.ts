@@ -293,7 +293,8 @@ function initWorld(el:HTMLCanvasElement){
     drawTerrain(g,light);
     g.units.forEach((e,i)=>{
       const {actor:obj,copy,proxy,range}=units[i];
-      obj.visible=!!e.hp;
+      const sinking=e.sunkAt===undefined?0:Math.min(1,(g.time-e.sunkAt)/12);
+      obj.visible=!!e.hp||(e.sunkAt!==undefined&&sinking<1);
       if(!obj.visible)return;
       if(proxy){
         const distance=Math.hypot(e.x-eye.x,e.y-eye.y,e.z-eye.z);
@@ -301,8 +302,9 @@ function initWorld(el:HTMLCanvasElement){
         proxy.visible=!copy.visible;
       }
       const ship=e.type==='ship';
-      obj.position.set(e.x,ship?0:e.y,e.z);
-      rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i),.012*cos(g.time+i)):axes(e.yaw,e.pitch||0,e.bank||0));
+      const flooding=ship?Math.max(0,1-e.hp/e.maxHp-.45):0;
+      obj.position.set(e.x,ship?-flooding*5-sinking*sinking*(e.primary?124:94):e.y,e.z);
+      rotate(obj,ship?axes(e.yaw,.004*sin(g.time+i)-sinking*.22,.012*cos(g.time+i)+(i%2?1:-1)*(flooding*.12+sinking*.85)):axes(e.yaw,e.pitch||0,e.bank||0));
     });
     drawMissiles(g,eye);
     illuminate(g,eye);

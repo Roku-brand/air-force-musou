@@ -1,4 +1,4 @@
-import {highestGrade,servicing,clock} from './progression.js';
+import {highestGrade,servicing,clock,expedite,repairPrice} from './progression.js';
 export {highestGrade};
 import {southern} from './sortie.ts';
 import {sites} from './sites.js';
@@ -381,6 +381,10 @@ export function deploy(g,a,grade,live=false){
     if(e.type==='sam')return useSlot(e,army[battery++%army.length]);
     return true;
   });
+  for(const side of [g.allies,g.entities]){
+    const flights=side.filter(o=>o.type==='jet');
+    flights.forEach((o,i)=>{if(i%2)o.lead=flights[i-1]});
+  }
   g.units=[...g.entities,...g.allies];
   g.ships=g.units.filter(e=>e.type==='ship');
 }
@@ -487,6 +491,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
       (id===1?'':'<button id="plan-open" class="'+(c.editable?'primary':'readonly')+'"><b>'+(c.direct.length?'編成指揮':'出撃体制')+'</b><span>'+(c.editable?(c.direct.length?stats:c.resource+'数　'+ '本番 '+sum(c.available)+c.suffix+'　／　稼働 '+sum(c.ready)+c.suffix):'閲覧のみ　'+reason)+'</span> ›</button>')+
       '<div class="unit-links">'+(parent?'<button data-unit="'+parent.id+'">‹　'+parent.name+'</button>':'')+
       (scheduled.length?'<span>定期整備 '+scheduled.length+c.suffix+'　残り '+clock(Math.min(...scheduled.map(v=>v.until))-Date.now())+'</span>':'')+
+      (scheduled.length&&c.editable?'<button id="expedite" '+(a.cash<repairPrice*scheduled.length?'disabled':'')+'>即時整備　'+scheduled.length+'億円</button>':'')+
       (offline>scheduled.length&&c.editable&&!c.direct.length?'<button id="restore-unit">整備を完了（無料）</button>':'')+
       '<button id="locate">'+site.name+'　基地を確認　›</button></div></div>');
     bind();
@@ -520,6 +525,9 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     if(opened>=0)expand(opened);
     $('locate').onclick=()=>{map.locate(id);visit('map')};
     if($('plan-open'))$('plan-open').onclick=()=>visit('planning',id);
+    if($('expedite'))$('expedite').onclick=()=>{
+      if(expedite(a,scheduled)){refresh();unit(id,opened);cue('tool')}
+    };
     if($('restore-unit'))$('restore-unit').onclick=()=>{delete a.forces.repairs[id];refresh();unit(id,opened);cue('tool')};
   }
   return {org,unit,service,appoint,planning:id=>planning({a,rank,facility,refresh,command,issueOrder,cue},id)};

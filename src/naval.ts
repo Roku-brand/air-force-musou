@@ -160,6 +160,11 @@ function navigate(g:Sortie,e:Unit,i:number,dt:number){
     let heading=aimAngle(e,vec(targetX,0,e.z+sign*280));
     const slot=station(g,e,dir);
     if(slot)heading=slot.heading;
+    else if(g.level===7&&e.hp>e.maxHp*.35){
+      const leader=g.ships.find(v=>v.ally===e.ally&&v.hp>v.maxHp*.35);
+      if(leader&&leader!==e&&Math.abs(leader.z-e.z)>430)
+        heading=aimAngle(e,vec(lane,0,leader.z-dir*270));
+    }
     const dodging=(e.dodge??0)>g.time;
     if(dodging)heading+=i%2?.51:-.51;
     const ahead=add(e,forward(e.yaw),180);
@@ -215,6 +220,7 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
   e.salvo=(e.salvo??(coastal?13+i%4*4:4+i%4*1.6))-dt;
   if(e.salvo>0)return;
   const n=e.volley??0;
+  if(n>=18)return;
   const opponents=e.ally?g.entities:g.allies;
   const base=e.ally?g.carrier:g.enemyCarrier;
   const guardBase=e.ally&&g.fleetOrder==='母艦護衛'&&base?.hp;
