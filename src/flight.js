@@ -444,10 +444,10 @@ function showcase(now){
     $('weather').style.setProperty('--light',light);
     sky.dataset.site=config.site;
     sky.dataset.time=time;
-    sky.style.setProperty('--light',light);
-    sky.style.setProperty('--sky','url(art/'+['deck','harbor-sky','workshop'][config.site]+(config.site===1?'.png)':'.jpg)'));
+    sky.style.setProperty('--light',config.site===3?light*.84:light);
+    sky.style.setProperty('--sky','url(art/'+['deck.jpg','harbor-sky.png','workshop.jpg','headquarters.png'][config.site]+')');
   }
-  const area=new DOMRect(menu.offsetLeft+menu.clientWidth*.08,menu.offsetTop+menu.clientHeight*.086,menu.clientWidth*.84,menu.clientHeight*.77);
+  const area=new DOMRect(menu.offsetLeft+menu.clientWidth*.08,menu.offsetTop+menu.clientHeight*(config.site===3?.106:.086),menu.clientWidth*.84,menu.clientHeight*.77);
   setQuality(config.quality===.65?.65:1);
   const moving=!matchMedia('(prefers-reduced-motion:reduce)').matches;
   const ease=moving?Math.min(1,(now-changeTime)/760):1;

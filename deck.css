@@ -84,3 +84,4 @@
 @media(prefers-reduced-motion:reduce){
  #menu #go:after,#weather:before,#weather:after{animation:none}
 }
+#horizon[data-site="3"]:has(~#menu.showcase:not([hidden])){background-position:center top}

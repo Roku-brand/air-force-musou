@@ -62,7 +62,7 @@ export function preferences(c,fields,save,apply,show,sensitivity,cheats,manual){
     }
     const button=(holder,title,fn)=>{const el=document.createElement('button');el.textContent=title;el.onclick=fn;holder.append(el)};
     if(i===0){
-      fields([['プレイヤー名','pilot'],['ホーム','site',['空母甲板','航空基地','格納庫']],['時間帯','time',['端末の時刻','朝','昼','夕方','夜']]],a);
+      fields([['プレイヤー名','pilot'],['ホーム','site',['空母甲板','航空基地','格納庫','司令部前']],['時間帯','time',['端末の時刻','朝','昼','夕方','夜']]],a);
       fields([['上部の安全余白','inset',[['自動',0],['最低 24 px',24],['最低 44 px',44],['最低 60 px',60]]],['振動','vibration',binary]],b);
       slider('全体音量','volume',0,100,b);
     }

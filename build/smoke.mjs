@@ -312,6 +312,11 @@ try{
   await page.click('#settings');
   assert.equal(await page.locator('.tabs button').count(),3);
   assert.equal(await page.locator('#base-home').count(),0);
+  await page.getByLabel('ホーム',{exact:true}).selectOption({label:'司令部前'});
+  await page.click('#page-back');
+  await page.waitForSelector('#horizon[data-site="3"]');
+  assert.match(await page.locator('#horizon').evaluate(el=>getComputedStyle(el).backgroundImage),/headquarters\.png/);
+  await page.click('#settings');
   await page.getByLabel('ホーム',{exact:true}).selectOption('1');
   await page.getByLabel('上部の安全余白').selectOption('44');
   assert.equal((await page.locator('#sky').boundingBox()).y,0);
