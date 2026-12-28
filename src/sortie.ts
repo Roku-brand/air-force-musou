@@ -42,6 +42,8 @@ export class Sortie {
   deck:DeckPhase=null;deckHeld=false;deckTime=0;
   enemyCarrier?:Unit;
   objectivesMet=false;
+  readonly sector:Vec;
+  private regrouping=new WeakSet<Unit>();
   get returnPoint(){return this.carrier??this.beacon}
   readonly beacon=vec(0,320,-600);
   decoration={};
@@ -193,6 +195,9 @@ export class Sortie {
     this.ships=this.units.filter(e=>e.type==='ship');
     this.objectives=this.entities.filter(e=>level>=5?e.required:!this.boss||e.primary||(level===4&&e.type==='sam'));
     if(level===4)for(const e of this.objectives)e.required=true;
+    // Fix the operation axis at launch. Moving fighters cannot drag it off the map.
+    const goal=this.objectives.reduce((v,o)=>add(v,o,1/this.objectives.length),vec(0,0,0));
+    this.sector=vec(goal.x*.5,280,goal.z*.5);
     this.target=this.acquire();
   }
   acquire(){
@@ -403,6 +408,12 @@ export class Sortie {
     this.lockedBy.length=0;
     for(const a of [this.carrier,this.enemyCarrier])if(a)manageCarrier(this,a);
     const p=this.player;
+    // Shift the combat area towards the pilot, but never follow an unlimited chase.
+    const dx=p.x-this.sector.x,dz=p.z-this.sector.z;
+    const bias=min(.65,1050/max(1,hypot(dx,dz)));
+    const center=vec(this.sector.x+dx*bias,280,this.sector.z+dz*bias);
+    const radius=this.level>=5?2050:1750;
+    const rangeFromCenter=(o:Vec)=>hypot(o.x-center.x,o.z-center.z);
     for(const [i,e] of this.units.entries()){
       if(!e.hp||e.type==='hq')continue;
       e.hit-=dt;
@@ -446,6 +457,18 @@ export class Sortie {
         target.y=280;
       }
       if(e.type==='jet'){
+        const directed=e.ally&&(this.waypoint||this.focus?.hp||
+          (this.airOrder==='母艦護衛'&&this.carrier)||(this.airOrder==='艦隊攻撃'&&'type' in target&&target.type==='ship'));
+        const range=rangeFromCenter(e);
+        if(directed||range<radius*.73)this.regrouping.delete(e);
+        else if(range>radius)this.regrouping.add(e);
+        if(!directed&&(this.regrouping.has(e)||rangeFromCenter(target)>radius+240)){
+          // Stagger re-entry points so returning flights do not stack up.
+          const rally=add(center,forward(i*2.4+this.time*.07),530+i%3*110);
+          this.maneuver(e,i,rally,Infinity,dt);
+          this.engage(e,i,target,dist,dt);
+          continue;
+        }
         this.maneuver(e,i,target,dist,dt);
         if('type' in target&&target.type!=='jet'){
           if(e.cd<=0&&dist<1250&&dist>300&&this.time>=(this.missileReady.get(target)??0)
@@ -766,6 +789,7 @@ export class Sortie {
     }else{
       if(!this.objectivesMet&&this.objectives.every(e=>!e.hp)){
         this.objectivesMet=true;
+        this.sound('objective');
         if(this.deck==='return'||this.deck==='final')this.deck=null;
       }
       if(this.objectivesMet&&(this.carrier?this.deck==='landed':

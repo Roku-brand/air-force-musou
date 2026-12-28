@@ -10,9 +10,10 @@
 #menu header #wallet{min-height:clamp(38px,9vh,56px);gap:7px;padding:4px 12px;max-width:31%}
 #menu #wallet svg{color:var(--accent);fill:#d89529;stroke-width:1.6;width:1.4em;flex:none}
 #menu #wallet #money{color:#fff;background:none;padding:0;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
-#menu header #career{display:grid;grid-template-columns:auto auto;justify-content:center;column-gap:.4em;background:linear-gradient(90deg,transparent,#10243bdd 18%,#10243bf0 50%,#10243bdd 82%,transparent);padding:3px 2vw}
+#menu header #career{display:grid;grid-template-columns:1fr auto 1fr;justify-content:center;column-gap:.4em;background:linear-gradient(90deg,transparent,#10243bdd 18%,#10243bf0 50%,#10243bdd 82%,transparent);padding:3px 2vw}
 #menu #career #post,#menu #career progress{grid-column:1/-1;justify-self:center}
-#menu #career #rank{justify-self:start}
+#menu #career #rank{grid-column:2;justify-self:center;padding-left:.12em}
+#menu #career #insignia{grid-column:1;max-width:100%;min-width:0}
 #insignia{width:clamp(38px,6vw,90px);height:clamp(22px,6vh,50px);stroke:none;fill:#ffda6f;filter:drop-shadow(0 2px 2px #0008);justify-self:end}
 [data-seniority=crew] #insignia{fill:#ffb87b}
 [data-seniority=nco] #insignia{fill:#e1edfd}

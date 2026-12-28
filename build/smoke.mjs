@@ -59,12 +59,18 @@ try{
       return [b.offsetLeft,b.offsetTop,b.clientWidth,b.clientHeight];
     }));
     const portraitLayout=await geometry();
+    const rankCentered=()=>mobile.evaluate(()=>{
+      const center=id=>{const el=document.getElementById(id);return el.offsetLeft+el.offsetWidth/2};
+      return Math.abs(center('rank')-center('post'))<1;
+    });
+    assert.ok(await rankCentered());
     await mobile.tap('#career');
     await mobile.waitForSelector('.grade-list');
     await mobile.tap('#page-back');
     await mobile.setViewportSize({width:844,height:390});
     await mobile.waitForFunction(()=>!document.documentElement.classList.contains('sideways')&&document.querySelector('#sky').clientWidth===844);
     assert.deepEqual(await geometry(),portraitLayout);
+    assert.ok(await rankCentered());
     await mobile.tap('#stage-toggle');
     await mobile.tap('#stage-options select[aria-label="難易度"]');
     await mobile.waitForSelector('#option-picker[open]');

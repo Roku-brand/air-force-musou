@@ -23,4 +23,4 @@ export interface Shot {
 export interface Trail {pos:Vec;life:number;mine:boolean;prev?:Vec}
 export interface Spark {pos:Vec;v:Vec;life:number;size:number;color:string}
 export type Wreck=Unit & {age:number;smoke:number};
-export type SoundCue=(event:'incoming'|'flyby'|'missileHit'|'damage'|'fire'|'alert'|'lock'|'hit'|'kill'|'cannon'|'salvo'|'launch'|'airGun'|'shipGun'|'threat'|'distantHit',combo?:number,source?:Vec)=>void;
+export type SoundCue=(event:'objective'|'incoming'|'flyby'|'missileHit'|'damage'|'fire'|'alert'|'lock'|'hit'|'kill'|'cannon'|'salvo'|'launch'|'airGun'|'shipGun'|'threat'|'distantHit',combo?:number,source?:Vec)=>void;

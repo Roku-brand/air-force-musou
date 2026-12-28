@@ -150,6 +150,12 @@ function sound(id,combo=1,source){
   if(id==='damage'||id==='kill'){
     if(id==='kill')note(min(1600,420*1.2**combo),880,.36,.25,'sine',.11);
   }
+  if(id==='objective'){
+    // A bright double confirmation after the destruction transient.
+    note(740,990,.19,.25,'sine',.24);
+    note(1320,1320,.64,.26,'sine',.43);
+    note(2640,2640,.29,.055,'sine',.43);
+  }
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
 }
 function uiCue(id){

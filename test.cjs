@@ -557,7 +557,17 @@ for(const e of pair){e.salvo=0;navalActions(orders,e,0,dt)}
 assert.equal(orders.shots.filter(s=>s.target===orders.focus).length,1);
 console.log('Fleet spacing, shore strikes, coordinated salvos and opening attrition passed');
 
-const continued=new Sortie(3);
+// A detached pair must break the pursuit and fly back under their own power.
+const remote=new Sortie(0);
+const pairAtRange=[remote.entities[0],remote.allies[0]];
+for(const [i,o] of pairAtRange.entries())Object.assign(o,{x:4700+i*600,z:900,yaw:Math.PI/2});
+for(let i=0;i<34*30;i++){
+  remote.time+=1/30;remote.squadron(1/30);
+  if(!i)assert.ok(pairAtRange.every(o=>o.x>4700));
+}
+for(const o of pairAtRange)assert.ok(Math.hypot(o.x,o.z-remote.sector.z)<2200);
+const completionCues=[];
+const continued=new Sortie(3,id=>completionCues.push(id));
 continued.enemyCarrier.hp=0;
 const survivor=continued.entities.find(o=>o.type==='jet'&&o.hp);
 const initialZ=survivor.z;
@@ -570,6 +580,7 @@ continued.step(dt,{...idle,deck:true,fire:true,x:1});
 assert.equal(continued.deck,null);
 assert.ok(continued.turn>0&&survivor.z!==initialZ&&continued.player.ammo===19);
 assert.equal(continued.result,undefined);
+assert.equal(completionCues.filter(id=>id==='objective').length,1);
 continued.carrier.hp=0;
 continued.step(dt,idle);
 assert.equal(continued.result,'loss');

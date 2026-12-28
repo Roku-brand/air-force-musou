@@ -490,6 +490,35 @@ function instruments(g,cam,touch,mouse){
   const yellow='#ffed38';
   const homeRange=home?hypot(home.x-p.x,home.z-p.z):0;
   if(home){
+    // Project the return beacon in world space, above the flight deck on carrier missions.
+    const q=project(g.carrier?vec(home.x-6,home.y+55,home.z):home);
+    const r=clamp(q.s*48,small?9:12,small?23:36);
+    const inView=q.z>1&&q.x>hud.left+r&&q.x<w-hud.right-r&&q.y>hud.top+r&&q.y<h-hud.bottom-r;
+    c.save();
+    if(inView){
+      c.translate(q.x,q.y);
+      const ball=c.createRadialGradient(-r*.33,-r*.42,0,0,0,r);
+      ball.addColorStop(0,'#fffffa');ball.addColorStop(.38,'#fff73fd9');
+      ball.addColorStop(.84,'#ffb90055');ball.addColorStop(1,'#ffea30cf');
+      c.shadowColor='#ffbd00';c.shadowBlur=10;
+      c.fillStyle=ball;c.beginPath();c.arc(0,0,r,0,2*PI);c.fill();
+      c.shadowBlur=0;c.lineWidth=2;ring(0,0,r,'#fff59a');
+      c.lineWidth=1.5;ring(0,0,r+4+2*sin(g.time*4),yellow);
+      c.shadowColor='#091724';c.shadowBlur=4;
+      if(contactFits(q.x,q.y-r-10,40))label(g.carrier?'帰還・母艦':'帰還地点',0,-r-10,yellow);
+    }else{
+      // Behind the camera the horizontal bearing is more useful than a mirrored projection.
+      const bearing=wrap(aimAngle(p,home)-cam.yaw);
+      const a=q.z<=1?(bearing<0?PI:0):atan2(q.y-cy,q.x-cx);
+      const x=hud.left+safeW*(.5+cos(a)*(touch?.28:.38));
+      const y=hud.top+safeH*(.5+sin(a)*(touch?.24:.32));
+      c.translate(x,y);
+      c.save();c.rotate(a);
+      polygon(c,[[21,0],[4,-9],[8,0],[4,9]],yellow,'#563d00',1.5);
+      c.restore();
+      label('帰還',cos(a)>0?-14:14,4,yellow,unit);
+    }
+    c.restore();
     const angle=aimAngle(p,home)-p.yaw;
     const radius=clamp(.9*(homeRange/(g.level>=5?4600:g.level>=3?3600:2650))**.86*radarR,12,radarR-8);
     c.save();c.translate(rx+sin(angle)*radius,ry-cos(angle)*radius);
