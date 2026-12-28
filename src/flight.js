@@ -1,3 +1,5 @@
+import {gameX,gameY,gameRect} from './viewport.ts';
+import './orientation.js';
 import {deckControls,welcome} from './deck.js';
 import {layout} from './options.js';
 import {createStation} from './station.js';
@@ -224,8 +226,8 @@ function start(i,command=false,demo=null){
   if(demo){game.allies.forEach(o=>o.hp=0);game.player.y=340;game.player.ammo=game.capacity}
   $('operations').classList.remove('watching');
   $('chart').onclick=e=>{
-    const rect=$('chart').getBoundingClientRect(),scale=Math.min((rect.width-42)/4200,(rect.height-65)/4950);
-    const x=(e.clientX-rect.left-rect.width/2)/scale,z=1570-(e.clientY-rect.top-rect.height/2)/scale;
+    const rect=gameRect($('chart')),scale=Math.min((rect.width-42)/4200,(rect.height-65)/4950);
+    const x=(gameX(e)-rect.left-rect.width/2)/scale,z=1570-(gameY(e)-rect.top-rect.height/2)/scale;
     let obj=null,nearest=16;
     for(const o of game.entities){
       if(!o.hp||o.type==='jet')continue;
@@ -327,17 +329,17 @@ for(const [key,title,pool,step] of armament){
   left.onclick=()=>change(-1);right.onclick=()=>change(1);
   let origin,dragged;
   slider.onpointerdown=e=>{
-    origin=e.clientX;dragged=false;
+    origin=gameX(e);dragged=false;
     try{slider.setPointerCapture(e.pointerId)}catch{}
   };
   slider.onpointerup=e=>{
-    if(dragged||Math.abs(origin-e.clientX)>9)return;
-    const r=slider.getBoundingClientRect(),part=(e.clientX-r.left)/r.width;
+    if(dragged||Math.abs(origin-gameX(e))>9)return;
+    const r=gameRect(slider),part=(gameX(e)-r.left)/r.width;
     if(part<.32||part>.68)change(part<.32?-1:1);
   };
   slider.onpointermove=e=>{
     if(!slider.hasPointerCapture(e.pointerId))return;
-    const steps=Math.trunc((origin-e.clientX)/22);
+    const steps=Math.trunc((origin-gameX(e))/22);
     if(steps){dragged=true;change(steps);origin-=22*steps}
   };
   slider.onkeydown=e=>{
@@ -482,7 +484,7 @@ table.onwheel=e=>{e.preventDefault();zoom=clamp(zoom-e.deltaY*.001,.65,1.7)};
 table.onpointerdown=e=>{
   fingers.set(e.pointerId,e);
   table.setPointerCapture(e.pointerId);
-  grab={x:e.clientX,y:e.clientY};
+  grab={x:gameX(e),y:gameY(e)};
 };
 table.onpointermove=e=>{
   if(!grab||!table.hasPointerCapture(e.pointerId))return;
@@ -491,13 +493,13 @@ table.onpointermove=e=>{
     const [a,b]=fingers.values(),d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
     if(pinch)zoom=clamp(zoom*d/pinch,.65,1.7);pinch=d;return;
   }
-  spin-=(e.clientX-grab.x)*.011;
-  tilt=clamp(tilt+(e.clientY-grab.y)*.007,-1.2,1.52);
-  grab={x:e.clientX,y:e.clientY};
+  spin-=(gameX(e)-grab.x)*.011;
+  tilt=clamp(tilt+(gameY(e)-grab.y)*.007,-1.2,1.52);
+  grab={x:gameX(e),y:gameY(e)};
 };
 table.onlostpointercapture=e=>{fingers.delete(e.pointerId);grab=null;pinch=0};
 function turntable(now){
-  const area=table.getBoundingClientRect();
+  const area=gameRect(table);
 
   const x=area.left+area.width/2,y=area.top+area.height/2;
   const plane=aircraft[candidate],r=min(area.width,area.height);
@@ -559,13 +561,13 @@ const viewer=$('inspection');
 let drag;
 viewer.onpointerdown=e=>{
   if(e.target!==viewer)return;
-  viewer.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};
+  viewer.setPointerCapture(e.pointerId);drag={x:gameX(e),y:gameY(e)};
 };
 viewer.onpointermove=e=>{
   if(!viewer.hasPointerCapture(e.pointerId)||!game?.orbit)return;
-  game.orbit.yaw-=(e.clientX-drag.x)*.008;
-  game.orbit.pitch=clamp(game.orbit.pitch+(e.clientY-drag.y)*.006,-.94,.49);
-  drag={x:e.clientX,y:e.clientY};
+  game.orbit.yaw-=(gameX(e)-drag.x)*.008;
+  game.orbit.pitch=clamp(game.orbit.pitch+(gameY(e)-drag.y)*.006,-.94,.49);
+  drag={x:gameX(e),y:gameY(e)};
 };
 function distanceBy(n){if(game?.orbit)game.orbit.distance=clamp(game.orbit.distance+n*game.plane.size,20*game.plane.size,62*game.plane.size)}
 viewer.onwheel=e=>{e.preventDefault();distanceBy(Math.sign(e.deltaY)*2)};
@@ -632,36 +634,14 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.code));
 function suspend(){if(mode==='play')pause()}
 window.addEventListener('blur',suspend);
-// Browsers that reserve orientation lock for fullscreen still get a landscape-only play area.
-const portraitPhone=matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 767px)');
-const rotatePhone=$('rotate-phone');
-const lockLandscape=async()=>{
-  if(!screen.orientation?.lock)return;
-  try{await screen.orientation.lock('landscape')}catch{}
-};
-function checkOrientation(){
-  if(portraitPhone.matches){
-    suspend();
-    if(!rotatePhone.open)rotatePhone.showModal();
-    $('rotate-start').hidden=!document.fullscreenEnabled||!screen.orientation?.lock;
-  }else if(rotatePhone.open)rotatePhone.close();
-}
-rotatePhone.oncancel=e=>e.preventDefault();
-$('rotate-start').onclick=async()=>{
-  try{
-    if(!document.fullscreenElement)await document.documentElement.requestFullscreen();
-    await lockLandscape();
-  }catch{}
-  if(portraitPhone.matches)rotatePhone.querySelector('p').textContent='端末の回転ロックを解除し、横向きにしてください。';
-};
-if(matchMedia('(pointer: coarse)').matches){
-  portraitPhone.addEventListener('change',checkOrientation);
-  checkOrientation();
-  lockLandscape();
-  document.addEventListener('pointerdown',lockLandscape,{once:true});
-}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();mix()});
-function fitViewport(){resize();if(!flight.hidden){layout(config);measureHud()}if(!menu.hidden)showAircraft()}
+function fitViewport(){
+  resize();
+  if(!flight.hidden){layout(config);pointers.remeasure();measureHud()}
+  if(!menu.hidden)showAircraft();
+  // Resizing clears the canvases, including when the simulation is stopped.
+  if(game&&(mode==='paused'||mode==='result'))scene(game,camera(game));
+}
 window.addEventListener('resize',fitViewport);
 new ResizeObserver(()=>{
   if($('sky').clientWidth!==width||$('sky').clientHeight!==height)fitViewport();
@@ -669,8 +649,8 @@ new ResizeObserver(()=>{
 new ResizeObserver(()=>{if(!flight.hidden){layout(config);pointers.remeasure();measureHud()}}).observe(flight);
 window.addEventListener('pointermove',e=>{
   if(mode!=='play'||!mouse||e.pointerType!=='mouse'||e.target!==flight)return;
-  steerX=clamp((e.clientX-width/2)/(width*.46),-1,1);
-  steerY=clamp((height/2-e.clientY)/(height*.46),-1,1);
+  steerX=clamp((gameX(e)-width/2)/(width*.46),-1,1);
+  steerY=clamp((height/2-gameY(e))/(height*.46),-1,1);
 },true);
 flight.oncontextmenu=e=>e.preventDefault();
 function updateControls(input){

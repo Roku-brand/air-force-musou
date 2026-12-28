@@ -1,3 +1,4 @@
+import {gameX,gameY} from './viewport.ts';
 const $=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion:reduce)').matches;
 const star='<path d="M0-7 2-2 7-2 3 1 4 6 0 3-4 6-3 1-7-2-2-2Z"/>';
@@ -60,7 +61,7 @@ export function deckControls(cycle,cue,unlock){
     if(e.button!==0)return;
     try{zone.setPointerCapture(e.pointerId)}catch{}
     fingers.set(e.pointerId,e);
-    start=fingers.size===1?{x:e.clientX,y:e.clientY,t:e.timeStamp,heading:view.heading}:null;
+    start=fingers.size===1?{x:gameX(e),y:gameY(e),t:e.timeStamp,heading:view.heading}:null;
     if(fingers.size===2)span=distance();
     view.active=true;unlock();
   };
@@ -70,7 +71,7 @@ export function deckControls(cycle,cue,unlock){
     fingers.set(e.pointerId,e);
     if(fingers.size===1){
       if(start)start.moved=e.timeStamp;
-      view.heading-=(e.clientX-prev.clientX)*.013;
+      view.heading-=(gameX(e)-gameX(prev))*.013;
     }
     else if(fingers.size===2){
       const next=distance();
@@ -82,9 +83,9 @@ export function deckControls(cycle,cue,unlock){
     if(!fingers.delete(e.pointerId))return;
     view.active=!!fingers.size;view.last=performance.now();
     if(start&&!menu.hidden&&e.type==='pointerup'&&!menu.classList.contains('viewing')){
-      const dx=e.clientX-start.x,end=start.moved??e.timeStamp;
+      const dx=gameX(e)-start.x,end=start.moved??e.timeStamp;
       const dt=end-start.t;
-      if(dt<375&&e.timeStamp-end<180&&Math.abs(dx)>Math.max(54,dt*.45,Math.abs(e.clientY-start.y)*2)){
+      if(dt<375&&e.timeStamp-end<180&&Math.abs(dx)>Math.max(54,dt*.45,Math.abs(gameY(e)-start.y)*2)){
         view.heading=start.heading;
         cycle(dx<0?1:-1);
       }

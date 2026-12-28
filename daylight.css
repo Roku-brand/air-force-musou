@@ -340,11 +340,6 @@ body[data-mode=menu] #world{filter:brightness(1.14)}
 #station #hangar #roster button{gap:1px;height:clamp(47px,15vh,100px)}
 #station #hangar #roster button svg{height:41%}
 #station #roster small{font-size:clamp(9px,.95vw,14px);color:#345673}
-#rotate-phone{text-align:center;color:white;max-width:90vw;padding:26px 16px}
-#rotate-phone::backdrop{background:#0d273e}
-#rotate-phone svg{color:#ffc475}
-#rotate-phone p{margin:12px 0 18px}
-#rotate-start{margin:auto;padding:0 12px}
 @media(orientation:landscape) and (max-width:900px){
  #menu #pilot,#menu .unit:after{display:none}
  #menu header{gap:6px}
@@ -417,3 +412,21 @@ button{touch-action:manipulation}
  #station #hangar .carousel button{min-height:30px}
  #station #directory button{min-height:32px}
 }
+.grade-summary,.grade-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grade-summary{padding:.8em .5em;background:#113452;color:#cee3f7;border-radius:6px;text-align:center}
+.grade-summary b{color:#ffe197;margin-left:.4em}
+.grade-duty{display:flex;align-items:center;justify-content:space-between;color:#15476b;margin-top:8px}
+#station .grade-duty button{padding:0 .8em;min-height:32px;font-size:inherit}
+#station .grade-list{padding-bottom:14px}
+#station .grade-list button{display:grid;grid-template-columns:1fr auto;gap:.1em;justify-items:start;text-align:left;font-size:inherit;padding:.55em .8em;border-left:3px solid #3983ad;min-height:50px}
+#station .grade-list button span{grid-column:1/-1;font-weight:500;font-size:.86em}
+#station .grade-list button small{font-size:.85em;color:#0c6693}
+#station .grade-list button:disabled{background:#edf3f7;border-color:#c2ced7;color:#536678}
+#station .grade-list button:disabled small{color:#536678}
+#station .grade-list button[aria-pressed=true]:not(.mission){background:#143d5b;color:white;border:1px solid #143d5b;border-left:3px solid #ffbc47}
+#station .grade-list button[aria-pressed=true] small{color:#ffe197}
+@media(max-width:740px){
+ .grade-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .grade-summary b{display:block;margin-left:0}
+}
+@media(max-width:520px){.grade-list{grid-template-columns:repeat(2,minmax(0,1fr))}}

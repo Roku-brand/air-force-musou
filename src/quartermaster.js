@@ -55,7 +55,7 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}
   }
   function cheats(holder,editor){
     holder.innerHTML='<h3>プレビュー版</h3><label class="row">チート解放<input id="cheat" type="checkbox"></label><p>変更はこの端末のセーブデータに反映されます。</p>';
-    editor.innerHTML='<label class="row">資金（円）<input id="balance" type="number" inputmode="numeric" min="0" max="999999999999999"></label><label class="row">階級<select id="grade"></select></label><button id="apply-preview" class="primary">変更を保存</button><span id="saved" role="status"></span>';
+    editor.innerHTML='<label class="row">資金（円）<input id="balance" type="number" inputmode="numeric" min="0" max="999999999999999"></label><label class="row">最高階級<select id="grade"></select></label><button id="apply-preview" class="primary">変更を保存</button><span id="saved" role="status"></span>';
     ranks.forEach((name,i)=>$('grade').add(new Option(name,i)));
     const toggle=$('cheat');toggle.checked=!!a.cheats;
     const draw=()=>{editor.hidden=!toggle.checked;$('balance').value=a.cash;$('grade').value=rank();$('saved').textContent=''};
@@ -67,7 +67,10 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}
       const amount=$('balance').valueAsNumber;
       if(!Number.isInteger(amount)||amount<0||amount>999999999999999){$('saved').textContent='1,000兆円未満の非負整数を入力してください';return}
       a.cash=amount;
-      if(+$('grade').value!==rank())a.xp=+$('grade').value*500;
+      if(+$('grade').value!==rank()){
+        a.xp=+$('grade').value*500;
+        delete a.selectedGrade;
+      }
       refresh();$('saved').textContent='保存済み';
     };
     draw();

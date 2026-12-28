@@ -1,3 +1,4 @@
+import {gameRect} from './viewport.ts';
 import {fireball,streak,warning} from './combatFx.js';
 import {sin,cos,atan2,hypot,abs,min,max,PI,add,clamp,sub,vec,len,dot,aimAngle,wrap,forward} from './math.ts';
 import {rand,noise} from './terrain.ts';
@@ -17,10 +18,10 @@ prepareWorld();
 let width,height,density,quality=1;
 const hud={left:0,top:0,right:0,bottom:0,controls:[]};
 function measureHud(){
-  const bounds=document.getElementById('flight').getBoundingClientRect();
+  const bounds=gameRect(document.getElementById('flight'));
   hud.left=bounds.left;hud.top=bounds.top;
   hud.right=width-bounds.right;hud.bottom=height-bounds.bottom;
-  hud.controls=Array.from(document.querySelectorAll('#flight button,#stick'),el=>el.getBoundingClientRect()).filter(rect=>rect.width&&rect.height);
+  hud.controls=Array.from(document.querySelectorAll('#flight button,#stick'),el=>gameRect(el)).filter(rect=>rect.width&&rect.height);
 }
 const skies=['coast','harbor','summit'].map(name=>{
   const image=new Image();

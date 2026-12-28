@@ -1,3 +1,4 @@
+import {gameX,gameY,gameRect} from './viewport.ts';
 import {defaults} from './campaign.js';
 const $=id=>document.getElementById(id);
 const padNames={stick:'操縦',fire:'ミサイル',gun:'機銃',flare:'フレア',boost:'加速',brake:'減速'};
@@ -9,7 +10,7 @@ export function layout(c){
     b.style.scale=scale;b.style.opacity=c.opacity/100;
     b.style.translate='';
     if(pos&&root.clientWidth){
-      const rect=root.getBoundingClientRect(),r=b.getBoundingClientRect();
+      const rect=gameRect(root),r=gameRect(b);
       const dx=Math.max(r.width/2,Math.min(rect.width-r.width/2,rect.width*pos.x));
       const dy=Math.max(r.height/2,Math.min(rect.height-r.height/2,rect.height*pos.y));
       b.style.translate=(dx+rect.left-r.left-r.width/2)+'px '+(dy+rect.top-r.top-r.height/2)+'px';
@@ -36,8 +37,8 @@ export function editPad(c,save){
     b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId)},opt);
     b.addEventListener('pointermove',e=>{
       if(!b.hasPointerCapture(e.pointerId))return;
-      const r=root.getBoundingClientRect();
-      (c.positions??={})[id]={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+      const r=gameRect(root);
+      (c.positions??={})[id]={x:(gameX(e)-r.left)/r.width,y:(gameY(e)-r.top)/r.height};
       layout(c);
     },opt);
   }

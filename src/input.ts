@@ -1,3 +1,4 @@
+import {gameX,gameY,gameRect} from './viewport.ts';
 import {clamp,hypot,max} from './math.ts';
 
 export const buttons=['gun','fire','brake','boost','flare'] as const;
@@ -28,9 +29,9 @@ function binding(e:PointerEvent):Binding|null{
   // actual screen coordinates, with the native target breaking overlaps.
   let result:Binding|null=null,best=Infinity;
   for(const id of ['stick',...buttons] as const){
-    const b=element(id).getBoundingClientRect();
+    const b=gameRect(element(id));
     if(!b.width)continue;
-    const d=hit(e.clientX,e.clientY,id,b);
+    const d=hit(gameX(e),gameY(e),id,b);
     if(d===0&&el?.id===id)return id;
     if(d<best&&d<=(id==='stick'?24:16)){best=d;result=id}
   }
@@ -52,14 +53,14 @@ export function bindPointers(flight:HTMLElement,playing:()=>boolean,unlock:()=>v
     c.mask=e.buttons;
     if(c.id==='mouse')return;
     if(c.id==='stick'){
-      const x=(e.clientX-b.left)*2/b.width-1,y=1-(e.clientY-b.top)*2/b.height;
+      const x=(gameX(e)-b.left)*2/b.width-1,y=1-(gameY(e)-b.top)*2/b.height;
       const magnitude=max(1,hypot(x,y));
       c.x=x/magnitude;c.y=y/magnitude;
       if(c===steering)showStick();
       return;
     }
     // Drift suspends a button but does not forget which finger owns it.
-    const d=hit(e.clientX,e.clientY,c.id,b);
+    const d=hit(gameX(e),gameY(e),c.id,b);
     c.active=d<=(c.active?24:16);
     if(!c.active)c.sampled=true;
   }
@@ -89,7 +90,7 @@ export function bindPointers(flight:HTMLElement,playing:()=>boolean,unlock:()=>v
     e.preventDefault();
     release(e.pointerId,true);
     const el=id==='mouse'?flight:element(id);
-    const c:Contact={id,kind:e.pointerType,mask:e.buttons,box:el.getBoundingClientRect(),
+    const c:Contact={id,kind:e.pointerType,mask:e.buttons,box:gameRect(el),
       active:true,x:0,y:0,sampled:false};
     contacts.set(e.pointerId,c);
     if(id==='stick'){steering=c;flick=undefined}
@@ -119,7 +120,7 @@ export function bindPointers(flight:HTMLElement,playing:()=>boolean,unlock:()=>v
   window.addEventListener('touchcancel',touchEnd,true);
   return {
     remeasure(){
-      for(const c of contacts.values())if(c.id!=='mouse')c.box=element(c.id).getBoundingClientRect();
+      for(const c of contacts.values())if(c.id!=='mouse')c.box=gameRect(element(c.id));
       showStick();
     },
     taps,

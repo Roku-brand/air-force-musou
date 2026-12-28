@@ -71,7 +71,8 @@ export function issue(g){
   refresh();return true;
 }
 export const plan=account.plan??={airOrder:'自由交戦',fleetOrder:'自由交戦'};
-const rank=()=>Math.min(18,Math.floor(account.xp/500));
+const highest=()=>Math.min(ranks.length-1,Math.floor(account.xp/500));
+const rank=()=>Number.isInteger(account.selectedGrade)&&account.selectedGrade>=0&&account.selectedGrade<highest()?account.selectedGrade:highest();
 
 const funds=()=>yen(account.cash);
 export const role=name=>posting(account,ranks.indexOf(name))?.title??'第一機動隊員';
@@ -82,7 +83,7 @@ export function refresh(){
   $('rank').textContent=ranks[rank()];
   $('post').textContent='（'+role(ranks[rank()])+'）';
   decorateRank(rank());
-  $('progress').value=rank()===18?500:account.xp%500;
+  $('progress').value=highest()===18?500:account.xp%500;
   $('money').textContent=funds();
   $('base-profile').textContent=ranks[rank()]+'　 '+funds();
   try{localStorage.setItem('sky.base.v1',JSON.stringify(account))}catch{}
@@ -104,7 +105,7 @@ export function equip(g,override,live=false){
   return !live||issue(g);
 }
 export function reward(g){
-  const win=g.result==='win',old=rank();
+  const win=g.result==='win',old=highest();
   const xp=win?150+g.kills*15+g.intercepts*5+(g.carrier?50:0):0;
   const bonus=win?firstBonus(g.level):0;
   const pay=Math.round(xp*20*[.75,1,1.5][config.difficulty])*fundingScale+bonus;
@@ -114,11 +115,11 @@ export function reward(g){
   account.cash+=pay;
   const previous=account.records[g.level];
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
-  archive(account,g,old,rank(),ranks);
+  archive(account,g,old,highest(),ranks);
   try{localStorage.removeItem("sky.read")}catch{}
   account.last=missions[g.level][0]+(win?'　帰還成功':'　作戦失敗')+'　+'+yen(pay);
   refresh();
-  return '+'+yen(pay)+(bonus?'（初回 '+yen(bonus)+' 含む）':'')+'　+'+xp+' 評価'+(rank()>old?'　昇進 '+ranks[rank()]:'');
+  return '+'+yen(pay)+(bonus?'（初回 '+yen(bonus)+' 含む）':'')+'　+'+xp+' 評価'+(highest()>old?'　昇進 '+ranks[highest()]:'');
 }
 export function setupBase({show,home,select,current,plane,visit,orders,sensitivityControl,apply,start,trial}){
   function facility(title,content,actions=[]){
@@ -156,7 +157,7 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
       target.append(row);
     }
   }
-  const services=baseServices({account,ranks,rank,refresh,facility,visit,trial});
+  const services=baseServices({account,ranks,rank:highest,refresh,facility,visit,trial});
   function settings(){preferences(config,fields,refresh,apply,facility,sensitivityControl,services.cheats,()=>visit('help'))}
   function records(){
     const awards=[['初帰還',stats.returns,1],['エース',stats.jets,5],['海上撃破章',stats.ships,3],['全域制覇',cleared(),7]];
@@ -194,7 +195,25 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     document.querySelectorAll('[data-site],[data-region]').forEach(b=>b.onclick=briefing(Number(b.dataset.site??b.dataset.region)));
   }
   function career(){
-    facility('階級と任務評価','<div class="metrics"><div>現在の階級<strong>'+ranks[rank()]+'</strong></div><div>累計評価<strong>'+account.xp+'</strong></div><div>次の昇進まで<strong>'+(rank()===18?'最高階級':500-account.xp%500)+'</strong></div><div>資金<strong>'+funds()+'</strong></div></div><div class="ranks">'+ranks.map((name,i)=>'<div class="'+(rank()===i?'current':'')+'">'+line((rank()===i?'★ ':'')+name,i*500+' 評価')+'</div>').join('')+'</div>',[['軍組織構成で役職を選ぶ',()=>visit('org')]]);
+    const top=highest(),active=rank();
+    const cards=ranks.map((name,i)=>{
+      const status=i===active?'選択中':i===top?'最高階級':i>top?'未到達':'';
+      return '<button data-grade="'+i+'" aria-pressed="'+(i===active)+'" '+(i>top?'disabled':'')+'><b>'+name+'</b><small>'+status+'</small><span>'+(i*500).toLocaleString('ja-JP')+' 評価</span></button>';
+    }).join('');
+    facility('階級表','<div class="grade-summary"><span>現在 <b>'+ranks[active]+'</b></span><span>最高階級 <b>'+ranks[top]+'</b></span><span>累計評価 <b>'+account.xp.toLocaleString('ja-JP')+'</b></span><span>次の昇進 <b>'+(top===18?'到達済み':'あと '+(500-account.xp%500))+'</b></span></div>'+
+      '<div class="grade-duty"><b>'+role(ranks[active])+'</b><button id="select-role">役職を選ぶ　›</button></div>'+
+      '<p class="hint">到達済みの階級を選ぶと役職と指揮権が切り替わります。累計評価は維持されます。</p><div class="grade-list">'+cards+'</div>');
+    $('select-role').onclick=()=>visit('org');
+    document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{
+      const value=Number(b.dataset.grade);
+      if(!Number.isInteger(value)||value<0||value>highest()||value===rank())return;
+      if(value===highest())delete account.selectedGrade;
+      else account.selectedGrade=value;
+      const scroll=$('page-scroll').scrollTop;
+      refresh();career();
+      $('page-scroll').scrollTop=scroll;
+      document.querySelector('[data-grade="'+value+'"]').focus({preventScroll:true});
+    });
   }
   refresh();
   function stages(n){

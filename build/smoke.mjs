@@ -49,9 +49,16 @@ try{
     await mobile.goto(url);
     const notch=await mobile.addStyleTag({content:':root{--top:20px;--bottom-safe:21px;--left:44px;--right:44px}'});
     await mobile.setViewportSize({width:390,height:844});
-    await mobile.waitForSelector('#rotate-phone[open]');
+    await mobile.waitForSelector('html.sideways #career');
+    await mobile.waitForFunction(()=>{
+      const canvas=document.querySelector('#sky'),box=canvas.getBoundingClientRect();
+      return canvas.clientWidth===844&&canvas.clientHeight===390&&box.width===390&&box.height===844;
+    });
+    await mobile.tap('#career');
+    await mobile.waitForSelector('.grade-list');
+    await mobile.tap('#page-back');
     await mobile.setViewportSize({width:844,height:390});
-    await mobile.waitForSelector('#rotate-phone',{state:'hidden'});
+    await mobile.waitForFunction(()=>!document.documentElement.classList.contains('sideways')&&document.querySelector('#sky').clientWidth===844);
     const deckSwipe=async()=>mobile.evaluate(()=>{
       const el=document.getElementById('apron');
       for(const [type,x] of [['pointerdown',540],['pointermove',350],['pointerup',350]]){
@@ -309,6 +316,16 @@ try{
   await page.fill('#balance','320000000000');
   await page.selectOption('#grade','10');
   await page.click('#apply-preview');
+  assert.equal(await page.textContent('#rank'),'大尉');
+  await page.click('#page-back');
+  await page.click('#career');
+  assert.equal(await page.locator('[data-grade]:enabled').count(),11);
+  assert.ok(await page.isDisabled('[data-grade="11"]'));
+  await page.click('[data-grade="3"]');
+  assert.equal(await page.textContent('#rank'),'兵長');
+  await page.reload();
+  await page.waitForSelector('[data-grade="3"][aria-pressed=true]');
+  await page.click('[data-grade="10"]');
   assert.equal(await page.textContent('#rank'),'大尉');
   await page.click('#page-back');
   await page.click('#org');
