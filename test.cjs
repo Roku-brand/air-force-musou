@@ -652,7 +652,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   console.log('Shared stock, purchase requirement, training and limited ammunition passed');
 }
 {
-  const {units,positions,posting,formation}=require('./src/organization.js');
+  const {units,positions,posting,formation,command,issueOrder,deploy}=require('./src/organization.js');
   assert.equal(units.length,33);
   for(const u of units){
     assert.ok(u.parent===null?u.id===0:u.parent<u.id);
@@ -668,6 +668,33 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(posting({branch:'sea'},15).title,'海軍司令部参謀長');
   const legacy={activeUnit:4,formations:{4:{size:2,position:1,reserve:0}}};
   assert.equal(formation(legacy,10).squad,'第一機動隊');
-  assert.equal(formation(legacy,9).size,0);
+  assert.equal(formation(legacy,9).size,2);
+  const a={posts:{18:'0-0',16:'2-0',13:'3-0',10:'4-0'},team:{pilot:0}};
+  assert.ok(!issueOrder(a,18,2,[24,24,24]));
+  assert.ok(!issueOrder(a,16,0,[3000,3000,4000]));
+  assert.ok(!issueOrder(a,10,5,[1]));
+  assert.ok(!issueOrder(a,9,4,[1]));
+  assert.ok(!issueOrder(a,18,0,[5000,3000,3000]));
+  assert.ok(issueOrder(a,18,0,[2500,4500,3000]));
+  assert.equal(command(a,16,2).limit,50);
+  assert.ok(!issueOrder(a,16,2,[32,20,20]));
+  assert.ok(issueOrder(a,16,2,[20,15,15]));
+  assert.ok(issueOrder(a,13,3,[6,8,6]));
+  assert.ok(!issueOrder(a,10,4,[7]));
+  assert.ok(issueOrder(a,10,4,[5]));
+  const wing=new Sortie(0);
+  deploy(wing,a,10);
+  assert.equal(wing.allies.filter(e=>e.type==='jet'&&e.hp).length,5);
+  assert.ok(issueOrder(a,18,0,[0,0,0]));
+  assert.equal(command(a,10,4).amounts[0],0);
+  const empty=new Sortie(6);
+  deploy(empty,a,10);
+  assert.equal(empty.allies.filter(e=>e.type==='jet'||e.type==='sam').length,0);
+  assert.deepEqual(empty.ships.filter(e=>e.ally),[empty.carrier]);
+  assert.ok(issueOrder(a,18,0,[4000,3500,2500]));
+  assert.equal(command(a,10,4).amounts[0],5);
+  assert.ok(issueOrder(a,10,4,[0]));
+  assert.equal(formation(a,10).size,0);
+  assert.ok(!issueOrder({posts:{18:'0-1'}},18,0,[1,2,3]));
   console.log('Organization, rank selection and legacy formations passed');
 }

@@ -73,14 +73,105 @@ export function posting(a,grade){
   }
   return list.find(p=>p.unit.branch===a.branch)||list[0];
 }
-export function formation(a,grade){
-  const team=units[a.activeUnit],saved=a.formations[a.activeUnit];
-  return team&&saved&&grade>=team.grade?{...saved,squad:team.name}:
-    {size:0,position:0,reserve:0,squad:'第07飛行隊'};
+const children=id=>units.filter(u=>u.parent===id&&u.id!==1);
+const resources={
+  joint:['予算','億円',0],air:['僚機','機',50],sea:['艦船','隻',80],land:['砲台','基',40]
+};
+const sum=values=>values.reduce((n,x)=>n+x,0);
+export function holdings(a){
+  if(!a.forces){
+    a.forces={budget:10000,air:72,sea:36,land:48,
+      orders:{0:[4000,3500,2500],2:[32,20,20],3:[12,12,8],7:[10,10],10:[10,10],
+        13:[15,10,10],14:[3,12],17:[6,4],20:[6,4],
+        23:[16,20,12],24:[8,8],27:[12,8],30:[6,6]}};
+    for(const u of units){
+      const old=a.formations?.[u.id];
+      if(u.branch==='air'&&u.grade===10&&old?.size)
+        a.forces.orders[u.id]=[old.size+(old.reserve||0)];
+    }
+  }
+  return a.forces;
+}
+// If a ceiling falls, scale actual allocations without rewriting subordinate orders.
+function fit(values,limit){
+  const total=sum(values);
+  if(total<=limit)return values.slice();
+  const scaled=values.map(n=>n*limit/total),out=scaled.map(Math.floor);
+  const priority=scaled.map((n,i)=>({i,f:n-out[i]})).sort((a,b)=>b.f-a.f);
+  for(let i=0,left=limit-sum(out);i<left;i++)out[priority[i].i]++;
+  return out;
+}
+export function command(a,grade,id){
+  const u=units[id],f=holdings(a),p=posting(a,grade),direct=children(id);
+  const [resource,suffix,cost]=resources[u.branch];
+  const budget=u.branch==='joint'?f.budget:f.orders[0][['air','sea','land'].indexOf(u.branch)];
+  let limit;
+  if(id===0)limit=f.budget;
+  else if(id===1)limit=0;
+  else if(u.parent===0)limit=Math.min(f[u.branch]-(id===13?1:0),Math.floor(budget/cost));
+  else{
+    const upper=command(a,grade,u.parent);
+    limit=upper.amounts[upper.direct.indexOf(u)];
+  }
+  const editable=id!==1&&p?.key===id+'-0'&&grade===u.grade;
+  const max=direct.length?limit:Math.min(limit,u.branch==='air'?12:limit);
+  const requested=f.orders[id]??[max],amounts=fit(requested,max);
+  return {u,direct,resource,suffix,cost,budget,limit,max,amounts,editable,requested};
+}
+export function issueOrder(a,grade,id,values){
+  if(!units[id]||!Array.isArray(values))return false;
+  const c=command(a,grade,id);
+  if(!c.editable||values.length!==c.amounts.length||
+    values.some(v=>!Number.isSafeInteger(v)||v<0||v>c.max)||sum(values)>c.max)return false;
+  holdings(a).orders[id]=values.slice();
+  return true;
+}
+export function formation(a,grade,level=0){
+  const post=posting(a,grade).unit;
+  const id=post.branch==='air'&&post.grade===10?post.id:[4,8,6,5,9,11,12][level]??4;
+  const c=command(a,grade,id);
+  return {size:c.amounts[0],auto:!a.forces.orders[id],squad:c.u.name};
+}
+export function deploy(g,a,grade){
+  const wing=formation(a,grade,g.level);
+  const jets=g.allies.filter(e=>e.type==='jet'&&e.hp),leader=jets[0];
+  const count=wing.auto?Math.min(wing.size,jets.length):wing.size;
+  if(leader){
+    for(let i=jets.length;i<count;i++){
+      const slot=i-jets.length;
+      const jet={...leader,x:(slot%2?1:-1)*(300+Math.floor(slot/2)*120),y:260+slot*32,
+        z:-160-slot*75,cd:3+slot*1.25,name:'僚機 '+(i+2)};
+      g.allies.push(jet);
+    }
+    leader.name+='（隊長） '+['HAWK','IRIS','ATLAS','RAY'][a.team.pilot];
+  }
+  let airborne=0,reserve=0,escort=0,battery=0;
+  // The carrier is the launch and recovery point. The other ships and
+  // coastal emplacements occupy a fixed set of mission-specific positions.
+  const fleet=[15,16,18,19,21,22],army=[25,26,28,29,31,32];
+  const remaining={};
+  for(const id of [...fleet,...army])remaining[id]=command(a,grade,id).amounts[0];
+  function useSlot(e,id){
+    if(!remaining[id])return false;
+    remaining[id]--;
+    e.name=units[id].name+' '+e.name;
+    return true;
+  }
+  g.allies=g.allies.filter(e=>{
+    if(e.type==='jet'){
+      e.name=wing.squad+' '+e.name;
+      if(!e.hp)return wing.auto&&++reserve<=wing.size-count;
+      return ++airborne<=count;
+    }
+    if(e.type==='ship'&&!e.primary)return useSlot(e,fleet[escort++%fleet.length]);
+    if(e.type==='sam')return useSlot(e,army[battery++%army.length]);
+    return true;
+  });
+  g.units=[...g.entities,...g.allies];
+  g.ships=g.units.filter(e=>e.type==='ship');
 }
 
 const $=id=>document.getElementById(id);
-const children=id=>units.filter(u=>u.parent===id&&u.id!==1);
 export function organization({account:a,ranks,rank,refresh,facility,visit}){
   let offset=0;
   function appointment(only){
@@ -103,6 +194,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
         const p=positions(rank()).find(v=>v.key===choose.value);
         if(!p)return;
         (a.posts??={})[rank()]=p.key;a.branch=p.unit.branch;a.postUnit=p.unit.id;refresh();sync();
+        if($('assignment'))renderOrders(p.unit.id);
         document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('mine',+b.dataset.unit===p.unit.id));
       };
     }
@@ -116,36 +208,76 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
     const node=u=>'<button data-unit="'+u.id+'" class="node '+u.branch+(u===mine?' mine':'')+'"><b>'+u.name+'</b><small>'+ranks[u.grade]+'</small></button>';
     const tree=children(0).map(u=>'<div class="branch '+u.branch+'">'+node(u)+children(u.id).map(v=>
       '<div class="regiment">'+node(v)+'<div class="detachments">'+children(v.id).map(node).join('')+'</div></div>').join('')+'</div>').join('');
-    facility('軍組織構成',appointment()+'<div class="hierarchy"><div class="joint-line">'+node(units[0])+'<span>輔弼</span>'+node(units[1])+'</div><div class="branches">'+tree+'</div></div>');
+    facility('軍組織構成',totals()+appointment()+'<div class="hierarchy"><div class="joint-line">'+node(units[0])+'<span>輔弼</span>'+node(units[1])+'</div><div class="branches">'+tree+'</div></div>');
     bind();
     $('page-scroll').scrollTop=offset;offset=0;
   }
+  function totals(){
+    const f=holdings(a);
+    return '<div class="holdings" aria-label="全軍保有数">'+[['全軍予算',f.budget,'億円'],['僚機',f.air,'機'],['艦船',f.sea,'隻'],['砲台',f.land,'基']].map(([label,n,suffix])=>
+      '<span>'+label+' <b>'+n.toLocaleString('ja-JP')+suffix+'</b></span>').join('')+'</div>';
+  }
   function unit(id){
-    const u=units[id],parent=units[u.parent];
-    const link=v=>'<button data-unit="'+v.id+'">'+v.name+'　›</button>';
-    const related=children(id);
-    if(id===0)related.push(units[1]);
+    const u=units[id],parent=units[u.parent],direct=children(id);
+    const link=(v,kind)=>'<button data-unit="'+v.id+'"><small>'+kind+'</small><b>'+v.name+'　›</b></button>';
+    const own=command(a,rank(),id);
+    const structure=u.grade===10?'<div class="unit-strength">配属'+own.resource+'　<b>'+own.limit+own.suffix+'</b>　／　指揮官　'+titles(u,u.grade)[0]+'</div>':'';
     const gradePath=ranks.map((r,g)=>titles(u,g).map(t=>'<div><small>'+r+'</small>'+t+'</div>').join('')).join('');
-    facility(u.name,'<div class="unit-sheet '+u.branch+'"><div class="unit-lead"><small>'+branches[u.branch]+'　／　'+(id===1?'輔弼機関':parent?parent.name:'最高指揮機関')+'　・　指揮階級 '+ranks[u.grade]+'</small><p>'+u.description+'</p></div>'+
-      appointment(u)+'<div id="assignment"></div><h3>役職と階級</h3><div class="grade-path">'+gradePath+'</div>'+
-      '<h3>関連組織</h3><div class="relatives">'+(parent?link(parent):'')+related.map(link).join('')+'</div></div>');
-    bind();
-    const box=$('assignment');
-    if(rank()<u.grade){
-      box.textContent='航空支援の編成は'+ranks[u.grade]+'以上で利用できます。';return;
+    facility('軍組織構成','<div class="unit-sheet '+u.branch+'"><div class="unit-lead"><small>'+branches[u.branch]+'　／　'+(id===1?'輔弼機関':parent?parent.name:'最高指揮機関')+'</small><h2>'+u.name+'</h2><p>'+u.description+'</p></div>'+
+      '<h3>組織構成</h3>'+structure+'<div class="relatives">'+(parent?link(parent,id===1?'輔弼先':'上級組織'):'')+(id===0?link(units[1],'輔弼'):'')+
+      direct.map(v=>link(v,'直属')).join('')+'</div>'+
+      '<details><summary>役職と階級　'+ranks[u.grade]+'・'+titles(u,u.grade)[0]+'</summary><div class="grade-path">'+gradePath+'</div></details>'+
+      (titles(u,rank()).length?appointment(u):'')+
+      '<h3>編成指揮</h3>'+totals()+'<div id="assignment"></div></div>');
+    bind();renderOrders(id);
+  }
+  function renderOrders(id){
+    const c=command(a,rank(),id),box=$('assignment');
+    if(id===1){
+      box.innerHTML='<b>参謀本部は統合司令官を輔弼します。配分・出動命令の決定権はありません。</b>';return;
     }
-    const saved=a.formations[id]||{size:0,position:0,reserve:0};
-    box.innerHTML='<h3>航空支援の編成</h3><div class="wing-settings"><label>僚機数<select id="count"></select></label><label>配置<select id="formation-side"></select></label><label>増援<select id="extra"></select></label><button class="primary" id="assign">この編成を使用</button></div>';
-    const field=(key,values,value)=>{values.forEach(([k,label])=>$(key).add(new Option(label,k)));$(key).value=value};
-    field('count',[[0,'全機'],...[1,2,3,4,6,8,10].map(v=>[v,v+'機まで'])],saved.size);
-    field('formation-side',[[-1,'左翼'],[0,'中央'],[1,'右翼']],saved.position);
-    field('extra',[[0,'なし'],[1,'1機'],[2,'2機']],saved.reserve);
-    if(a.activeUnit===id)$('assign').textContent='使用中';
-    box.onchange=()=>$('assign').textContent='この編成を使用';
-    $('assign').onclick=()=>{
-      if(rank()<u.grade)return;
-      a.formations[id]={size:+$('count').value,position:+$('formation-side').value,reserve:+$('extra').value};
-      a.activeUnit=id;refresh();$('assign').textContent='使用中';
+    const {u,direct,suffix,resource,limit,max,amounts,editable}=c;
+    const split=direct.length>0;
+    const label=split?resource+'配分':{air:'出撃僚機数',sea:'出動艦船数',land:'配備砲台数'}[u.branch];
+    const heading=id===0?'三軍への予算配分':label;
+    const quota=limit.toLocaleString('ja-JP')+suffix;
+    const hint=id===0?'個人資金とは別の運用予算です。空軍は1機50億円、海軍は1隻80億円、陸軍は1基40億円で稼働します。':
+      u.parent===0?'軍予算 '+c.budget.toLocaleString('ja-JP')+'億円　／　保有 '+holdings(a)[u.branch]+suffix+(id===13?'（うち母艦1隻は常設）':''):
+      split?'上級組織からの配分を直属部隊に振り分けます。':u.branch==='air'?'出撃時は所属航空隊の指示を適用します。1回の上限は12機です。':
+      u.branch==='sea'?'艦船のある練習で、担当する艦艇の配置枠まで出動します。':'海峡海戦で、担当する西岸の砲台・防空陣地の配置枠まで配備します。';
+    const flight=!split&&u.branch==='air';
+    const automatic=flight&&!holdings(a).orders[id];
+    box.innerHTML='<div class="order-title"><b>'+heading+'</b><span>'+(split?'配分可能 ':'配属 ')+quota+'</span></div><p>'+hint+'</p>'+
+      (!editable?'<div class="authority">閲覧のみ　変更には'+ranks[u.grade]+'・'+titles(u,u.grade)[0]+'への就任が必要です。</div>':'')+
+      (sum(c.requested)>max?'<p>上級組織の配分に合わせて縮小中です。保存すると現在の数で確定します。</p>':'')+
+      '<div class="allocations">'+amounts.map((v,i)=>{
+        const name=split?direct[i].name:label;
+        const field=split?'<input type="number" inputmode="numeric" min="0" max="'+max+'" step="1" value="'+v+'">':
+          '<select id="count">'+(flight?'<option value="auto"'+(automatic?' selected':'')+'>自動</option>':'')+Array.from({length:max+1},(_,n)=>'<option value="'+n+'"'+(!automatic&&n===v?' selected':'')+'>'+n+'</option>').join('')+'</select>';
+        return '<label>'+name+'<span>'+(editable?field:'<b>'+(automatic?'自動・上限 ':'')+v.toLocaleString('ja-JP')+'</b>')+suffix+'</span></label>';
+      }).join('')+'</div><div class="order-footer"><output id="balance-left"></output>'+
+      (editable?'<button class="primary" id="assign">'+(split?'配分を確定':'出動数を確定')+'</button>':'')+'</div>';
+    const fields=[...box.querySelectorAll('input,select')];
+    const auto=()=>editable?flight&&fields[0].value==='auto':automatic;
+    const values=()=>auto()?[max]:fields.map(el=>el.value===''?NaN:Number(el.value));
+    const button=$('assign'),status=$('balance-left');
+    function sync(){
+      const numbers=editable?values():amounts;
+      const left=max-sum(numbers);
+      const valid=numbers.every(n=>Number.isInteger(n)&&n>=0)&&left>=0;
+      if(button)button.disabled=!valid;
+      status.classList.toggle('invalid',!valid);
+      status.textContent=!valid?'上限内の整数で入力してください':split?'未配分 '+left.toLocaleString('ja-JP')+suffix:
+        auto()?'作戦ごとに自動編成（上限 '+max+'機）':'予備 '+(limit-numbers[0])+suffix;
+    }
+    box.oninput=sync;sync();
+    if(button)button.onclick=()=>{
+      if(auto()){
+        if(!command(a,rank(),id).editable)return;
+        delete holdings(a).orders[id];
+      }else if(!issueOrder(a,rank(),id,values()))return;
+      refresh();renderOrders(id);
+      $('balance-left').prepend('保存済み　');
     };
   }
   return {org,unit};

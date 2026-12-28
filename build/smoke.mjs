@@ -293,7 +293,9 @@ try{
   await page.click('#appoint');
   assert.equal(await page.textContent('#post'),'（施設中隊員）');
   await page.click('[data-unit="32"]');
-  assert.equal(await page.textContent('#bar-title'),'施設中隊');
+  assert.equal(await page.textContent('#bar-title'),'軍組織構成');
+  assert.equal(await page.textContent('.unit-lead h2'),'施設中隊');
+  assert.equal(await page.locator('#assign').count(),0);
   await page.reload();
   await page.waitForSelector('[data-screen=unit]');
   assert.equal(await page.textContent('#post'),'（施設中隊員）');
@@ -315,6 +317,7 @@ try{
   assert.equal(await page.textContent('#post'),'（第一機動隊長）');
   await page.selectOption('#count','2');
   await page.click('#assign');
+  assert.match(await page.textContent('#balance-left'),/保存済み/);
   await page.click('[data-unit="3"]');
   assert.equal(await page.locator('#assign').count(),0);
   await page.click('#page-back');

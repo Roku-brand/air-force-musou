@@ -1,4 +1,4 @@
-import {organization,posting,formation} from './organization.js';
+import {organization,posting,deploy,holdings} from './organization.js';
 import {decorateRank} from './deck.js';
 import {yen,baseServices} from './quartermaster.js';
 import {defaults,archive,logbook,zoomMap,recommendation} from './campaign.js';
@@ -28,7 +28,7 @@ export const gradeAt=i=>account.records[i]?.grade??(account.records[i]?'CLEAR':'
 export const firstBonus=i=>account.records[i]?0:1000*fundingScale*(i+1);
 const stats=account.stats??={flights:0,returns:0,jets:0,ships:0};
 export const stock=account.stock??={missiles:0,bullets:0};
-account.formations??={};
+holdings(account);
 export const owned=id=>account.owned.includes(id);
 export const kit=id=>account.kits[id]??={paint:0};
 // These are gameplay limits, independent of training ammunition.
@@ -99,27 +99,7 @@ export function equip(g,override,live=false){
   g.route=[];
   g.focus=null;
   g.priority=g.focus;
-  const unit=formation(account,rank());
-  const members=g.allies.filter(o=>o.type==='jet'&&o.hp);
-  const leader=members[0];
-  if(leader){
-    leader.name+='（隊長）';
-    const squad=[leader,...members.filter(o=>o!==leader)];
-    leader.name+=' '+['HAWK','IRIS','ATLAS','RAY'][account.team.pilot];
-    if(unit.size){
-      const bench=squad.slice(unit.size);
-      g.allies=g.allies.filter(o=>!bench.includes(o));
-      g.units=g.units.filter(o=>!bench.includes(o));
-    }
-    for(const o of g.allies)if(o.hp&&o.type==='jet'){
-      o.x+=unit.position*380;
-      o.name=unit.squad+' '+o.name;
-    }
-    for(let i=0;i<unit.reserve;i++){
-      const jet={...leader,x:(i?1:-1)*650,y:360+i*60,z:-140,cd:3+i,name:unit.squad+' 増援 '+(i+1)};
-      g.units.push(jet);g.allies.push(jet);
-    }
-  }
+  deploy(g,account,rank());
   Object.assign(g,plan);
   return !live||issue(g);
 }
