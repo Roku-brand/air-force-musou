@@ -677,6 +677,16 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   }
   assert.equal(new Set(Array.from({length:10},(_,g)=>posting({},g).title)).size,10);
   assert.equal(posting({branch:'sea'},15).title,'海軍司令部参謀長');
+  for(const branch of ['air','sea','land']){
+    for(let grade=0;grade<=18;grade++){
+      const choices=positions(grade,branch);
+      assert.ok(choices.length>0,branch+' '+grade);
+      assert.ok(choices.every(p=>p.unit.branch===(grade>=17?'joint':branch)));
+      const account={branch,posts:{[grade]:'4-0'},postUnit:4};
+      assert.ok(choices.some(p=>p.key===posting(account,grade).key));
+    }
+  }
+  assert.ok(!issueOrder({branch:'sea',posts:{10:'4-0'}},10,4,[3]));
   const {sites}=require('./src/sites.js');
   assert.deepEqual(sites.flatMap(s=>s.ids).sort((a,b)=>a-b),units.map(u=>u.id));
   const sub=id=>units.filter(u=>u.parent===id).map(u=>u.name);

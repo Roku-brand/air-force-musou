@@ -87,10 +87,6 @@ body[data-mode=hangar] #horizon{background:url(art/workshop.jpg) center/cover}
 #station button{background:#ffffffe3;border-color:#c1d2de}
 #station button:disabled{opacity:.68;cursor:default}
 #station button:hover{background:#d7ecfa}
-#station #directory{background:#edf5fbd9;box-shadow:1px 0 0 var(--line)}
-#station #directory button{background:none;color:#39556c;border-color:transparent}
-#station #directory button[aria-current=page]{background:linear-gradient(90deg,#fff,#ffffff75);border-color:var(--orange);color:#0a5183}
-#station #directory button:hover{background:#fff}
 #station #base-profile{color:#174866;border:0;background:none}
 #station .row{border-color:var(--line)}
 #station #page-context,#station .hint,#station small{color:#48677e}
@@ -261,7 +257,7 @@ body[data-mode=menu] #world{filter:brightness(1.14)}
 #station[data-screen=hangar]{background:transparent}
 #station[data-screen=hangar] #page-scroll{display:none}
 #station[data-screen=hangar] #bar-title{display:block}
-#station #hangar{grid-area:2/2;position:relative;inset:auto;width:auto;height:auto;--gutter:2%;min-height:0}
+#station #hangar{grid-area:2/1;position:relative;inset:auto;width:auto;height:auto;--gutter:2%;min-height:0}
 #station #hangar:before{position:absolute;background:linear-gradient(90deg,#f6fbffdb,transparent 52%)}
 #station #hangar #air-data{top:4%;width:39%;max-height:71%;background:#f6fbfff2;border-radius:7px;padding:clamp(8px,1.3vw,24px);border:1px solid white}
 #station #hangar #air-name{display:inline-block;font-size:clamp(17px,2vw,27px);margin:0 8px 4px 0}
@@ -410,13 +406,10 @@ button{touch-action:manipulation}
 @media(pointer:coarse){
  #menu header nav button:not(#open-hangar){min-height:36px;min-width:34px}
  #station #hangar .carousel button{min-height:30px}
- #station #directory button{min-height:32px}
 }
 .grade-summary,.grade-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .grade-summary{padding:.8em .5em;background:#113452;color:#cee3f7;border-radius:6px;text-align:center}
 .grade-summary b{color:#ffe197;margin-left:.4em}
-.grade-duty{display:flex;align-items:center;justify-content:space-between;color:#15476b;margin-top:8px}
-#station .grade-duty button{padding:0 .8em;min-height:32px;font-size:inherit}
 #station .grade-list{padding-bottom:14px}
 #station .grade-list button{display:grid;grid-template-columns:1fr auto;gap:.1em;justify-items:start;text-align:left;font-size:inherit;padding:.55em .8em;border-left:3px solid #3983ad;min-height:50px}
 #station .grade-list button span{grid-column:1/-1;font-weight:500;font-size:.86em}

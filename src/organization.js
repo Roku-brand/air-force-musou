@@ -75,14 +75,17 @@ function titles(unit,grade){
     '班付士官','士官', '主任士官'][grade];
   return [label+'・'+specialty+role];
 }
-export function positions(grade){
+const services=['air','sea','land'];
+export function positions(grade,branch){
   const list=units.flatMap(u=>titles(u,grade).map((title,i)=>({title,unit:u,key:u.id+'-'+i})));
   if(grade===17)list.reverse();
-  return list;
+  // The two highest ranks have only joint appointments, irrespective of service.
+  return services.includes(branch)?list.filter(p=>p.unit.branch===(grade>=17?'joint':branch)):list;
 }
 export function posting(a,grade){
-  const list=positions(grade);
-  const saved=list.find(p=>p.key===a.posts?.[grade]);
+  const list=positions(grade,a.branch);
+  const key=a.servicePosts?.[a.branch]?.[grade]??a.posts?.[grade];
+  const saved=list.find(p=>p.key===key);
   if(saved)return saved;
   // On promotion, prefer the same unit, then its parent headquarters.
   for(let u=units[a.postUnit];u;u=units[u.parent]){
@@ -212,11 +215,40 @@ export function deploy(g,a,grade){
 const $=id=>document.getElementById(id);
 export function organization({account:a,ranks,rank,refresh,facility,visit}){
   let offset=0;
+  if(!services.includes(a.branch)){
+    const previous=posting(a,rank())?.unit.branch;
+    a.branch=services.includes(previous)?previous:'air';
+  }
+  function service(){
+    const icons={
+      air:'M22 3L26 5 27 18 44 29V33L27 29 26 39 32 43V46L24 44 16 46V43L22 39 21 29 4 33V29L21 18Z',
+      sea:'M24 14a5 5 0 1 1 .01 0M24 14V44M14 20H34M5 28Q7 41 24 44Q41 41 43 28M3 35L5 28 12 33M36 33L43 28 45 35',
+      land:'M24 3L42 10V23Q42 36 24 45Q6 36 6 23V10ZM14 23L24 15 34 23M14 32L24 24 34 32'
+    };
+    const mission={air:'防空・航空支援',sea:'艦隊運用・沿岸警備',land:'国境防衛・首都警備'};
+    const cards=services.map(id=>{
+      const hq=units.find(u=>u.parent===0&&u.branch===id);
+      return '<button class="'+id+'" data-service="'+id+'" aria-pressed="'+(id===a.branch)+'">'+
+        '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="'+icons[id]+'"/></svg>'+
+        '<b>'+branches[id]+'</b><strong>'+mission[id]+'</strong><span>'+children(hq.id).map(u=>u.name).join('<br>')+'</span>'+
+        '<em>'+(id===a.branch?'✓ 所属中':'所属する')+'</em></button>';
+    }).join('');
+    facility('所属軍','<div id="services">'+cards+'</div><p class="service-note" aria-live="polite">'+
+      branches[a.branch]+'　'+ranks[rank()]+'　／　'+posting(a,rank()).title+'</p><p class="hint">所属を変更しても階級と累計評価は維持されます。役職は軍ごとに保存されます。</p>');
+    document.querySelectorAll('[data-service]').forEach(b=>b.onclick=()=>{
+      const id=b.dataset.service;
+      if(!services.includes(id)||id===a.branch)return;
+      a.branch=id;
+      a.postUnit=posting(a,rank()).unit.id;
+      refresh();service();
+      document.querySelector('[data-service="'+id+'"]').focus({preventScroll:true});
+    });
+  }
   function appointment(only){
-    const choices=positions(rank()).filter(p=>!only||p.unit===only);
-    if(!choices.length)return '<p>現在の階級で選べる役職はありません。</p>';
+    const choices=positions(rank(),a.branch).filter(p=>!only||p.unit===only);
+    if(!choices.length)return '<p class="hint">現在の所属軍・階級では就任できません。</p>';
     const current=posting(a,rank());
-    return '<div class="post-picker"><label>'+ranks[rank()]+'　役職<select id="posting">'+choices.map(p=>
+    return '<div class="post-picker"><label>'+branches[a.branch]+'　'+ranks[rank()]+(rank()>=17?'　共通職':'　役職')+'<select id="posting" aria-label="役職">'+choices.map(p=>
       '<option value="'+p.key+'"'+(p.key===current.key?' selected':'')+'>'+p.title+'</option>').join('')+
       '</select></label><button id="appoint" class="primary">就任する</button></div>';
   }
@@ -229,9 +261,11 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
       };
       choose.onchange=sync;sync();
       $('appoint').onclick=()=>{
-        const p=positions(rank()).find(v=>v.key===choose.value);
+        const p=positions(rank(),a.branch).find(v=>v.key===choose.value);
         if(!p)return;
-        (a.posts??={})[rank()]=p.key;a.branch=p.unit.branch;a.postUnit=p.unit.id;refresh();sync();
+        a.servicePosts??={};
+        (a.servicePosts[a.branch]??={})[rank()]=p.key;
+        a.postUnit=p.unit.id;refresh();sync();
         if($('assignment'))renderOrders(p.unit.id);
         document.querySelectorAll('[data-unit]').forEach(b=>b.classList.toggle('mine',+b.dataset.unit===p.unit.id));
       };
@@ -318,5 +352,5 @@ export function organization({account:a,ranks,rank,refresh,facility,visit}){
       $('balance-left').prepend('保存済み　');
     };
   }
-  return {org,unit};
+  return {org,unit,service,appointment,bind};
 }

@@ -2,12 +2,12 @@ import {units} from './organization.js';
 const $=id=>document.getElementById(id);
 const sections={
   fighters:['戦闘機','AIRCRAFT'],gear:['追加装備','SUPPLIES'],product:['機体詳細','AIRFRAME'],stages:['練習','TRAINING'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
-  org:['軍組織構成','COMMAND STRUCTURE'],unit:['組織詳細','UNIT'],map:['マップ','BASE MAP'],staff:['参謀本部','OPERATIONS'],
+  service:['所属軍','SERVICE'],org:['軍組織構成','COMMAND STRUCTURE'],unit:['組織詳細','UNIT'],map:['マップ','BASE MAP'],staff:['参謀本部','OPERATIONS'],
   history:['戦績','RECORDS'],settings:['設定','SYSTEM'],career:['階級','SERVICE'],
   notice:['通知','DISPATCH'],briefing:['作戦詳細','BRIEFING'],help:['操作方法','MANUAL'],command:['指揮監督','COMMAND']
 };
 export function createStation({transition,mode,home,uiCue,selected,mission,plane,planeIndex,toggleAudio}){
-  const station=$('station'),buttons=new Map();
+  const station=$('station'),tabs=document.querySelectorAll('[data-personnel]');
   let routes,current;
   const parents={unit:'org',help:'settings',product:'fighters',fighters:'shop',gear:'shop',briefing:'stages',command:'stages'};
   const active=()=>['station','hangar'].includes(mode());
@@ -34,14 +34,14 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     $('page-title').textContent=sections[key][0];
     $('base-profile').textContent=$('rank').textContent+'　 '+$('money').textContent;
     $('page-context').textContent=plane().name+'　/　'+mission[selected()][0];
-    for(const [id,button] of buttons)button.setAttribute('aria-current',id===(key==='unit'?'org':['product','fighters','gear'].includes(key)?'shop':key)?'page':'false');
+    $('personnel').hidden=!['org','career','service'].includes(key);
+    for(const tab of tabs)tab.setAttribute('aria-current',tab.dataset.personnel===key?'page':'false');
     $('page-scroll').scrollTop=0;
     routes[key]?.(n);
     $('bar-title').textContent=$('page-title').textContent;
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
       $('page').animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:235});
     if(key!=='hangar')$('page-title').focus({preventScroll:true});
-    buttons.get(key)?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function back(){
     if(current?.key==='unit')visit(current.parent==='map'?'map':'org');
@@ -59,15 +59,10 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
   }
   function init(handlers){
     routes=handlers;
-    for(const [id,[name]] of Object.entries(sections)){
-      if(!['unit','help','fighters','gear','product','briefing','command','hangar','stages'].includes(id))$(id).onclick=()=>visit(id);
-      if(!['unit','fighters','gear','product','career','notice','briefing','command','help'].includes(id)){
-        const button=document.createElement('button');
-        button.textContent=name;
-        button.onclick=()=>visit(id);
-        buttons.set(id,button);$('directory').append(button);
-      }
+    for(const id of ['shop','org','map','staff','history','settings','career','notice']){
+      $(id).onclick=()=>visit(id);
     }
+    for(const tab of tabs)tab.onclick=()=>visit(tab.dataset.personnel);
     $('wallet').onclick=()=>visit('shop');
     $('base-profile').onclick=()=>visit('career');
     $('base-audio').onclick=toggleAudio;

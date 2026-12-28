@@ -8,12 +8,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
-<link rel="manifest" href="manifest.webmanifest?v=32">
+<link rel="manifest" href="manifest.webmanifest?v=33">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=32">
-<link rel="stylesheet" href="daylight.css?v=32">
-<link rel="stylesheet" href="deck.css?v=32">
-<link rel="stylesheet" href="organization.css?v=32">
+<link rel="stylesheet" href="flight.css?v=33">
+<link rel="stylesheet" href="daylight.css?v=33">
+<link rel="stylesheet" href="deck.css?v=33">
+<link rel="stylesheet" href="organization.css?v=33">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -64,10 +64,14 @@
     <b id="bar-title"></b><div id="inventory" aria-live="polite"><span>ミサイル <b id="stock-missiles"></b></span><span>機関銃弾 <b id="stock-bullets"></b></span></div><button id="base-profile"></button>
     <button id="base-audio" aria-label="音声切替"><svg><use href="#audio"/></svg></button>
   </div>
-  <div id="directory" aria-label="基地内の移動"></div>
   <div id="page-scroll">
     <article id="page">
       <div class="page-heading"><div><small id="section-code"></small><h2 id="page-title" tabindex="-1"></h2></div><span id="page-context"></span></div>
+      <div id="personnel" aria-label="人事" role="group" hidden>
+        <button data-personnel="career">階級表</button>
+        <button data-personnel="service">所属軍</button>
+        <button data-personnel="org">軍組織構成</button>
+      </div>
       <section id="stages" hidden><div id="missions"></div></section>
       <div id="page-content"></div>
     </article>
@@ -129,6 +133,6 @@
   <header><strong id="option-name"></strong><button type="button" id="close-picker">閉じる</button></header>
   <div id="option-cards"></div>
 </dialog>
-<script src="dist/sky.js?v=32"></script>
+<script src="dist/sky.js?v=33"></script>
 </body>
 </html>

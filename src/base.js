@@ -182,6 +182,7 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
       line('味方（自機を除く）',count(g.allies))+line('敵',count(g.entities))+line('耐久合計　味方 / 敵',(strength(g.allies)+g.player.hp)+' / '+strength(g.entities))+line('戦績',record(i))+'</section></div>',
       [['この作戦を選択',()=>{select(i);home(true)}],['練習を開始',()=>start(i)],['マップ',()=>visit('map')],...(canCommand(i)?[['指揮監督',()=>visit('command',i)]]:[])]);
   }
+  const personnel=organization({account,ranks,rank,refresh,facility,visit});
   const map=createAtlas(facility,visit);
   function career(){
     const top=highest(),active=rank();
@@ -190,9 +191,9 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
       return '<button data-grade="'+i+'" aria-pressed="'+(i===active)+'" '+(i>top?'disabled':'')+'><b>'+name+'</b><small>'+status+'</small><span>'+(i*500).toLocaleString('ja-JP')+' 評価</span></button>';
     }).join('');
     facility('階級表','<div class="grade-summary"><span>現在 <b>'+ranks[active]+'</b></span><span>最高階級 <b>'+ranks[top]+'</b></span><span>累計評価 <b>'+account.xp.toLocaleString('ja-JP')+'</b></span><span>次の昇進 <b>'+(top===18?'到達済み':'あと '+(500-account.xp%500))+'</b></span></div>'+
-      '<div class="grade-duty"><b>'+role(ranks[active])+'</b><button id="select-role">役職を選ぶ　›</button></div>'+
+      personnel.appointment()+
       '<p class="hint">到達済みの階級を選ぶと役職と指揮権が切り替わります。累計評価は維持されます。</p><div class="grade-list">'+cards+'</div>');
-    $('select-role').onclick=()=>visit('org');
+    personnel.bind();
     document.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{
       const value=Number(b.dataset.grade);
       if(!Number.isInteger(value)||value<0||value>highest()||value===rank())return;
@@ -221,5 +222,5 @@ export function setupBase({show,home,select,current,plane,visit,orders,sensitivi
     options.querySelector('button').onclick=()=>visit('briefing',[...deck.children].indexOf(nearest()));
     requestAnimationFrame(()=>deck.children[n].scrollIntoView({inline:'center',block:'nearest'}));
   }
-  return {...services,...organization({account,ranks,rank,refresh,facility,visit}),stages,map,career,settings,notice,history:records,briefing:details};
+  return {...services,org:personnel.org,unit:personnel.unit,service:personnel.service,stages,map,career,settings,notice,history:records,briefing:details};
 }

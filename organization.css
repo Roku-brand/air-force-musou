@@ -1,6 +1,5 @@
 /* Joint command chart and organization profiles */
 #menu #base-nav #org{gap:.45em;letter-spacing:0;padding-inline:1vw;font-size:clamp(10px,1.45vw,22px)}
-#station #directory button{padding-inline:clamp(5px,1vw,15px)}
 #menu #career #post{letter-spacing:0;white-space:nowrap;font-size:clamp(10px,min(1.45vw,3.1vh),19px)}
 #station:is([data-screen=org],[data-screen=unit]) #page{padding-bottom:20px}
 #station:is([data-screen=org],[data-screen=unit]) #page-scroll{scrollbar-width:thin}
@@ -63,7 +62,6 @@
  .grade-path,.relatives{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 
- #station #directory button{font-size:clamp(10px,1.4vw,12px)}
 }
 @media(max-width:720px){
  #station .hierarchy{--step:7px}
@@ -74,7 +72,6 @@
  #station .post-picker label{gap:.4em}
  #station .joint-line .node:last-child{margin-left:26%;width:74%}
  #station .node.mine b:before{display:none}
- #station #directory button{padding-inline:3px}
  #menu #base-nav #org{padding:0 4px;gap:4px}
 }
 @media(max-width:520px){
@@ -161,3 +158,27 @@
 #station #site-detail button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;border:none;border-bottom:1px solid #cad9e6;background:transparent;box-shadow:none;padding:5px 0;min-height:36px;margin:0;font-size:clamp(11px,1.28vw,16px)}
 #site-detail button:after{content:'›';color:#487596}
 #station #site-detail button:hover{background:#d3e7f6}
+
+/* Personnel pages share one horizontal navigation strip. */
+#station:is([data-screen=career],[data-screen=service],[data-screen=org]) .page-heading{display:none}
+#station:is([data-screen=career],[data-screen=service],[data-screen=org]) #page{padding-top:clamp(6px,1.8vh,22px)}
+#personnel:not([hidden]){display:flex;width:min(100%,620px);margin:0 auto clamp(6px,1.6vh,18px);background:#c8dae8;border-radius:8px;padding:3px;gap:3px}
+#station #personnel button{flex:1;min-height:clamp(32px,6vh,48px);font-size:clamp(12px,1.4vw,17px);color:#30516a;background:none;border:none;padding:0 4px;box-shadow:none;margin:0}
+#station #personnel button[aria-current=page]{background:#fff;color:#0a517d;box-shadow:0 2px 5px #0a375620}
+#station .grade-summary+.post-picker{margin-top:7px}
+#station .post-picker select{width:clamp(195px,34vw,410px)}
+#services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,30px);max-width:1030px;margin:auto}
+#station #services button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(5px,1.8vh,18px);margin:0;padding:clamp(9px,2.6vh,36px) 4px;color:var(--service);background:linear-gradient(160deg,#fff,var(--tint));border:2px solid #fff;border-radius:12px;box-shadow:0 4px 16px #123b5a17;font-size:inherit}
+#station #services button[aria-pressed=true]{border-color:var(--service)}
+#services svg{width:clamp(30px,10vh,86px);height:clamp(30px,10vh,86px);fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+#services b{font-size:clamp(18px,3vw,35px);line-height:1.1;letter-spacing:.1em}
+#services span{color:#42586b;line-height:1.6;font-weight:500}
+#services em{font-style:normal;background:white;color:var(--service);padding:.3em 1.4em;border-radius:5px}
+#services [aria-pressed=true] em{background:var(--service);color:white}
+#station .service-note,#station[data-screen=service] .hint{text-align:center;margin:.6em 0}
+#station .service-note{font-weight:bold}
+@media(max-height:440px){
+ #station #services button{gap:4px;padding:7px 2px}
+ #services span{line-height:1.35}
+ #services svg{width:30px;height:30px}
+}
