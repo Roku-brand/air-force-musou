@@ -76,7 +76,7 @@ const highest=()=>Math.min(ranks.length-1,Math.floor(account.xp/500));
 const rank=()=>Number.isInteger(account.selectedGrade)&&account.selectedGrade>=0&&account.selectedGrade<highest()?account.selectedGrade:highest();
 
 const funds=()=>yen(account.cash);
-export const role=name=>posting(account,ranks.indexOf(name))?.title??'第一機動隊員';
+export const role=name=>posting(account,ranks.indexOf(name))?.title??'第一航空機動隊・飛行線員';
 const commandLevels=[3,6];
 export const canCommand=i=>commandLevels.includes(i);
 export function refresh(){

@@ -634,8 +634,8 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   const base=require('./src/base.js');
   Object.assign(base.stock,{missiles:4,bullets:200});
   Object.assign(base.kit('falcon'),{paint:1,wing:true,part:3});
-  assert.equal(base.role('二等兵'),'第一機動隊員');
-  assert.equal(base.role('中尉'),'第一機動隊副隊長');
+  assert.equal(base.role('二等兵'),'第一航空機動隊・飛行線員');
+  assert.equal(base.role('中尉'),'第一航空機動隊・編隊長');
   assert.equal(base.role('少将'),'空軍司令部参謀長');
   assert.ok(base.allocate('falcon','ammo',3));
   assert.ok(!base.allocate('f35','ammo',2));
@@ -664,7 +664,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
 }
 {
   const {units,positions,posting,formation,command,issueOrder,deploy}=require('./src/organization.js');
-  assert.equal(units.length,38);
+  assert.equal(units.length,34);
   for(const u of units){
     assert.ok(u.parent===null?u.id===0:u.parent<u.id);
     assert.ok(positions(u.grade).some(p=>p.unit.id===u.id));
@@ -690,19 +690,42 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   const {sites}=require('./src/sites.js');
   assert.deepEqual(sites.flatMap(s=>s.ids).sort((a,b)=>a-b),units.map(u=>u.id));
   const sub=id=>units.filter(u=>u.parent===id).map(u=>u.name);
-  assert.deepEqual(sub(13),['北海艦隊','南海艦隊','沿岸警備団']);
-  assert.deepEqual(sub(14),sub(18));
-  assert.deepEqual(sub(25),['中央師団','東部師団','西部師団']);
-  assert.deepEqual(sub(30),sub(34));
+  assert.deepEqual(sub(2),['中央航空連隊','第一航空連隊','第二航空連隊']);
+  assert.deepEqual(sub(13),['中央艦隊','北海艦隊','南海艦隊']);
+  assert.deepEqual(sub(23),['中央師団','東部師団','西部方面隊']);
+  assert.deepEqual(sub(24),['近衛総隊','特殊作戦隊','補給作戦隊']);
+  for(const [branch,count] of [['air',7],['sea',6],['land',7]]){
+    const leaves=units.filter(u=>u.branch===branch&&!sub(u.id).length);
+    assert.equal(leaves.length,count);
+    for(const u of leaves){
+      const a={branch,posts:{[u.grade]:u.id+'-0'}};
+      assert.ok(command(a,u.grade,u.id).editable);
+      assert.ok(!command(a,u.grade-1,u.id).editable);
+    }
+  }
+  assert.equal(posting({branch:'sea',posts:{13:'15-0'}},13).title,'機動艦隊・空母艦長');
+  assert.equal(posting({branch:'land',posts:{10:'29-1'}},10).title,'第一師団・高射中隊長');
+  assert.equal(posting({branch:'land',posts:{11:'29-0'}},11).title,'第一師団・歩兵大隊長');
+  assert.equal(posting({branch:'land',posts:{13:'25-0'}},13).title,'近衛総隊長');
+  const v2={branch:'land',postUnit:27,servicePosts:{land:{11:'27-0'},sea:{12:'15-0'}},
+    forces:{structure:2,air:72,sea:36,land:48,budget:10000,orders:{
+      0:[4000,3500,2500],13:[15,14,6],14:[2,3,10],18:[2,3,9],22:[4,2],
+      25:[12,18,18],26:[6,4,2],30:[2,6,10],34:[2,6,10],32:[3]}}};
+  assert.deepEqual(command(v2,11,28).amounts,[8,10]);
+  assert.deepEqual(command(v2,11,29).amounts,[5]);
+  assert.deepEqual(command(v2,11,13).amounts,[6,15,14]);
+  assert.equal(v2.servicePosts.sea[12],'18-0');
+  assert.equal(v2.postUnit,25);
+  assert.equal(v2.forces.structure,3);
   const prior={posts:{16:'23-0',10:'18-0'},postUnit:18,forces:{budget:10000,air:72,sea:36,land:48,
     orders:{0:[4000,3500,2500],2:[32,20,20],13:[15,10,10],14:[3,12],17:[6,4],20:[6,4],
       23:[16,20,12],24:[8,8],27:[12,8],30:[6,6]}}};
-  assert.deepEqual(command(prior,16,25).amounts,[12,16,20]);
-  assert.ok(command(prior,16,25).editable);
-  assert.equal(posting(prior,10).title,'陸戦隊長');
-  assert.equal(command(prior,10,23).limit,6);
+  assert.deepEqual(command(prior,16,23).amounts,[12,16,20]);
+  assert.ok(command(prior,16,23).editable);
+  assert.equal(posting(prior,10).title,'陸戦隊・陸戦中隊長');
+  assert.equal(command(prior,10,16).limit,6);
   const legacy={activeUnit:4,formations:{4:{size:2,position:1,reserve:0}}};
-  assert.equal(formation(legacy,10).squad,'第一機動隊');
+  assert.equal(formation(legacy,10).squad,'第一航空機動隊');
   assert.equal(formation(legacy,9).size,2);
   const a={posts:{18:'0-0',16:'2-0',13:'3-0',10:'4-0'},team:{pilot:0}};
   assert.ok(!issueOrder(a,18,2,[24,24,24]));
