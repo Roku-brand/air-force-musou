@@ -1,4 +1,4 @@
-import {initFunds} from './treasury.js';
+import {initFunds,corps,yen} from './treasury.js';
 import {highestGrade,servicing,clock,expedite,repairPrice} from './progression.js';
 export {highestGrade};
 import {southern} from './sortie.ts';
@@ -418,7 +418,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
       const hq=units.find(u=>u.parent===0&&u.branch===id);
       return '<button class="'+id+'" data-service="'+id+'" aria-pressed="'+(id===a.branch)+'">'+
         '<i style="--slice:'+i*50+'%"></i><div>'+arms(id)+'<b>'+branches[id]+'</b><small>'+['AIR FORCE','NAVY','ARMY'][i]+'</small>'+
-        '<strong>'+mission[id]+'</strong><span>'+children(hq.id).map(u=>u.name).join(' ／ ')+'</span></div>'+
+        '<div class="branch-stock"><b>'+a.forces[id]+corps[id].suffix+'</b><span>予算 '+yen(a.forces.funds[id])+'</span></div><strong>'+mission[id]+'</strong><span>'+children(hq.id).map(u=>u.name).join(' ／ ')+'</span></div>'+
         '<em>'+(id===a.branch?'✓ 所属中':'転属する　›')+'</em></button>';
     }).join('');
     facility('所属軍','<div id="services">'+cards+'</div><p class="service-note" aria-live="polite">'+
@@ -426,7 +426,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     document.querySelectorAll('[data-service]').forEach(b=>b.onclick=()=>{
       const id=b.dataset.service;
       if(!services.includes(id)||id===a.branch)return;
-      a.branch=id;state.z=0;
+      a.branch=id;state.filter='';state.z=0;
       if(a.preferences.autoSite!==false){
         a.preferences.autoSite=true;a.preferences.site={air:1,sea:0,land:3}[id];
       }
@@ -440,7 +440,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
   function appoint(key,grade=rank()){
     const p=takeOffice(a,grade,key);
     if(!p)return false;
-    state.z=0;refresh();cue('confirm');
+    state.filter='';state.z=0;refresh();cue('confirm');
     citation('任命辞令　'+ranks[grade],p.title,grade);
     return true;
   }
@@ -469,21 +469,23 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
   }
   function org(){
     const post=posting(a,rank()),mine=post.unit;
+    const path=new Set();
+    for(let u=mine;u;u=units[u.parent])path.add(u.id);
     const node=u=>{
       const c=command(a,rank(),u.id);
       const count=sum(c.ready),pct=c.limit?Math.round(100*count/c.limit):0;
       const strength=u.id===1?'幕僚機関':u.id===0?'三軍統括':c.limit+c.suffix;
-      return '<button data-unit="'+u.id+'" class="node '+u.branch+(u===mine?' mine':'')+
+      return '<button data-unit="'+u.id+'" class="node '+u.branch+(path.has(u.id)?' lineage':'')+(u===mine?' mine':'')+
         (c.editable?' commandable':'')+(u.branch!=='joint'&&u.branch!==a.branch&&!c.editable?' external':'')+
         (u.id>1&&(!count||pct<80)?' deficit':'')+'">'+arms(u.branch,u.id)+'<span><b>'+u.name+'</b><small>'+ranks[u.grade]+'　'+strength+'</small></span></button>';
     };
-    const tree=children(0).map(u=>'<div class="corps '+u.branch+'"><div class="supreme">'+node(u)+
+    const tree=children(0).map(u=>'<div data-corps-id="'+u.branch+'" class="corps '+u.branch+'"><div class="supreme">'+node(u)+
       '<button data-fold aria-label="'+u.name+'の展開切替" aria-expanded="true">−</button></div><div class="regiments">'+children(u.id).map(v=>
       '<div class="regiment">'+node(v)+'<div class="detachments" role="group" aria-label="'+v.name+'の直属部隊">'+children(v.id).map(child=>'<div class="sub-unit">'+node(child)+'</div>').join('')+'</div></div>').join('')+'</div></div>').join('');
     facility('軍組織構成','<div class="org-tools">'+appointment()+'<button id="org-mine">所属部隊</button><button id="org-all">全体</button>'+
       '<button id="org-minus" aria-label="縮小">−</button><output id="org-scale"></output><button id="org-plus" aria-label="拡大">＋</button></div>'+
       '<div id="org-frame" tabindex="0"><div id="org-tree"><div class="joint-line">'+node(units[0])+'<span>輔弼</span>'+node(units[1])+'</div><div class="org-columns">'+tree+'</div></div></div>'+
-      '<div class="chart-legend"><b>最高階級　'+ranks[highestGrade(a)]+'</b><span>所属</span><span>指揮可</span><span>戦力不足</span><span>管轄外</span></div>');
+      '<div class="chart-legend"><div class="branch-filters" role="group" aria-label="表示する軍">'+['',...services].map(id=>'<button data-tree="'+id+'">'+(branches[id]||'三軍')+'</button>').join('')+'</div><span>所属</span><span>指揮可</span><span>戦力不足</span><span>管轄外</span></div>');
     bind();chartControls(state);
   }
   function unit(id,opened=-1){

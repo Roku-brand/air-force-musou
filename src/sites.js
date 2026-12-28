@@ -14,3 +14,12 @@ export const sites=[
   ['榛野','中央駐屯地',634,321,'land',[23,24,26],'首都東側の山麓に陸軍司令部と中央総隊を置く。'],
   ['舟橋','兵站集積地',507,377,'land',[27],'河港と貨物駅を直結し、両方面の駐屯地に物資を中継する。']
 ].map(([name,type,x,y,branch,ids,note])=>({name,type,x,y,branch,ids,note}));
+// One theatre coordinate system for the briefing and the interactive atlas.
+export const patrolArea={x:695,y:540};
+export function patrolMap(){
+  const {x,y}=patrolArea;
+  const bases=[22,11].map(id=>sites.find(s=>s.ids.includes(id)));
+  const routes=bases.map((b,i)=>'<path d="M'+b.x+' '+b.y+' Q'+(i?770:650)+' 543 '+x+' '+y+'" fill="none" stroke="#ffe291" stroke-width="2" stroke-dasharray="6 4"/><circle cx="'+b.x+'" cy="'+b.y+'" r="6" fill="#65daff" stroke="white" stroke-width="2"/><text x="'+b.x+'" y="'+(b.y-13)+'">'+b.name+'</text>').join('');
+  return '<svg class="patrol-chart" viewBox="492 419 484 169" role="img" aria-label="潮見と遠島から南部海岸の作戦海域へ"><image href="art/relief.jpg" width="1000" height="600" preserveAspectRatio="none"/><rect x="492" y="419" width="484" height="169" fill="#041c36" opacity=".32"/>'+routes+
+    '<g transform="translate('+x+' '+y+')"><circle r="21" fill="#ff502654" stroke="#ffb18c" stroke-width="1.6"/><path d="M0 -11L11 0 0 11 -11 0Z" fill="#ff674c" stroke="white" stroke-width="2"/><text x="44" y="-33">侵犯海域</text></g></svg>';
+}

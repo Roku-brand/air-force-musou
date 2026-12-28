@@ -21,9 +21,9 @@ export function debrief(g){
   const s=g.summary,rows=strengthReport(g);
   const back=rows.reduce((n,r)=>n+r.back,0),lost=rows.reduce((n,r)=>n+r.lost,0);
   const win=g.result==='win';
-  const medal=g.newMedals.length?'<div class="citations">★ '+g.newMedals.join('　★ ')+'</div>':'';
+  const medal=g.newMedals.length?'<div class="decorations" aria-label="勲章授与">'+g.newMedals.map((title,i)=>'<span style="--delay:'+i*.14+'s"><i aria-hidden="true">★</i>'+title+'</span>').join('')+'</div>':'';
   const overview='<div class="report-overview">'+
-    (win?'<canvas id="return-view" width="400" height="240" aria-label="帰還した機体"></canvas>':'')+
+    (win?'<div class="flypast"><canvas id="return-view" width="400" height="240" aria-label="帰還した機体"></canvas><small>帰還確認　'+g.plane.name+'</small></div>':'')+
     '<div><div class="report-top"><div class="rating"><small>作戦評価</small><b>'+s.rating+'</b></div><div><strong>'+missionAt(g.level)[0]+'</strong><p>'+g.plane.name+'　／　'+g.time.toFixed(1)+' 秒</p></div></div>'+
     '<div class="report-pay"><b>追加予算　+'+s.pay+(g.limited?'':'（練習40%）')+(s.bonus?'　<small>初回報酬含む</small>':'')+'</b><strong>功績　+'+s.xp+'</strong></div>'+
     '<div class="report-progress">'+s.rank+'<progress max="'+s.span+'" value="'+s.value+'"></progress>'+(s.next?s.next+'まで '+(s.span-s.value):'最高階級')+'</div></div></div>'+

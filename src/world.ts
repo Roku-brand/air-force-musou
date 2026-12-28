@@ -318,9 +318,11 @@ function initWorld(el:HTMLCanvasElement){
   hangar.environmentIntensity=1.26;
   const key=new T.DirectionalLight(0xfff1df,3.6),rim=new T.DirectionalLight(0x92caff,4.5);
   key.position.set(-4,8,3);rim.position.set(3,3,-6);
-  hangar.add(mount,key,rim,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
+  const overhead=new T.DirectionalLight(0xf1f8ff,1.25);
+  overhead.position.set(3,8,1);
+  hangar.add(mount,key,rim,overhead,new T.HemisphereLight(0xe0edff,0x758da5,1.1));
   let display:ReturnType<typeof apron>|undefined;
-  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0,site=-1,light=1,options={},zoom=1)=>{
+  frame.preview=(plane:Aircraft,yaw:number,pitch:number,t:number,area:DOMRect,paint=0,site=-1,light=1,options={},zoom=1,floor?:CanvasRenderingContext2D)=>{
     if(renderer.getContext().isContextLost())return false;
     const width=el.clientWidth,height=el.clientHeight;
     renderer.setViewport(0,0,el.width,el.height);
@@ -330,10 +332,11 @@ function initWorld(el:HTMLCanvasElement){
     const extent=max(plane.tip[0],plane.nose,abs(plane.tail));
     if(site>=0)display??=apron(hangar,gear,aircraftModel('falcon'));
     display?.(site,t,yaw,extent);
-    key.intensity=3.6*light;rim.intensity=4.5*light;
+    overhead.visible=site<0;
+    key.intensity=(site<0?3.05:3.6)*light;rim.intensity=4.5*light;
     key.color.setHex(site<0?0xfff1df:light<.55?0x8bbfff:light<1?0xffc185:0xfff1df);
     hangar.environmentIntensity=(site<0?1.26:1.49)*light;
-    rim.position.x=site<0?3:3+Math.sin(t*.22)*1.6;
+    rim.position.x=site<0?3+Math.sin(t*.45):3+Math.sin(t*.22)*1.6;
     const distance=extent*4.22/zoom*height/min(area.width,area.height*1.17);
     lens.position.set(0,distance*sin(pitch),distance*cos(pitch));
     lens.lookAt(0,0,0);
@@ -341,6 +344,23 @@ function initWorld(el:HTMLCanvasElement){
     lens.projectionMatrix.elements[8]=1-(area.left*2+area.width)/width;
     lens.projectionMatrix.elements[9]=(area.top*2+area.height)/height-1;
     lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
+    // Mirror the actual meshes under the floor, then fade their reflected light.
+    if(floor&&site<0&&pitch>.04&&pitch<1.12){
+      mount.scale.y=-1;
+      mount.position.y=-extent*.52;
+      renderer.render(hangar,lens);
+      mount.scale.y=1;
+      mount.position.y=0;
+      const cy=area.top+area.height*.5;
+      floor.save();
+      floor.globalAlpha=.34*Math.min(1,(pitch-.04)*5,(1.12-pitch)*5);
+      floor.drawImage(el,0,0,width,height);
+      floor.globalCompositeOperation='destination-in';floor.globalAlpha=1;
+      const fade=floor.createLinearGradient(0,cy,0,cy+area.height*.54);
+      fade.addColorStop(0,'#0000');fade.addColorStop(.28,'#000');fade.addColorStop(1,'#0000');
+      floor.fillStyle=fade;floor.fillRect(0,0,width,height);
+      floor.restore();
+    }
     renderer.render(hangar,lens);
     return true;
   };

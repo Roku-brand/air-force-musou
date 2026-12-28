@@ -334,6 +334,14 @@ try{
   await page.click('#page-back');
   await page.click('#org');
   assert.equal(await page.locator('[data-unit]').count(),34);
+  assert.match(await page.getAttribute('.command-trace path','d'),/V/);
+  for(const branch of ['sea','land','air']){
+    await page.click('[data-tree="'+branch+'"]');
+    assert.equal(await page.locator('.corps:visible').count(),1);
+    assert.ok(await page.isVisible('.corps.'+branch));
+  }
+  await page.click('#org-all');
+  assert.equal(await page.locator('.corps:visible').count(),3);
   assert.equal(await page.locator('#directory').count(),0);
   await page.click('[data-personnel=service]');
   await page.click('[data-service=sea]');
@@ -435,6 +443,10 @@ try{
   await page.click('#choose');
   await page.click('#staff');
   assert.match(await page.innerText('#info'),/南部海岸・領海侵犯/);
+  await page.click('#brief-map');
+  await page.waitForSelector('#patrol-pin');
+  assert.match(await page.textContent('#site-detail'),/第四区艦隊/);
+  await page.click('#patrol-pin');
   assert.equal(await page.locator('[data-request]').count(),2);
   assert.match(await page.textContent('[data-request="22"]'),/第四区艦隊/);
   assert.match(await page.textContent('[data-request="11"]'),/858航空隊/);

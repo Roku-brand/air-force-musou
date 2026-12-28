@@ -1,3 +1,4 @@
+import {patrolMap} from './sites.js';
 import {arsenalPages} from './arsenal.js';
 import {yen,spend,totalFunds,credit} from './treasury.js';
 export {yen};
@@ -92,13 +93,14 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial,
       const v=roster.find(o=>o.id===id);
       return '<button data-request="'+id+'">'+v.squad+'　<b>'+v.size+v.suffix+'</b>　›</button>';
     }).join('');
-    const load=service.wait?'定期整備中　残り <span id="service-clock">'+clock(service.wait)+'</span>':owned?armed?(m.grant?'初回支給　':'搭載済み　')+'ミサイル '+m.ammo+'発　機銃弾 '+m.bullets+'発':'整備工場で弾薬を搭載してください':'整備工場で保有機を選択してください';
+    const load=service.wait?'定期整備中　残り <span id="service-clock">'+clock(service.wait)+'</span>':owned?armed?(m.grant?'初回支給':'搭載済み')+'<br><span>ミサイル '+m.ammo+'発</span>　<span>機銃弾 '+m.bullets+'発</span>':'整備工場で弾薬を搭載してください':'整備工場で保有機を選択してください';
     const command=rank()>=14;
     facility('参謀本部','<section id="patrol"><div class="dispatch-art"><small>作戦指令　01　／　'+(record?record.wins+'回達成　最短 '+record.best+'秒':'緊急出撃')+'</small>'+
-      '<h2>'+southern.title+'</h2><p>南部海岸にて領海侵犯発生。第四区艦隊、858航空隊に出撃を要請する。</p><strong>'+southern.objective+'</strong></div>'+
-      '<div class="dispatch-prep"><div>'+units+'</div><button id="patrol-fit"><b>'+p.name+'</b>　'+load+'　›</button>'+
-      '<div><button id="patrol-go" class="primary" '+(!owned||!armed||service.wait?'disabled':'')+'>'+(service.wait?'整備中':owned&&armed?'自機操縦　›':'出撃準備が必要です')+'</button>'+(command?'<button id="patrol-command" '+(!owned||!armed||service.wait?'disabled':'')+'>指揮監督　›</button>':'')+'</div><small>'+(command?'操縦中は副官が指揮。一時停止から指揮に戻れます。':'准将から指揮監督も選択可。')+'</small><small>'+(service.wait?'整備完了後に再出撃できます。':'定期整備まで '+(5-service.uses)+'戦　／　帰還時に残弾を保持')+'</small></div></section>'+
+      '<h2>'+southern.title+'</h2><button id="brief-map" aria-label="作戦海域をマップで開く">'+patrolMap()+'<span>作戦地図　›</span></button><p>第四区艦隊・858航空隊に出撃を要請。</p><strong>'+southern.objective+'</strong></div>'+
+      '<div class="dispatch-prep"><div>'+units+'</div><button id="patrol-fit"><b>'+p.name+'</b><span>'+load+'</span><b>›</b></button>'+
+      '<div><button id="patrol-go" class="primary" '+(!owned||!armed||service.wait?'disabled':'')+'>'+(service.wait?'整備中':owned&&armed?'自機操縦　›':'出撃準備が必要です')+'</button>'+(command?'<button id="patrol-command" '+(!owned||!armed||service.wait?'disabled':'')+'>指揮監督　›</button>':'')+'</div><small>'+(command?'操縦中は副官が指揮。一時停止で切替可。':'准将から指揮監督も選択可。')+'</small><small>'+(service.wait?'整備完了後に再出撃できます。':'定期整備まで '+(5-service.uses)+'戦　／　帰還時に残弾を保持')+'</small></div></section>'+
       '<div id="muster"><h3>全軍の出撃体制</h3>'+panels+'</div>');
+    $('brief-map').onclick=()=>visit('map',1);
     if(command)$('patrol-command').onclick=()=>start(southern.level,true);
     $('patrol-fit').onclick=()=>visit('hangar');
     $('patrol-go').onclick=()=>{if(!$('patrol-go').disabled)start(southern.level)};

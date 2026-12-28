@@ -4,6 +4,11 @@ import {command,highestGrade} from './organization.js';
 import {sum} from './strength.js';
 import {arms} from './personnel.js';
 
+const silhouettes={
+  air:'M4 36L15 33 11 11 18 12 34 29 59 26 72 18 88 18 104 25 131 29 143 33 130 36 91 37 49 54 34 54 58 37 24 38 13 43 6 42Z',
+  sea:'M3 33L28 33 32 26 39 26 39 19 48 19 49 12 51 12 51 19 64 19 67 28 76 28 81 16 86 16 86 11 91 11 91 5 93 5 93 11 98 11 98 15 104 15 104 21 109 26 113 26 116 31 125 31 125 27 137 24 138 26 130 29 131 31 146 29 135 47 21 47 10 43Z M15 51H139V53H15Z',
+  land:'M13 43H22V36L33 30H44L47 22H56V16H64V23H81L87 27 119 11 122 15 89 33 84 37H74L88 45H110V49H71L60 42 52 48H16Z M35 37a10 10 0 1 0 .1 0M68 37a10 10 0 1 0 .1 0'
+};
 const $=id=>document.getElementById(id);
 export function census(a,grade,b){
   const total=a.forces[b];
@@ -29,7 +34,7 @@ export function arsenalPages(a,grade,facility,visit,refresh){
     const cards=branches.map((b,i)=>{
       const d=corps[b],state=census(a,grade(),b);
       return '<button class="ledger-card '+b+'" data-corps="'+i+'"><div>'+arms(b)+'<b>'+d.name+'</b><small>配分 '+a.forces.orders[0][i]+'%　›</small></div>'+
-        '<div><strong>'+state.total+d.suffix+'</strong><span>'+yen(a.forces.funds[b])+'</span></div>'+metrics(state)+'</button>';
+        '<div class="equipment-mark"><strong>'+state.total+d.suffix+'</strong><svg viewBox="0 0 150 60" aria-hidden="true"><path fill="currentColor" d="'+silhouettes[b]+'"/></svg></div><div class="branch-money">予算　'+yen(a.forces.funds[b])+'</div>'+metrics(state)+'</button>';
     });
     facility('軍備管理','<div class="ledger"><div class="ledger-head"><span>軍事予算残高　<b>'+yen(totalFunds(a))+'</b></span><button id="shares">追加予算の配分率　›</button></div>'+
       '<div class="ledger-cards">'+cards.join('')+'</div>'+

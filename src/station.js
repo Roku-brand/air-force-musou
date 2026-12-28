@@ -15,6 +15,7 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=(['planning','unit'].includes(key)?units.length:mission.length))return;
     const hash='#base/'+key+'/'+n;
     const parent=restore?history.state?.parent??parents[key]:
+      key==='map'&&active()&&current?.key==='staff'?'staff':
       key==='planning'&&current?.key==='arsenal'?'arsenal':
       key==='planning'&&current?.key==='shop'?'shop':
       key==='planning'?(['map','staff'].includes(current?.parent)?current.parent:'org'):

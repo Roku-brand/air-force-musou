@@ -352,5 +352,5 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
     options.querySelector('button').onclick=()=>visit('briefing',[...deck.children].indexOf(nearest()));
     requestAnimationFrame(()=>deck.children[n].scrollIntoView({inline:'center',block:'nearest'}));
   }
-  return {...services,org:personnel.org,unit:personnel.unit,planning:personnel.planning,service:personnel.service,stages,map,career,settings,notice,history:records,briefing:details};
+  return {...services,org:personnel.org,unit:personnel.unit,planning:personnel.planning,service:personnel.service,stages,map:i=>i===1&&history.state?.parent==='staff'?map.patrol():map(),career,settings,notice,history:records,briefing:details};
 }

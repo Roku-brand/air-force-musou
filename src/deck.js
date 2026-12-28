@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const motion=()=>!matchMedia('(prefers-reduced-motion:reduce)').matches;
 const star='<path d="M0-7 2-2 7-2 3 1 4 6 0 3-4 6-3 1-7-2-2-2Z"/>';
 const wings='<path d="M-31-8h17l8 9-5 3-5-6h-10zM-24 0h7l6 7-5-1z"/>';
+let stamp=0;
 let lastGrade,promoted=false;
 export function decorateRank(grade){
   if(lastGrade===grade)return;
@@ -28,7 +29,9 @@ export function rankArt(grade){
     if(tier>=3)art+='<path d="M-10 5 0 10 10 5v4L0 14-10 9Z"/>';
   }
   if(tier===1)art+='<path d="M-24-13h3v26h-3zm45 0h3v26h-3z"/>';
-  return art;
+  const id='alloy-'+(++stamp);
+  const colors=tier<2?['#fffde8','#abbfcf','#fdfbf6','#788ba2','#e8f2fb']:['#fff9c7','#dc9025','#fff6b0','#ac5e0c','#ffdd75'];
+  return '<defs><linearGradient id="'+id+'" x1="0" y1="0" x2=".32" y2="1">'+colors.map((color,i)=>'<stop offset="'+i/4+'" stop-color="'+color+'"/>').join('')+'</linearGradient></defs><g fill="url(#'+id+')" stroke="'+(tier<2?'#6a7e94':'#a56312')+'" stroke-width=".48" stroke-linejoin="round">'+art+'</g>';
 }
 export function welcome(){
   if(promoted&&motion())$('insignia').animate([

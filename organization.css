@@ -461,3 +461,74 @@
 #flight.commanding ~ #transmission,body:has(#operations:not([hidden])) #transmission{bottom:calc(90px + var(--bottom-safe))}
 #planner .doctrine{display:flex;align-items:center;gap:12px;margin:.5em 0}
 #planner .doctrine select{min-height:34px;min-width:105px}
+/* Service filters and the active chain of command */
+.command-trace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#org-tree .lineage:not(.mine){outline:2px solid #dfa234;outline-offset:0}
+#org-tree .corps[hidden],#org-tree.one-service .joint-line,#org-tree.one-service .supreme:before{display:none}
+#org-tree.one-service{padding:8px}
+#org-tree.one-service .corps:after{display:none}
+.branch-filters{display:flex;gap:2px;background:#b8d0de88;border-radius:5px;padding:2px}
+#station .branch-filters button{background:transparent;border:none;box-shadow:none;border-radius:4px;font-size:clamp(11px,1.33vw,16px);min-height:30px;padding:2px .87em}
+#station .branch-filters button[aria-pressed=true]{background:#163f60;color:#fff}
+.chart-legend{gap:1.25vw}
+.chart-legend span{white-space:nowrap}
+#station #services .branch-stock{margin-top:.45em;padding:.25em .65em;background:#081c32b8;border:1px solid #e5f5ff4a;border-radius:4px;font-size:clamp(11px,1.35vw,18px);color:white;line-height:1.25;max-width:96%;overflow-wrap:anywhere}
+#station #services .branch-stock b{font-size:1.25em;color:#ffe19b;padding:0;letter-spacing:0}
+#services button>div{bottom:22%}
+#services button:before{background:linear-gradient(180deg,#0a253200 10%,#0419328c 46%,#061831f2)}
+#station .grade-band button[aria-pressed=true] .stripes,.commission .stripes{filter:drop-shadow(0 2px 0 #713812) drop-shadow(0 0 6px #ffdf8a73)}
+.ledger-card .equipment-mark{padding:.16em 0;border-bottom:1px solid #d2e4ee}
+.ledger-card .equipment-mark strong{font:bold clamp(24px,3.3vw,46px)/1.1 Arial,sans-serif;letter-spacing:-.035em}
+.ledger-card .equipment-mark svg{width:49%;height:3em;color:var(--stripe,#2577ac);filter:drop-shadow(0 3px 1px #163e551a)}
+.branch-money{font-weight:700;color:#31516a;overflow-wrap:anywhere}
+#station .ledger-card:hover{border-top-color:#e5a42a;background:#fff}
+#sheet button b{width:calc(clamp(20px,3vw,36px)*var(--scale,1));box-shadow:0 0 0 2px #092a4455,0 2px 6px #021422}
+#sheet button .crest{width:90%;height:90%;color:inherit}
+#site-detail .crest{width:23px;height:23px;flex:none;color:#154d70}
+#site-detail button span{flex:1;padding-left:5px}
+#sheet #patrol-pin i{display:block;width:15px;height:15px;transform:rotate(45deg);border:2px solid #ffe6a7;background:#d94626;box-shadow:0 0 0 5px #ff603963;animation:alert-ping 2s ease-out infinite}
+@keyframes alert-ping{0%,100%{box-shadow:0 0 0 2px #ff8336aa}75%{box-shadow:0 0 0 10px #ff833600}}
+#station #brief-map{position:relative;display:block;width:100%;padding:0;overflow:hidden;min-height:0;height:clamp(94px,24vh,250px);border-radius:4px;border:1px solid #79acd082;background:#102b42}
+.patrol-chart{display:block;width:100%;height:100%;background:repeating-linear-gradient(90deg,#194263 0 1px,transparent 1px 26px)}
+.patrol-chart text{font:700 19px sans-serif;fill:white;paint-order:stroke;stroke:#0b263f;stroke-width:4px;text-anchor:middle}
+#brief-map span{position:absolute;right:4px;top:4px;background:#071f37ce;color:#fff;padding:3px 7px;border-radius:2px;font-size:11px}
+#station #patrol .dispatch-art{background:linear-gradient(132deg,#102f4b,#0a223a);gap:clamp(4px,1.2vh,12px)}
+#station #patrol .dispatch-art p,#station #patrol .dispatch-art strong{font-size:clamp(11px,1.43vw,17px);line-height:1.4}
+#panel .report-overview .flypast{flex:0 0 29%;position:relative;overflow:hidden;border:1px solid #92c2e15c;border-radius:5px}
+#panel .flypast #return-view{width:100%}
+.flypast small{position:absolute;bottom:0;left:0;right:0;padding:.5em;background:linear-gradient(transparent,#041e35df);color:white;font-weight:bold}
+.decorations{display:flex;flex-wrap:wrap;gap:.5em;padding:.45em 0}
+.decorations span{display:flex;align-items:center;gap:.5em;background:linear-gradient(110deg,#473625,#76603b55);padding:.32em 1em .32em .5em;border-radius:3px;color:#ffe09a;font-weight:700;animation:award-in .55s var(--delay) backwards}
+.decorations i{display:grid;place-items:center;width:1.6em;height:1.6em;font-style:normal;font-size:1.25em;color:#8e470c;border-radius:50%;background:linear-gradient(145deg,#fffaca,#d38a29 48%,#fff0a1);border:2px double #ffe0a1;box-shadow:0 1px 4px #0006}
+@keyframes award-in{from{opacity:0;transform:translateY(8px) scale(.94)}}
+#panel.debrief .commission{background:linear-gradient(110deg,#122a48 16%,#5a4b30,#102b49 82%);border-left:4px solid #ffdf88;animation:commission .6s ease-out}
+@media(max-height:470px){
+ #station #services .branch-stock{font-size:11px}
+ #services button>div{bottom:24%}
+ .ledger-card .equipment-mark svg{height:2.4em}
+ #station button.ledger-card{gap:5px}
+ #station .ledger-head button{min-height:32px}
+ #station .branch-filters button{min-height:26px;padding:2px .65em}
+}
+@media(prefers-reduced-motion:reduce){#sheet #patrol-pin i,.decorations span,#panel.debrief .commission{animation:none}}
+#station .ledger-card{grid-template-columns:minmax(0,1fr);justify-items:stretch}
+#panel.debrief .commission span{min-width:0;line-height:1.4}
+#panel.debrief .commission b{white-space:nowrap}
+#panel.debrief .commission .stripes{animation:award-in .55s ease-out}
+#sheet button .crest{filter:none}
+@media(max-height:470px){
+ #panel.debrief .report-overview .flypast{flex-basis:24%}
+ #panel.debrief .report-pay{font-size:1.05em;gap:.5em}
+ .decorations{padding:.28em 0}
+ .grant-line{margin:.22em 0}
+ #panel.debrief #actions{margin-top:6px}
+ #panel.debrief .report-progress{margin:.4em 0}
+ #panel.debrief[open]{padding-top:7px;padding-bottom:8px}
+ #station .branch-filters button{min-width:36px}
+}
+@media(prefers-reduced-motion:reduce){#panel.debrief .commission .stripes{animation:none}}
+#station #services .branch-stock{display:flex;gap:0 .75em;flex-wrap:wrap;align-items:center;justify-content:center}
+#services .branch-stock span{display:block;font:inherit;margin:0;white-space:nowrap}
+#station .dispatch-prep #patrol-fit{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 10px}
+#patrol-fit span span{display:inline-block;white-space:nowrap}
+@media(max-width:740px){#station #services .branch-stock{padding:.25em .45em;font-size:10px}}

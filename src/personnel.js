@@ -28,6 +28,48 @@ export function chartControls(state){
   const frame=$('org-frame'),chart=$('org-tree');
   const bounds=()=>({w:frame.clientWidth,h:frame.clientHeight});
   const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+  const groups=[...chart.querySelectorAll('.corps')];
+  const tabs=[...document.querySelectorAll('[data-tree]')];
+  // Coordinates stay in chart space even on the portrait fallback and at pinch zoom.
+  function lineage(){
+    chart.querySelector('.command-trace')?.remove();
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','command-trace');svg.setAttribute('aria-hidden','true');
+    function centre(el){
+      let x=el.offsetWidth/2,y=0;
+      for(let p=el;p&&p!==chart;p=p.offsetParent){x+=p.offsetLeft;y+=p.offsetTop}
+      return {x,y,h:el.offsetHeight};
+    }
+    let prev,d='';
+    for(const el of chart.querySelectorAll('.lineage')){
+      if(!el.offsetWidth||!el.getClientRects().length||el.closest('.folded .regiments'))continue;
+      const here=centre(el);
+      if(prev&&here.y>prev.y){
+        const start=prev.y+prev.h;
+        d+='M'+prev.x+' '+start+' V'+(start+here.y)/2+' H'+here.x+' V'+here.y;
+      }
+      prev=here;
+    }
+    svg.innerHTML='<path d="'+d+'" fill="none" stroke="#e8a11b" stroke-width="4" stroke-linejoin="round"/>';
+    chart.append(svg);
+  }
+  function filter(value,fit=true){
+    state.filter=value;
+    groups.forEach(group=>{
+      group.hidden=!!value&&group.dataset.corpsId!==value;
+      if(fit&&!group.hidden){
+        group.classList.remove('folded');
+        const btn=group.querySelector('[data-fold]');
+        btn.setAttribute('aria-expanded','true');btn.textContent='−';
+      }
+    });
+    tabs.forEach(tab=>tab.setAttribute('aria-pressed',String(tab.dataset.tree===value)));
+    chart.classList.toggle('one-service',!!value);
+    lineage();
+    if(fit)zoom(Math.min(frame.clientWidth/chart.offsetWidth,frame.clientHeight/chart.offsetHeight));
+  }
+  tabs.forEach(tab=>tab.onclick=()=>filter(tab.dataset.tree));
+  filter(state.filter||'',false);
   function draw(){
     const {w,h}=bounds(),{z}=state;
     const x=chart.offsetWidth*z,y=chart.offsetHeight*z;
@@ -48,18 +90,20 @@ export function chartControls(state){
   function mine(){
     const current=chart.querySelector('.mine');
     const branch=current?.closest('.corps');
+    if(state.filter&&(!branch||branch.hidden||current.closest('.joint-line')))filter('',false);
     if(branch?.classList.contains('folded')){
       branch.classList.remove('folded');
       const toggle=branch.querySelector('[data-fold]');
       toggle.setAttribute('aria-expanded','true');toggle.textContent='−';
     }
     if(!current)return;
+    lineage();
     const row=current.closest('.regiment')?.offsetWidth??320;
     zoom(Math.min(1.15,Math.max(.8,frame.clientHeight/198),frame.clientWidth/(row+40)));
     focus(current);
   }
   $('org-mine').onclick=mine;
-  $('org-all').onclick=()=>zoom(Math.min(frame.clientWidth/chart.offsetWidth,frame.clientHeight/chart.offsetHeight));
+  $('org-all').onclick=()=>filter('');
   $('org-plus').onclick=()=>zoom(state.z*1.23);
   $('org-minus').onclick=()=>zoom(state.z/1.23);
   chart.querySelectorAll('[data-fold]').forEach(b=>{
@@ -67,7 +111,7 @@ export function chartControls(state){
     b.onclick=()=>{
       const folded=group.classList.toggle('folded');
       b.setAttribute('aria-expanded',String(!folded));b.textContent=folded?'＋':'−';
-      draw();focus(b.parentElement);
+      lineage();draw();focus(b.parentElement);
     };
   });
   frame.onwheel=e=>{e.preventDefault();const b=gameRect(frame);zoom(state.z*Math.exp(-e.deltaY*.0014),gameX(e)-b.left,gameY(e)-b.top)};

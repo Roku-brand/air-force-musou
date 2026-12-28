@@ -527,7 +527,7 @@ function showcase(now){
   const idle=moving&&!deck.active?Math.max(0,now-deck.last-1600):0;
   const yaw=deck.heading-(bomber?.44:0)+Math.sin(idle*.00028)*.075+.36*(1-ease)**2;
   const zoom=(bomber?1.56:1.43)*deck.zoom*(1-.12*(1-ease)**2);
-  const active=renderWorld?.preview(chosen,yaw,(bomber?.28:.123)+.009*Math.sin(idle*.00036),now*.001,area,loadout(chosen.id).paint,config.site,light,loadout(chosen.id),zoom);
+  const active=renderWorld?.preview(chosen,yaw,(bomber?.28:.123)+.009*Math.sin(idle*.00036),now*.001,area,loadout(chosen.id).paint,config.site,light,loadout(chosen.id),zoom*(menu.classList.contains('viewing')?1:1.075));
   menu.classList.toggle('showcase',!!active);
   if(audio&&now>toolTime&&config.ambient){
     toolTime=now+8200+Math.random()*8000;
@@ -580,15 +580,27 @@ table.onpointermove=e=>{
   grab={x:gameX(e),y:gameY(e)};
 };
 table.onlostpointercapture=e=>{fingers.delete(e.pointerId);grab=null;pinch=0};
+let floorKey,lastFloor=-Infinity;
 function turntable(now){
   const area=gameRect(table);
 
   const x=area.left+area.width/2,y=area.top+area.height/2;
   const plane=aircraft[candidate],r=min(area.width,area.height);
   ctx.clearRect(0,0,width,height);
-  skyCtx.clearRect(0,0,width,height);
   const m=modifications();
-  const active=renderWorld?.preview(plane,spin,tilt,now*.001,area,m.paint,-1,1,m,zoom);
+  const key=[candidate,spin,tilt,zoom,m.paint,m.ammo,area.width,area.height,skyCtx.canvas.width].join('/');
+  const update=key!==floorKey||now-lastFloor>350;
+  if(update){
+    lastFloor=now;floorKey=key;
+    skyCtx.clearRect(0,0,width,height);
+    const floorY=y+r*.205;
+    skyCtx.save();skyCtx.translate(x,floorY);skyCtx.scale(1,.19);
+    const shade=skyCtx.createRadialGradient(0,0,0,0,0,r*zoom*.55);
+    shade.addColorStop(0,'#10253859');shade.addColorStop(1,'#10253800');
+    skyCtx.fillStyle=shade;skyCtx.fillRect(-r,-r,r*2,r*2);skyCtx.restore();
+  }
+  const active=renderWorld?.preview(plane,spin,tilt,now*.001,area,m.paint,-1,1,m,zoom,update?skyCtx:undefined);
+  if(!active)floorKey=null;
   bay.classList.toggle('flat',!active);
   if(!active)silhouette(ctx,plane,x,y,r*.0086);
 }
@@ -674,12 +686,16 @@ function toggleAudio(){
   if(mode==='paused')$('actions').children[2].textContent='音声を'+(muted?'オン':'オフ');
   sound('confirm');
 }
-let replayAt=0;
+let replayAt=0,returnStart=0;
 function reportView(now){
   const screen=$('return-view');
   if(!screen||!screen.offsetWidth||now<replayAt||!game?.orbit)return;
   replayAt=now+65;
-  game.orbit.yaw-=.009;
+  const t=(now-returnStart)/1000;
+  const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  game.orbit.yaw=game.player.yaw-.86-(reduced?0:t*.16);
+  game.orbit.pitch=-.33+(reduced?0:.075*Math.sin(t*.67));
+  game.orbit.distance=(35+(reduced?0:15*Math.exp(-t*1.55)))*game.plane.size;
   scene(game,camera(game));
   const c=screen.getContext('2d');
   c.clearRect(0,0,400,240);
@@ -690,6 +706,7 @@ function reportView(now){
 }
 function report(){
   transition('result');
+  returnStart=performance.now();
   const win=game.result==='win',next=win&&game.level!==southern.level&&selected<missions.length-1;
   if(game.trial){show('TEST FLIGHT','試験終了','戦績・予算への影響はありません',[['戻る',endTrial]]);return}
   if(win)game.orbit={yaw:game.player.yaw-.86,pitch:-.33,distance:36*game.plane.size};
