@@ -645,8 +645,8 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   const base=require('./src/base.js');
   Object.assign(base.stock,{missiles:4,bullets:200});
   Object.assign(base.kit('falcon'),{paint:1,wing:true,part:3});
-  assert.equal(base.role('二等兵'),'第一航空機動隊・飛行線員');
-  assert.equal(base.role('中尉'),'第一航空機動隊・編隊長');
+  assert.equal(base.role('二等兵'),'第一航空機動隊要撃機後席員');
+  assert.equal(base.role('中尉'),'第一航空機動隊編隊長');
   assert.equal(base.role('少将'),'空軍司令部参謀長');
   assert.ok(base.allocate('falcon','ammo',3));
   assert.ok(!base.allocate('f35','ammo',2));
@@ -707,7 +707,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.ok(!takeOffice(guard,10,'4-0'));
   assert.ok(takeOffice(guard,10,'25-1'));
   assert.equal(guard.selectedGrade,10);
-  assert.equal(posting(guard,10).title,'近衛師団・警備中隊長');
+  assert.equal(posting(guard,10).title,'近衛師団警備中隊長');
   assert.ok(takeOffice(guard,13,'25-0'));
   assert.equal(guard.selectedGrade,undefined);
   assert.ok(command(guard,13,25).editable);
@@ -734,6 +734,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   }
   for(let g=0;g<19;g++){
     const posts=positions(g);
+    assert.ok(posts.every(p=>!/[・•]/.test(p.title)));
     assert.ok(posts.length>=2);
     assert.equal(new Set(posts.map(p=>p.title)).size,posts.length);
     for(const p of posts)assert.equal(posting({posts:{[g]:p.key}},g).title,p.title);
@@ -769,9 +770,9 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
       assert.ok(!command(a,u.grade-1,u.id).editable);
     }
   }
-  assert.equal(posting({branch:'sea',posts:{13:'15-0'}},13).title,'機動艦隊・空母艦長');
-  assert.equal(posting({branch:'land',posts:{10:'29-1'}},10).title,'第一師団・高射中隊長');
-  assert.equal(posting({branch:'land',posts:{11:'29-0'}},11).title,'第一師団・歩兵大隊長');
+  assert.equal(posting({branch:'sea',posts:{13:'15-0'}},13).title,'機動艦隊空母艦長');
+  assert.equal(posting({branch:'land',posts:{10:'29-1'}},10).title,'第一師団高射中隊長');
+  assert.equal(posting({branch:'land',posts:{11:'29-0'}},11).title,'第一師団歩兵大隊長');
   assert.equal(posting({branch:'land',posts:{13:'25-0'}},13).title,'近衛師団長');
   const v2={branch:'land',postUnit:27,servicePosts:{land:{11:'27-0'},sea:{12:'15-0'}},
     forces:{structure:2,air:72,sea:36,land:48,budget:10000,orders:{
@@ -788,7 +789,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
       23:[16,20,12],24:[8,8],27:[12,8],30:[6,6]}}};
   assert.deepEqual(command(prior,16,23).amounts,[12,16,20]);
   assert.ok(command(prior,16,23).editable);
-  assert.equal(posting(prior,10).title,'陸戦隊・陸戦中隊長');
+  assert.equal(posting(prior,10).title,'陸戦隊陸戦中隊長');
   assert.equal(command(prior,10,16).limit,6);
   const legacy={activeUnit:4,formations:{4:{size:2,position:1,reserve:0}}};
   assert.equal(formation(legacy,10).squad,'第一航空機動隊');

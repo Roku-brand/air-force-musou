@@ -1,3 +1,4 @@
+import command from '../command.css?raw';
 import {installLandscapeUI} from './landscapeUI.js';
 import {setRotation} from './viewport.ts';
 import flight from '../flight.css?raw';
@@ -21,7 +22,7 @@ const sheets=Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
 if(matchMedia('(any-pointer: coarse)').matches){
   // Keep both layouts installed. Changing orientation must never unload CSS
   // or let the phone render a portrait layout for an intermediate frame.
-  const css=[flight,daylight,deck,organization].join('\n').replace(/(\d)vh\b/g,'$1dvh');
+  const css=[flight,daylight,deck,organization,command].join('\n').replace(/(\d)vh\b/g,'$1dvh');
   const styles=document.createElement('style');
   styles.textContent='@media (orientation:landscape){'+css+'}\n'+
     '@media (orientation:portrait){'+sideways(css)+

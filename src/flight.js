@@ -122,7 +122,7 @@ function sound(id,combo=1,source){
   if(config.vibration&&(id==='damage'||id==='missileHit'))navigator.vibrate?.(id==='damage'?65:[90,34,55]);
   const t=audio.currentTime;
   function note(from,to,duration,amount,type='sine',delay=0){
-    amount*=(['open','back','switch','confirm','tool'].includes(id)?config.uiVol:id==='damage'||id==='missileHit'||id==='kill'?config.impactVol:100)/100;
+    amount*=(['open','back','switch','confirm','tool','order','air','sea','land'].includes(id)?config.uiVol:id==='damage'||id==='missileHit'||id==='kill'?config.impactVol:100)/100;
     if(!amount)return;
     const osc=audio.createOscillator(),env=audio.createGain();
     osc.type=type;
@@ -152,7 +152,8 @@ function sound(id,combo=1,source){
   if(id==='promote'){note(650,1120,.32,.14);note(1550,1900,.36,.07,'sine',.12)}
   if(id==='open')note(430,730,.095,.15);
   if(id==='back')note(570,285,.085,.13);
-  if(id==='switch')note(920,680,.046,.115);
+  if(id==='switch'){note(920,680,.046,.115);note(2650,1880,.035,.04,'triangle')}
+  if(id==='order'){note(165,75,.15,.24,'triangle');note(1380,960,.14,.1,'sine',.07)}
   if(id==='confirm'){
     note(460,515,.075,.15);
     note(765,790,.125,.12,'sine',.06);
@@ -176,6 +177,7 @@ function sound(id,combo=1,source){
   if(id==='win')[440,554,660,880].forEach((hz,i)=>note(hz,hz,.7,.3,'triangle',i*.13));
 }
 function uiCue(id){
+  if(config.vibration&&['order','confirm','air','sea','land'].includes(id))navigator.vibrate?.(24);
   if(muted)return;
   unlock();
   sound(id);

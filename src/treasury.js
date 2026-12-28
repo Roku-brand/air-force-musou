@@ -9,6 +9,7 @@ export function yen(n){
   return (part(Math.floor(n/1e12),'兆')+part(Math.floor(n/1e8)%10000,'億')+
     part(Math.floor(n/1e4)%10000,'万')+part(n%10000,'')||'0')+'円';
 }
+export const compactYen=n=>yen(n>=1e8?Math.floor(n/1e8)*1e8:n);
 // Largest remainders preserve every yen, including for a zero-share service.
 function divide(amount,weights){
   const sum=weights.reduce((a,b)=>a+b,0);

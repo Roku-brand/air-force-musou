@@ -1,3 +1,4 @@
+import {arms} from './personnel.js';
 import {sum,policy,tactics} from './strength.js';
 
 const $=id=>document.getElementById(id);
@@ -9,19 +10,15 @@ export function planning(ctx,id){
   const settings=!split&&u.branch==='air'?policy(a.forces,id):null;
   const names=split?direct.map(v=>v.name):[c.resource+'数'];
   const draft=c.amounts.slice(),step=1;
-  const options=(n,cap)=>{
-    const values=Array.from({length:Math.floor(cap/step)+1},(_,i)=>i*step);
-    for(const v of [n,cap])if(!values.includes(v))values.push(v);
-    return values.sort((a,b)=>a-b).map(v=>'<option value="'+v+'" '+(v===n?'selected':'')+'>'+v.toLocaleString()+' '+suffix+'</option>').join('');
-  };
-  const cards=names.map((name,j)=>'<section class="'+(direct[j]?.branch??u.branch)+'"><b>'+name+'</b>'+
+  const symbols={air:'M12 0l2 8 9 6v2l-9-2v6l4 2v2l-6-1-6 1v-2l4-2v-6l-9 2v-2l9-6z',sea:'M1 13h22l-5 7H5zm4-2 2-5h4V1h2v5h3l3 5z',land:'M2 15h20v6H2zm3-2 2-6h6l8-6 2 2-8 7 2 3z'};
+  const cards=names.map((name,j)=>'<section class="'+(direct[j]?.branch??u.branch)+'"><b>'+arms(u.branch,direct[j]?.id??id)+name+'</b>'+
     '<div class="number-pick"><button aria-label="'+name+'を減らす">−</button>'+
-    '<select id="'+(split?'allocation-'+j:'count')+'" aria-label="'+name+'"></select>'+
-    '<button aria-label="'+name+'を増やす">＋</button></div><progress></progress><span></span></section>').join('');
+    '<output id="'+(split?'allocation-'+j:'count')+'" aria-label="'+name+'"></output>'+
+    '<button aria-label="'+name+'を増やす">＋</button></div><progress></progress><div class="formation-icons" aria-hidden="true"></div><span></span></section>').join('');
   facility(title,'<div id="planner" class="'+u.branch+'"><div class="plan-head"><b>'+u.name+'</b><span>'+
     (budget?'追加予算の配分率 ':split?c.resource+'数 ':'稼働 ')+(split?c.limit:sum(c.ready)).toLocaleString()+suffix+'</span><strong id="reserve"></strong></div>'+
     '<fieldset '+(editable?'':'disabled')+'><div class="number-grid '+(split?'':'single')+'">'+cards+'</div>'+
-    (settings?'<div class="doctrine">'+['shape','mission'].map((key,i)=>'<label>'+['隊形','交戦方針'][i]+'　<select id="policy-'+key+'">'+tactics[key].map(name=>'<option '+(settings[key]===name?'selected':'')+'>'+name+'</option>').join('')+'</select></label>').join('')+'</div>':'')+
+    (settings?'<div class="doctrine">'+['shape','mission'].map((key,i)=>'<label>'+['隊形','交戦方針'][i]+'　<button id="policy-'+key+'" value="'+settings[key]+'">'+settings[key]+'　›</button></label>').join('')+'</div>':'')+
     (editable?'<div class="plan-actions"><button id="auto-plan">自動編成</button><button id="reset-plan">ゼロにする</button><button id="undo-plan">取消</button><button id="assign" class="primary">'+title+'を確定</button></div>':'')+
     '</fieldset><output id="balance-left" aria-live="polite"></output></div>');
   const rows=[...document.querySelectorAll('.number-grid section')];
@@ -30,10 +27,11 @@ export function planning(ctx,id){
     $('reserve').textContent=split?(budget?'未配分 ':'予備 ')+spare.toLocaleString()+suffix:
       '本番 '+actual+suffix+'　予備 '+(ready-actual)+suffix;
     rows.forEach((row,j)=>{
-      const n=draft[j],cap=n+spare;
-      const [less,more]=row.querySelectorAll('button'),select=row.querySelector('select');
+      const n=draft[j];
+      const [less,more]=row.querySelectorAll('button'),output=row.querySelector('output');
       less.disabled=n===0;more.disabled=!spare;
-      select.innerHTML=options(n,cap);
+      output.value=n.toLocaleString()+suffix;
+      if(!budget)row.querySelector('.formation-icons').innerHTML=('<svg viewBox="0 0 24 24"><path d="'+symbols[u.branch]+'"/></svg>').repeat(Math.min(n,10))+(n>10?'+'+(n-10):'');
       const bar=row.querySelector('progress');
       bar.max=Math.max(1,max);bar.value=n;
       const before=c.amounts[j];
@@ -49,7 +47,6 @@ export function planning(ctx,id){
   if(!editable)return;
   rows.forEach((row,j)=>{
     const set=n=>{draft[j]=Math.max(0,Math.min(n,draft[j]+max-sum(draft)));update()};
-    row.querySelector('select').onchange=e=>set(Number(e.target.value));
     row.querySelectorAll('button').forEach((b,i)=>{
       let timer,held;
       const stop=()=>clearTimeout(timer);
@@ -68,9 +65,17 @@ export function planning(ctx,id){
     });
   });
   function replace(values){draft.splice(0,draft.length,...values);update()}
+  function policyLabel(key,value){
+    const button=$('policy-'+key);
+    button.value=value;button.textContent=value+'　›';
+  }
+  if(settings)for(const key of ['shape','mission']){
+    const button=$('policy-'+key),choices=tactics[key];
+    button.onclick=()=>{policyLabel(key,choices[(choices.indexOf(button.value)+1)%choices.length]);cue('switch')};
+  }
   $('undo-plan').onclick=()=>{
     replace(c.amounts);
-    if(settings)for(const key of ['shape','mission'])$('policy-'+key).value=settings[key];
+    if(settings)for(const key of ['shape','mission'])policyLabel(key,settings[key]);
   };
   $('reset-plan').onclick=()=>replace(names.map(()=>0));
   $('auto-plan').onclick=()=>replace(split?ctx.fitOrder(names.map(()=>max),c.minimum,max):[Math.min(max,sum(c.ready))]);
@@ -81,7 +86,7 @@ export function planning(ctx,id){
       for(const key of ['shape','mission'])settings[key]=$('policy-'+key).value;
       (a.forces.tactics??={})[id]=settings;
     }
-    refresh();cue('confirm');planning(ctx,id);
+    refresh();cue('order');planning(ctx,id);
     $('balance-left').textContent=split?'保存済み　配分を更新しました。':'保存済み　参謀本部の味方陣容に反映しました。';
   };
 }

@@ -1,3 +1,4 @@
+import {arms} from './personnel.js';
 import {units} from './organization.js';
 import {missionAt} from './sortie.ts';
 const rate=(hits,n)=>n?Math.min(100,Math.round(hits*100/n))+'%':'—';
@@ -11,7 +12,7 @@ export function strengthReport(g){
     const lost=e.losses||0,back=(e.withdrawn||0)+Number(e.hp>0);
     if(!lost&&!back)continue;
     const label=units[e.unitId]?.name??(e.primary?'母艦':e.type==='ship'?'護衛艦隊':e.type==='jet'?'支援航空隊':'基地防衛隊');
-    const row=rows.get(label)??{label,lost:0,back:0,damaged:0,suffix:e.type==='ship'?'隻':e.type==='jet'?'機':'基'};
+    const row=rows.get(label)??{label,id:e.unitId,lost:0,back:0,damaged:0,suffix:e.type==='ship'?'隻':e.type==='jet'?'機':'基'};
     row.lost+=lost;row.back+=back;row.damaged+=Number(e.hp>0&&e.hp<e.maxHp);
     rows.set(label,row);
   }
@@ -34,7 +35,7 @@ export function debrief(g){
     score('残存耐久',rate(g.player.hp,g.plane.hp))+score('味方生存率',rate(back,back+lost))+score('ミサイル迎撃',g.intercepts)+score('最大連撃',g.best)+'</div>'+
     '<div class="weapon-results">'+[1,0].map(i=>'<span>'+['機関銃','ミサイル'][i]+'　'+g.hits[i]+' / '+g.rounds[i]+' 命中　<b>'+rate(g.hits[i],g.rounds[i])+'</b></span>').join('')+'</div>';
   const team='<table class="losses"><thead><tr><th>部隊</th><th>出撃</th><th>生存</th><th>うち損傷</th><th>損失</th></tr></thead><tbody>'+
-    rows.map(r=>'<tr><td>'+r.label+'</td><td>'+(r.lost+r.back)+r.suffix+'</td><td>'+r.back+'</td><td>'+r.damaged+'</td><td>'+r.lost+'</td></tr>').join('')+
+    rows.map(r=>'<tr><td>'+arms(r.suffix==='機'?'air':r.suffix==='隻'?'sea':'land',r.id)+r.label+'</td><td>'+(r.lost+r.back)+r.suffix+'</td><td>'+r.back+'</td><td>'+r.damaged+'</td><td>'+r.lost+'</td></tr>').join('')+
     '</tbody></table><small>自機を除く。補充を含む延べ数。離脱機は生存に含みます。</small>';
   return '<div id="report-tabs">'+['作戦結果','戦闘詳細','部隊別損害'].map((name,i)=>'<button aria-pressed="'+(!i)+'">'+name+'</button>').join('')+'</div>'+
     [overview,detail,team].map((body,i)=>'<section class="report-page" '+(i?'hidden':'')+'>'+body+'</section>').join('');

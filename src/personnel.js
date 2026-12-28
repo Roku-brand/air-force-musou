@@ -2,17 +2,10 @@ import {gameRect,gameX,gameY} from './viewport.ts';
 import {rankArt} from './deck.js';
 
 const $=id=>document.getElementById(id);
-const motifs={
- air:'M31 30L3 20 10 30 24 35 12 33 19 41 30 43 36 49 42 43 53 41 60 33 48 35 62 30 69 20 41 30 36 17Z',
- sea:'M36 18a6 6 0 1 1 .01 0M36 18V57M22 25H50M14 38Q17 53 36 58Q55 53 58 38M11 46L14 37 23 43M49 43L58 37 61 46',
- land:'M36 11L55 19V32Q55 49 36 59Q17 49 17 32V19ZM24 34L36 24 48 34M24 43L36 33 48 43',
- joint:'M36 9L43 26 63 28 48 41 53 61 36 50 19 61 24 41 9 28 29 26Z'
-};
-const leaves=Array.from({length:8},(_,i)=>'<ellipse cx="36" cy="5" rx="2" ry="5" transform="rotate('+(62+i*15)+' 36 36) rotate(35 36 5)"/>').join('');
+const centresX=[111,317,523,729,934,1141],centresY=[111,318,526,731,938,1145];
 export function arms(service,id){
-  return '<svg class="crest" viewBox="0 0 72 72" aria-hidden="true"><g fill="currentColor">'+leaves+
-    '<g transform="translate(72 0) scale(-1 1)">'+leaves+'</g></g><path d="'+motifs[service]+'" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" fill="'+(service==='air'||service==='joint'?'currentColor':'none')+'"/>'+
-    (id==null?'':'<circle cx="36" cy="37" r="12" fill="#102f4b"/><text x="36" y="42" font-size="14" font-weight="800" text-anchor="middle" fill="#ffe4a2">'+String(id+1).padStart(2,'0')+'</text>')+'</svg>';
+  const index=id??{joint:0,air:2,sea:13,land:23}[service]??0;
+  return '<svg class="crest" viewBox="0 0 200 200" aria-hidden="true"><image href="art/insignia.png" width="1254" height="1254" x="'+(100-centresX[index%6])+'" y="'+(100-centresY[Math.floor(index/6)])+'"/></svg>';
 }
 export function insignia(i){
   return '<svg class="stripes" viewBox="-32 -18 64 36" aria-hidden="true">'+rankArt(i)+'</svg>';
