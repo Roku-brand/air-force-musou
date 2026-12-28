@@ -1,3 +1,4 @@
+import {installLandscapeUI} from './landscapeUI.js';
 import {setRotation} from './viewport.ts';
 import flight from '../flight.css?raw';
 import daylight from '../daylight.css?raw';
@@ -17,27 +18,22 @@ function sideways(css){
 }
 const portrait=matchMedia('(any-pointer: coarse) and (orientation: portrait)');
 const sheets=Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
-let styles;
-function orient(){
-  const rotate=portrait.matches;
-  setRotation(rotate);
-  if(rotate&&!styles){
-    styles=document.createElement('style');
-    styles.textContent=sideways([flight,daylight,deck,organization].join('\n'))+
-      '\nhtml{overflow:hidden}body{position:fixed;left:0;top:0;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg);overflow:hidden}'+
-      '\n#panel:modal{position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg);width:min(450px,90dvh);max-width:calc(var(--vw) - 16px);max-height:calc(var(--vh) - 16px)}';
-  }
-  for(const link of sheets)link.disabled=rotate;
-  if(rotate)document.head.append(styles);
-  else styles?.remove();
-  document.documentElement.classList.toggle('sideways',rotate);
-}
 if(matchMedia('(any-pointer: coarse)').matches){
+  // Keep both layouts installed. Changing orientation must never unload CSS
+  // or let the phone render a portrait layout for an intermediate frame.
+  const css=[flight,daylight,deck,organization].join('\n').replace(/(\d)vh\b/g,'$1dvh');
+  const styles=document.createElement('style');
+  styles.textContent='@media (orientation:landscape){'+css+'}\n'+
+    '@media (orientation:portrait){'+sideways(css)+
+    '\nbody{position:fixed;left:0;top:0;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}'+
+    '\n#panel:modal{position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg);width:min(450px,90dvh);max-width:calc(var(--vw) - 16px);max-height:calc(var(--vh) - 16px)}}';
+  document.head.append(styles);
+  for(const link of sheets)link.disabled=true;
+  const orient=()=>{
+    setRotation(portrait.matches);
+    document.documentElement.classList.toggle('sideways',portrait.matches);
+  };
   orient();
   portrait.addEventListener('change',orient);
-  const lock=async()=>{
-    try{await screen.orientation?.lock?.('landscape')}catch{/* The layout already handles portrait. */}
-  };
-  lock();
-  document.addEventListener('pointerdown',lock,{once:true});
+  installLandscapeUI(portrait);
 }

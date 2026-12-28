@@ -54,11 +54,27 @@ try{
       const canvas=document.querySelector('#sky'),box=canvas.getBoundingClientRect();
       return canvas.clientWidth===844&&canvas.clientHeight===390&&box.width===390&&box.height===844;
     });
+    const geometry=()=>mobile.evaluate(()=>['go','shop','career','history','switcher'].map(id=>{
+      const b=document.getElementById(id);
+      return [b.offsetLeft,b.offsetTop,b.clientWidth,b.clientHeight];
+    }));
+    const portraitLayout=await geometry();
     await mobile.tap('#career');
     await mobile.waitForSelector('.grade-list');
     await mobile.tap('#page-back');
     await mobile.setViewportSize({width:844,height:390});
     await mobile.waitForFunction(()=>!document.documentElement.classList.contains('sideways')&&document.querySelector('#sky').clientWidth===844);
+    assert.deepEqual(await geometry(),portraitLayout);
+    await mobile.tap('#stage-toggle');
+    await mobile.tap('#stage-options select[aria-label="難易度"]');
+    await mobile.waitForSelector('#option-picker[open]');
+    await mobile.setViewportSize({width:390,height:844});
+    await mobile.waitForSelector('html.sideways #option-cards');
+    await mobile.tap('#option-cards button:nth-child(2)');
+    assert.equal(await mobile.inputValue('#stage-options select[aria-label="難易度"]'),'1');
+    await mobile.tap('#page-back');
+    await mobile.setViewportSize({width:844,height:390});
+    await mobile.waitForFunction(()=>!document.documentElement.classList.contains('sideways'));
     const deckSwipe=async()=>mobile.evaluate(()=>{
       const el=document.getElementById('apron');
       for(const [type,x] of [['pointerdown',540],['pointermove',350],['pointerup',350]]){

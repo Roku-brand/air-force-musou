@@ -603,6 +603,7 @@ pages.init({...facilities,help,command:order,hangar:i=>openBay(aircraft[i]?i:0)}
 $('pause').onclick=pause;
 panel.oncancel=e=>{e.preventDefault();if(mode==='paused')pause();else home()};
 window.addEventListener('keydown',e=>{
+  if($('option-picker').open)return;
   const k=e.code;
   if((mode==='paused'||mode==='help')&&e.target.type==='range'&&!['KeyP','KeyR'].includes(k))return;
   if((mode==='play'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape'].includes(k))||(e.repeat&&k==='Space'&&game))e.preventDefault();
@@ -636,11 +637,11 @@ function suspend(){if(mode==='play')pause()}
 window.addEventListener('blur',suspend);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();mix()});
 function fitViewport(){
-  resize();
+  const changed=$('sky').clientWidth!==width||$('sky').clientHeight!==height;
+  if(changed)resize();
   if(!flight.hidden){layout(config);pointers.remeasure();measureHud()}
-  if(!menu.hidden)showAircraft();
-  // Resizing clears the canvases, including when the simulation is stopped.
-  if(game&&(mode==='paused'||mode==='result'))scene(game,camera(game));
+  if(!menu.hidden){previous=-1000;showcase(performance.now())}
+  if(changed&&game&&(mode==='paused'||mode==='result'))scene(game,camera(game));
 }
 window.addEventListener('resize',fitViewport);
 new ResizeObserver(()=>{

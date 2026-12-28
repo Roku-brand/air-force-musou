@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#07131f">
 <title>空軍無双 | SKY DOMINION</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=30">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="flight.css?v=29">
-<link rel="stylesheet" href="daylight.css?v=29">
-<link rel="stylesheet" href="deck.css?v=29">
-<link rel="stylesheet" href="organization.css?v=29">
+<link rel="stylesheet" href="flight.css?v=30">
+<link rel="stylesheet" href="daylight.css?v=30">
+<link rel="stylesheet" href="deck.css?v=30">
+<link rel="stylesheet" href="organization.css?v=30">
 </head>
 <body>
 <canvas id="horizon" aria-hidden="true"></canvas>
@@ -122,6 +125,14 @@
 </section>
 <section id="operations" hidden><canvas id="chart"></canvas><div id="orders"></div><button id="watch">僚機視点</button><button id="take-control" hidden>自機を操縦</button></section>
 <dialog id="panel"><div class="kicker"></div><h2></h2><div id="info"></div><div id="actions"></div></dialog>
-<script src="dist/sky.js?v=29"></script>
+<dialog id="option-picker" aria-labelledby="option-name">
+  <header><strong id="option-name"></strong><button type="button" id="close-picker">閉じる</button></header>
+  <div class="picker-track">
+    <button id="prev-option" aria-label="前の選択肢">‹</button>
+    <div id="option-cards"></div>
+    <button id="next-option" aria-label="次の選択肢">›</button>
+  </div>
+</dialog>
+<script src="dist/sky.js?v=30"></script>
 </body>
 </html>

@@ -430,3 +430,19 @@ button{touch-action:manipulation}
  .grade-summary b{display:block;margin-left:0}
 }
 @media(max-width:520px){.grade-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#option-picker{width:min(560px,calc(var(--vw) - 28px));max-width:calc(var(--vw) - 28px);padding:12px 14px 18px;background:#edf5fc;color:#153752;border-top:3px solid #ffb441}
+.sideways #option-picker:modal{position:fixed;inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg)}
+#option-picker header{position:static;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+#option-picker button{min-height:38px;font-size:14px;color:#153752;background:white;border:1px solid #bfd0df}
+#option-picker .picker-track{display:flex;align-items:stretch;gap:8px}
+#option-picker .picker-track>button{flex:0 0 38px;font:26px Arial}
+#option-picker button:disabled{opacity:.4}
+#option-cards{position:relative;flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+#option-cards button{flex:0 0 calc((100% - 16px)/3);min-width:0;min-height:62px;overflow-wrap:anywhere;padding:5px}
+#option-cards [aria-pressed=true]{background:#143e60;color:#fff;border-bottom:4px solid #ffbc43}
+@media(any-pointer:coarse){
+ html,body{overflow:hidden;overscroll-behavior:none}
+ #station #stages #missions,#option-cards{touch-action:none;scroll-snap-type:none}
+ #station #fullscreen-toggle{min-height:34px;font-size:inherit;margin-top:5px;padding:4px 12px}
+}
+@media(max-width:530px){#option-cards button{flex-basis:calc(50% - 4px)}}

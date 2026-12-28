@@ -70,6 +70,11 @@ export function preferences(c,fields,save,apply,show,sensitivity,cheats,manual){
       sensitivity();b.append($('info').querySelector('.sensitivity'));
       fields([['画質','quality',[['自動',1],['低',.65],['中',.82],['高',1.1],['最高',2]]]],a);
       button(a,'操作方法',manual);a.lastChild.id='help';
+      if(matchMedia('(any-pointer:coarse)').matches&&(document.fullscreenEnabled||document.webkitFullscreenEnabled)){
+        const toggle=document.createElement('button');toggle.id='fullscreen-toggle';
+        toggle.textContent=document.fullscreenElement||document.webkitFullscreenElement?'全画面を解除':'全画面でプレイ';
+        a.append(toggle);
+      }
       button(b,'ボタン配置を編集',()=>editPad(c,save));
     }
     if(i===2){cheats(a,b);$('info').querySelector('.hint').remove()}

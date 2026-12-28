@@ -2,10 +2,10 @@
   "name": "空軍無双",
   "short_name": "空軍無双",
   "start_url": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
-  "theme_color": "#e2f3fd",
-  "background_color": "#e2f3fd",
+  "theme_color": "#07131f",
+  "background_color": "#07131f",
   "icons": [
     {
       "src": "favicon.svg",
