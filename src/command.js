@@ -12,6 +12,13 @@ export function orders(g,bar=document.getElementById('orders')){
     label.append(box);
     bar.append(label);
   }
+  if(g.limited&&!g.carrier){
+    if(g.airOrder==='母艦護衛')g.airOrder='自由交戦';
+    if(g.fleetOrder==='母艦護衛')g.fleetOrder='自由交戦';
+    selector('飛行隊','airOrder',['自由交戦','艦隊攻撃']);
+    selector('第四区艦隊','fleetOrder',['自由交戦','集中攻撃']);
+    return;
+  }
   selector('飛行隊','airOrder',['自由交戦','母艦護衛','艦隊攻撃']);
   selector('護衛艦','fleetOrder',['自由交戦','母艦護衛','集中攻撃']);
 }
@@ -65,7 +72,7 @@ export function chart(g){
     c.stroke();
   }
   if(g.focus?.hp){c.strokeStyle='#ffcb46';c.beginPath();c.arc(X(g.focus.x),Y(g.focus.z),18,0,Math.PI*2);c.stroke()}
-  const labels=[g.carrier,...g.objectives];
+  const labels=[g.carrier,...g.objectives].filter(Boolean);
   const landscape=w>h*1.3;
   for(const o of [...g.units,g.player]){
     if(!o.hp)continue;
@@ -97,6 +104,10 @@ export function chart(g){
     c.fillStyle='#ffed38';c.font='bold 13px sans-serif';
     c.fillText('帰還',15,5);c.restore();
   }
+  if(g.limited){
+    c.fillStyle='#b7e8ff';c.font='bold 12px sans-serif';
+    c.fillText('ミサイル '+g.player.ammo+'　機銃弾 '+g.gunAmmo,14,148);
+  }
   labels.forEach((o,i)=>{
     c.fillStyle=o.ally?'#62dbff':'#ff9a83';
     c.font='bold 12px sans-serif';
@@ -105,6 +116,6 @@ export function chart(g){
     c.fillText((i+1)+'  '+o.name+' '+Math.ceil(o.hp/o.maxHp*100)+'%',x,y);
   });
   c.fillStyle='white';c.font='bold 14px sans-serif';
-  c.fillText(g.objectivesMet?'目標達成　手動着艦で終了':'指揮監督　残り '+g.objectives.filter(o=>o.hp).length+' 目標',14,25);
+  c.fillText(g.objectivesMet?(g.carrier?'目標達成　手動着艦で終了':'目標達成　操縦に切り替え黄色の地点へ'):'指揮監督　残り '+g.objectives.filter(o=>o.hp).length+' 目標',14,25);
   c.fillText('自機 '+Math.ceil(g.player.hp/g.plane.hp*100)+'%　味方 '+g.allies.filter(o=>o.hp).length+'　敵 '+g.entities.filter(o=>o.hp).length,14,h-12);
 }

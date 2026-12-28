@@ -1,3 +1,4 @@
+import {credit,corps} from './treasury.js';
 import {progress,thresholds,migrateGrade,clock,fuelStatus,consume,serviceStatus,startDuty,finishDuty,expedite,repairPrice} from './progression.js';
 import {arms,insignia} from './personnel.js';
 import {gameX} from './viewport.ts';
@@ -13,7 +14,11 @@ import {aircraft,missions,missionAt,southern,Sortie} from './sortie.ts';
 const $=id=>document.getElementById(id);
 const ranks='二等兵 一等兵 上等兵 兵長 伍長 軍曹 曹長 准尉 少尉 中尉 大尉 少佐 中佐 大佐 准将 少将 中将 大将 元帥'.split(' ');
 const account={xp:0,cash:0,records:{},kits:{},last:null};
-try{Object.assign(account,JSON.parse(localStorage.getItem('sky.base.v1')))}catch{}
+try{
+  const saved=JSON.parse(localStorage.getItem('sky.base.v1'));
+  if(saved)Object.assign(account,saved);
+  else Object.assign(account,{cash:5e12,procurementYen:true});
+}catch{}
 // Convert saves from the original arcade price scale once.
 const fundingScale=100_000;
 if(!account.procurementYen){
@@ -35,6 +40,17 @@ const stats=account.stats??={flights:0,returns:0,jets:0,ships:0};
 export const stock=account.stock??={missiles:0,bullets:0};
 holdings(account);
 migrateGrade(account);
+function unlockModels(){
+  const names=[];
+  for(const [grade,id] of [[3,'zero'],[7,'f35'],[12,'b2'],[15,'shade']]){
+    if(highestGrade(account)>=grade&&!account.owned.includes(id)){
+      account.owned.push(id);
+      names.push(aircraft.find(p=>p.id===id).name);
+    }
+  }
+  return names;
+}
+unlockModels();
 finishDuty(account);
 export function maintenance(id){return serviceStatus(account,id)}
 export function fuel(){return fuelStatus(account)}
@@ -45,7 +61,7 @@ export function beginBattle(g){
 }
 export function fastRepair(id,pay=false){
   const item=account.maintenance?.[id];
-  if(!pay)return account.cash>=repairPrice;
+  if(!pay)return account.forces.funds.air>=repairPrice;
   if(!expedite(account,[item]))return false;
   refresh();return true;
 }
@@ -120,10 +136,10 @@ export const plan=account.plan??={airOrder:'自由交戦',fleetOrder:'自由交�
 const highest=()=>highestGrade(account);
 const rank=()=>Number.isInteger(account.selectedGrade)&&account.selectedGrade>=0&&account.selectedGrade<highest()?account.selectedGrade:highest();
 
-const funds=()=>yen(account.cash);
+const funds=()=>{const b=account.branch||'air';return corps[b].name+'予算 '+yen(account.forces.funds[b])};
 export const role=name=>posting(account,ranks.indexOf(name))?.title??'第一航空機動隊・飛行線員';
 const commandLevels=[3,6];
-export const canCommand=i=>commandLevels.includes(i);
+export const canCommand=i=>commandLevels.includes(i)||(i===southern.level&&highest()>=14);
 export function refresh(){
   if(typeof document==='undefined')return;
   $('rank').textContent=ranks[rank()];
@@ -176,7 +192,8 @@ export function reward(g){
   stats.flights++;stats.returns+=Number(win);
   stats.jets+=g.aircraftKills;stats.ships+=g.shipKills;
   account.xp+=xp;
-  account.cash+=pay;
+  g.grants=credit(account,pay).map(yen);
+  g.unlocks=win?unlockModels():[];
   const previous=account.records[g.level];
   if(win)account.records[g.level]={...previous,wins:(previous?.wins||0)+1,best:Math.min(previous?.best??Infinity,Math.ceil(g.time))};
   archive(account,g,old,highest(),ranks);
@@ -234,7 +251,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
       target.append(row);
     }
   }
-  const services=baseServices({account,ranks,rank:highest,refresh,facility,visit,trial,plane,start,staffLoadout});
+  const services=baseServices({account,ranks,rank:highest,refresh,facility,visit,trial,plane,start,staffLoadout,active:rank});
   function settings(){preferences(config,fields,refresh,apply,facility,sensitivityControl,services.cheats,()=>visit('help'))}
   function records(){
     const awards=medals();
@@ -328,7 +345,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
     options.insertAdjacentHTML('beforeend','<button class="primary">練習詳細 ›</button>');
     for(const [j,b] of [...deck.children].entries()){
       b.querySelector('small')?.remove();
-      b.insertAdjacentHTML('beforeend','<small>'+gradeAt(j)+'　推奨 '+aircraft[recommendation[j]].name+'　初回 ＋'+yen(firstBonus(j))+'</small>');
+      b.insertAdjacentHTML('beforeend','<small>'+gradeAt(j)+'　推奨 '+aircraft[recommendation[j]].name+'　初回 ＋'+yen(Math.round(firstBonus(j)*.4))+'</small>');
     }
     const distance=b=>Math.abs(b.offsetLeft+b.offsetWidth/2-deck.scrollLeft-deck.clientWidth/2);
     const nearest=()=>[...deck.children].sort((a,b)=>distance(a)-distance(b))[0];

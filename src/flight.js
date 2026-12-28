@@ -473,7 +473,7 @@ function openBay(i){
 }
 function order(i){
   select(i);
-  show('COMMAND','指揮監督　'+missions[i][0],'<p>戦闘中は自動操縦。目標達成後は「自機を操縦」で手動着艦してください。</p><div id="plan"></div>',
+  show('COMMAND','指揮監督　'+missions[i][0],'<p>戦闘中は自動操縦。「自機を操縦」でいつでも操縦を引き継げます。帰還は手動です。</p><div id="plan"></div>',
     [['指揮を開始',()=>start(i,true)],['戻る',pages.back]]);
   orders(plan,$('plan'));$('plan').onchange=refresh;
 }
@@ -624,13 +624,21 @@ function help(){
     [['戻る',pages.back]]);
   sensitivityControl();
 }
+function resumeCommand(){
+  if(mode!=='paused'||game.trial||!canCommand(game.level))return;
+  game.command=true;
+  game.priority=null;game.extendUntil=0;
+  $('watch').textContent='僚機視点';
+  orders(game);
+  pause();
+}
 function pause(){
   if(mode==='paused'||mode==='inspect'){transition('play');unlock();return}
   if(mode!=='play')return;
   transition('paused');
   if(game.trial){panel.classList.remove('promoted');show('TEST FLIGHT','試験飛行',game.plane.name+'　戦績には記録されません',[['飛行を再開',pause],['試験終了',endTrial]]);return}
   panel.classList.remove('promoted');
-  show('PAUSED','一時停止',missionAt(game.level)[1],[['飛行を再開',pause],game.level===southern.level?['参謀本部へ',returnToStaff]:['再出撃',()=>start(selected,game?.command)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['ホームへ',home]]);
+  show('PAUSED','一時停止',missionAt(game.level)[1]+(game.limited?'<p>出撃中　858航空隊 '+game.allies.filter(o=>o.hp&&o.unitId===southern.wing).length+'機　第四区艦隊 '+game.allies.filter(o=>o.hp&&o.unitId===southern.fleet).length+'隻</p>':''),[['飛行を再開',pause],game.level===southern.level?['参謀本部へ',returnToStaff]:['再出撃',()=>start(selected,game?.command)],...(!game.command&&canCommand(game.level)?[['指揮監督へ',resumeCommand]]:[]),['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['ホームへ',home]]);
   sensitivityControl();
 }
 function inspect(){
@@ -683,7 +691,7 @@ function reportView(now){
 function report(){
   transition('result');
   const win=game.result==='win',next=win&&game.level!==southern.level&&selected<missions.length-1;
-  if(game.trial){show('TEST FLIGHT','試験終了','戦績・資金への影響はありません',[['戻る',endTrial]]);return}
+  if(game.trial){show('TEST FLIGHT','試験終了','戦績・予算への影響はありません',[['戻る',endTrial]]);return}
   if(win)game.orbit={yaw:game.player.yaw-.86,pitch:-.33,distance:36*game.plane.size};
   const payment=game.payment;
   panel.classList.add('debrief');
@@ -768,15 +776,18 @@ function updateControls(input){
 }
 const deckButton=$('deck-action');
 $('take-control').onclick=()=>{
-  if(mode!=='play'||!game.command||!game.objectivesMet)return;
+  if(mode!=='play'||!game.command)return;
   game.command=false;
   game.spectator=null;
+  game.route.length=0;game.waypoint=null;game.focus=null;
+  $('operations').classList.remove('watching');
+  $('chart').style.visibility='';
   transition('play');
 };
 deckButton.onclick=()=>{if(mode==='play'){deckTap=true;deckButton.blur()}};
 function updateDeck(){
   const wasHidden=deckButton.hidden;
-  $('take-control').hidden=!game.command||!game.objectivesMet;
+  $('take-control').hidden=!game.command;
   deckButton.hidden=!game.carrier||game.objectivesMet;
   if(wasHidden!==deckButton.hidden)measureHud();
   if(deckButton.hidden)return;

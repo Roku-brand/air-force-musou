@@ -473,8 +473,8 @@ export class Sortie {
         const vessel=this.objectives.find(o=>o.hp);
         if(vessel){target=vessel;dist=len(sub(vessel,e))}
       }
-      if(e.ally&&e.type==='jet'&&this.carrier){
-        if(this.airOrder==='母艦護衛'){
+      if(e.ally&&e.type==='jet'){
+        if(this.airOrder==='母艦護衛'&&this.carrier){
           const base=this.carrier;
           const intruder=this.entities.find(o=>o.hp&&o.type==='jet'&&len(sub(o,base))<1150);
           target=intruder??add(base,forward(i*2.4+this.time*.18),570);

@@ -1,10 +1,11 @@
+import {initFunds} from './treasury.js';
 import {highestGrade,servicing,clock,expedite,repairPrice} from './progression.js';
 export {highestGrade};
 import {southern} from './sortie.ts';
 import {sites} from './sites.js';
 import {arms,chartControls,citation,insignia} from './personnel.js';
 import {planning} from './planning.js';
-import {catalog,sum,fit,column,totals,inventory,distribute,readiness,policy} from './strength.js';
+import {catalog,sum,fit,column,totals,inventory,distribute,readiness,policy,inRepair} from './strength.js';
 // IDs 0–4 are the original save slots. Keep existing indices stable.
 export const units=[
   ['統合司令部',null,'joint',18,'三軍の最高指揮機関。各軍の作戦目標と優先順位を決め、共通の予備戦力を配分する。'],
@@ -166,7 +167,7 @@ export function posting(a,grade){
 }
 const children=id=>units.filter(u=>u.parent===id&&u.id!==1);
 const resources={
-  joint:['予算','億円',0],air:['僚機','機',50],sea:['艦船','隻',80],land:['砲台','基',40]
+  joint:['予算','%',0],air:['僚機','機',100],sea:['艦船','隻',800],land:['砲台','基',30]
 };
 
 // Version 2 stored orders by array index. Keep the north/south quotas and
@@ -234,6 +235,7 @@ export function holdings(a){
   }
   // Legacy saves already keep column totals in orders. Individual models
   // are assigned by the simulation and no longer constrain those totals.
+  initFunds(a);
   delete a.forces.matrices;
   return a.forces;
 }
@@ -243,18 +245,30 @@ export function holdings(a){
 // At the ceiling the actual commanding appointment is still required.
 function mayCommand(a,grade,u,post){
   const ceiling=a.xp==null?grade:highestGrade(a);
-  if(u.id===1||u.grade>ceiling)return false;
+  if(u.id===1)return false;
+  if(ceiling===18&&a.xp!=null)return true;
+  if(u.parent===0&&ceiling>=14&&u.branch===a.branch)return true;
+  if(u.grade>ceiling)return false;
   if(u.grade===ceiling)return grade===ceiling&&post?.key===u.id+'-0';
   return ceiling===18||u.branch===(a.branch??post?.unit.branch);
+}
+function offlineCount(f,id){
+  const lower=children(id);
+  return lower.length?sum(lower.map(v=>offlineCount(f,v.id))):sum(inRepair(f,id))+servicing(f,id).length;
+}
+export function fitOrder(requested,minimum,max){
+  if(!minimum.length||sum(minimum)>max)return fit(requested,max);
+  const extra=fit(requested.map((n,i)=>Math.max(0,n-minimum[i])),max-sum(minimum));
+  return extra.map((n,i)=>n+minimum[i]);
 }
 export function command(a,grade,id,aggregate=true){
   const u=units[id],f=holdings(a),p=posting(a,grade),direct=children(id);
   const [resource,suffix,cost]=resources[u.branch];
-  const budget=u.branch==='joint'?f.budget:f.orders[0][services.indexOf(u.branch)];
+  const budget=u.branch==='joint'?100:f.funds[u.branch];
   let pool;
   if(id===0)pool=[budget];
   else if(id===1)pool=[0];
-  else if(u.parent===0)pool=inventory(f,u.branch,Math.min(f[u.branch]-(id===13?1:0),Math.floor(budget/cost)));
+  else if(u.parent===0)pool=inventory(f,u.branch,f[u.branch]);
   else{
     const upper=command(a,grade,u.parent,false);
     pool=column(upper.matrix,upper.direct.indexOf(u));
@@ -262,20 +276,23 @@ export function command(a,grade,id,aggregate=true){
   const limit=sum(pool),editable=mayCommand(a,grade,u,p);
   const max=!direct.length&&u.branch==='air'?Math.min(limit,12):limit;
   const requested=f.orders[id]??[max];
-  const matrix=distribute(pool,fit(requested,max)),amounts=totals(matrix);
+  const minimum=direct.map(child=>id===0?0:offlineCount(f,child.id));
+  const matrix=distribute(pool,fitOrder(requested,minimum,max)),amounts=totals(matrix);
   const ready=direct.length?pool.slice():readiness(f,id,pool);
-  if(aggregate&&id>1&&direct.length&&f.repairs){
+  if(aggregate&&id>1&&direct.length){
     for(const child of direct){
       const lower=command(a,grade,child.id);
       lower.pool.forEach((n,i)=>ready[i]-=n-lower.ready[i]);
     }
   }
   const available=direct.length?pool:fit(ready,amounts[0]);
-  return {u,direct,resource,suffix,cost,budget,limit,max,amounts,editable,requested,pool,matrix,ready,available};
+  return {minimum,u,direct,resource,suffix,cost,budget,limit,max,amounts,editable,requested,pool,matrix,ready,available};
 }
 export function issueOrder(a,grade,id,values){
   if(!units[id]||!Array.isArray(values))return false;
   const c=command(a,grade,id);
+  if(id===0&&sum(values)!==100)return false;
+  if(c.minimum.some((n,i)=>values[i]<n))return false;
   if(!c.editable||values.length!==c.amounts.length||
     values.some(v=>!Number.isSafeInteger(v)||v<0||v>c.max)||sum(values)>c.max)return false;
   holdings(a).orders[id]=values.slice();
@@ -455,7 +472,7 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     const node=u=>{
       const c=command(a,rank(),u.id);
       const count=sum(c.ready),pct=c.limit?Math.round(100*count/c.limit):0;
-      const strength=u.id===1?'幕僚機関':u.id===0?'予算 '+c.limit.toLocaleString()+'億円':count+' / '+c.limit+c.suffix+'　'+pct+'%';
+      const strength=u.id===1?'幕僚機関':u.id===0?'配分 '+c.amounts.join(' / ')+'%':count+' / '+c.limit+c.suffix+'　'+pct+'%';
       return '<button data-unit="'+u.id+'" class="node '+u.branch+(u===mine?' mine':'')+
         (c.editable?' commandable':'')+(u.branch!=='joint'&&u.branch!==a.branch&&!c.editable?' external':'')+
         (u.id>1&&(!count||pct<80)?' deficit':'')+'">'+arms(u.branch,u.id)+'<span><b>'+u.name+'</b><small>'+ranks[u.grade]+'　'+strength+'</small>'+
@@ -484,14 +501,14 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
         arms(v.branch,v===u?null:v.id)+'<span><b>'+name+'</b><small>'+(mine?'所属中　':'')+roles.length+' 役職</small></span><i>⌄</i></button>';
     }).join('');
     const reason=top<18&&u.branch!==a.branch&&id!==0?'所属軍の管轄外':u.grade>top?ranks[u.grade]+'から指揮可':titles(u,u.grade)[0]+'への就任が必要';
-    const stats=id===0?'運用予算 '+c.limit.toLocaleString()+' 億円':'稼働 '+sum(c.ready)+' / '+c.limit+c.suffix+(offline?'　整備中 '+offline+c.suffix:'');
+    const stats=id===0?'追加予算の配分率　'+c.amounts.join(' / ')+'%':'稼働 '+sum(c.ready)+' / '+c.limit+c.suffix+(offline?'　整備中 '+offline+c.suffix:'');
     facility('軍組織構成','<div class="unit-sheet '+u.branch+'"><div class="unit-lead profile" style="--slice:'+services.indexOf(u.branch)*50+'%">'+arms(u.branch,id)+
       '<div><small>'+branches[u.branch]+'　／　'+(parent?.name??'最高指揮機関')+'　・　'+site.name+'</small><h2>'+u.name+'</h2><p>'+u.description+'</p></div></div>'+
       '<div class="section-deck">'+cards+'</div><div id="unit-roles" hidden></div>'+
       (id===1?'':'<button id="plan-open" class="'+(c.editable?'primary':'readonly')+'"><b>'+(c.direct.length?'編成指揮':'出撃体制')+'</b><span>'+(c.editable?(c.direct.length?stats:c.resource+'数　'+ '本番 '+sum(c.available)+c.suffix+'　／　稼働 '+sum(c.ready)+c.suffix):'閲覧のみ　'+reason)+'</span> ›</button>')+
       '<div class="unit-links">'+(parent?'<button data-unit="'+parent.id+'">‹　'+parent.name+'</button>':'')+
       (scheduled.length?'<span>定期整備 '+scheduled.length+c.suffix+'　残り '+clock(Math.min(...scheduled.map(v=>v.until))-Date.now())+'</span>':'')+
-      (scheduled.length&&c.editable?'<button id="expedite" '+(a.cash<repairPrice*scheduled.length?'disabled':'')+'>即時整備　'+scheduled.length+'億円</button>':'')+
+      (scheduled.length&&c.editable?'<button id="expedite" '+(a.forces.funds[u.branch]<repairPrice*scheduled.length?'disabled':'')+'>即時整備　'+scheduled.length+'億円</button>':'')+
       (offline>scheduled.length&&c.editable&&!c.direct.length?'<button id="restore-unit">整備を完了（無料）</button>':'')+
       '<button id="locate">'+site.name+'　基地を確認　›</button></div></div>');
     bind();
@@ -526,9 +543,9 @@ export function organization({account:a,ranks,rank,refresh,facility,visit,cue,ma
     $('locate').onclick=()=>{map.locate(id);visit('map')};
     if($('plan-open'))$('plan-open').onclick=()=>visit('planning',id);
     if($('expedite'))$('expedite').onclick=()=>{
-      if(expedite(a,scheduled)){refresh();unit(id,opened);cue('tool')}
+      if(expedite(a,scheduled,Date.now(),u.branch)){refresh();unit(id,opened);cue('tool')}
     };
     if($('restore-unit'))$('restore-unit').onclick=()=>{delete a.forces.repairs[id];refresh();unit(id,opened);cue('tool')};
   }
-  return {org,unit,service,appoint,planning:id=>planning({a,rank,facility,refresh,command,issueOrder,cue},id)};
+  return {org,unit,service,appoint,planning:id=>planning({a,rank,facility,refresh,command,issueOrder,cue,fitOrder},id)};
 }

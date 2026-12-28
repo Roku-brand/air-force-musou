@@ -1,7 +1,7 @@
 import {units} from './organization.js';
 const $=id=>document.getElementById(id);
 const sections={
-  fighters:['戦闘機','AIRCRAFT'],gear:['追加装備','SUPPLIES'],product:['機体詳細','AIRFRAME'],stages:['練習','TRAINING'],shop:['ショップ','SUPPLY'],hangar:['整備工場','HANGAR'],
+  fighters:['戦闘機','AIRCRAFT'],gear:['追加装備','SUPPLIES'],product:['機体詳細','AIRFRAME'],stages:['練習','TRAINING'],shop:['軍備管理','ARSENAL'],arsenal:['軍備管理','INVENTORY'],hangar:['整備工場','HANGAR'],
   planning:['編成指揮','FORMATION'],service:['所属軍','SERVICE'],org:['軍組織構成','COMMAND STRUCTURE'],unit:['組織詳細','UNIT'],map:['マップ','BASE MAP'],staff:['参謀本部','OPERATIONS'],
   history:['戦績','RECORDS'],settings:['設定','SYSTEM'],career:['階級','SERVICE'],
   notice:['通知','DISPATCH'],briefing:['作戦詳細','BRIEFING'],help:['操作方法','MANUAL'],command:['指揮監督','COMMAND']
@@ -9,12 +9,14 @@ const sections={
 export function createStation({transition,mode,home,uiCue,selected,mission,plane,planeIndex,toggleAudio}){
   const station=$('station'),tabs=document.querySelectorAll('[data-personnel]');
   let routes,current;
-  const parents={unit:'org',help:'settings',product:'fighters',fighters:'shop',gear:'shop',briefing:'stages',command:'stages'};
+  const parents={arsenal:'shop',unit:'org',help:'settings',product:'fighters',fighters:'shop',gear:'shop',briefing:'stages',command:'stages'};
   const active=()=>['station','hangar'].includes(mode());
   function visit(key,n=key==='hangar'||key==='gear'?planeIndex():selected(),restore=false){
     if(!Object.hasOwn(sections,key)||!Number.isInteger(n)||n<0||n>=(['planning','unit'].includes(key)?units.length:mission.length))return;
     const hash='#base/'+key+'/'+n;
     const parent=restore?history.state?.parent??parents[key]:
+      key==='planning'&&current?.key==='arsenal'?'arsenal':
+      key==='planning'&&current?.key==='shop'?'shop':
       key==='planning'?(['map','staff'].includes(current?.parent)?current.parent:'org'):
       key==='unit'&&active()&&['map','staff'].includes(current?.key)?current.key:
       key==='unit'&&active()&&['map','staff'].includes(current?.parent)?current.parent:
@@ -46,7 +48,9 @@ export function createStation({transition,mode,home,uiCue,selected,mission,plane
     if(key!=='hangar')$('page-title').focus({preventScroll:true});
   }
   function back(){
-    if(current?.key==='planning')visit('unit',current.n);
+    if(current?.key==='planning'&&current.parent==='arsenal')visit('arsenal',['air','sea','land'].indexOf(units[current.n].branch));
+    else if(current?.key==='planning'&&current.parent==='shop')visit('shop');
+    else if(current?.key==='planning')visit('unit',current.n);
     else if(current?.key==='unit')visit(['map','staff'].includes(current.parent)?current.parent:'org');
     else if(current?.parent)visit(current.parent,current.n);
     else home();

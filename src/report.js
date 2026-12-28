@@ -25,9 +25,11 @@ export function debrief(g){
   const overview='<div class="report-overview">'+
     (win?'<canvas id="return-view" width="400" height="240" aria-label="帰還した機体"></canvas>':'')+
     '<div><div class="report-top"><div class="rating"><small>作戦評価</small><b>'+s.rating+'</b></div><div><strong>'+missionAt(g.level)[0]+'</strong><p>'+g.plane.name+'　／　'+g.time.toFixed(1)+' 秒</p></div></div>'+
-    '<div class="report-pay"><b>報酬　+'+s.pay+(g.limited?'':'（練習40%）')+(s.bonus?'　<small>初回報酬含む</small>':'')+'</b><strong>評価　+'+s.xp+'</strong></div>'+
+    '<div class="report-pay"><b>追加予算　+'+s.pay+(g.limited?'':'（練習40%）')+(s.bonus?'　<small>初回報酬含む</small>':'')+'</b><strong>功績　+'+s.xp+'</strong></div>'+
     '<div class="report-progress">'+s.rank+'<progress max="'+s.span+'" value="'+s.value+'"></progress>'+(s.next?s.next+'まで '+(s.span-s.value):'最高階級')+'</div></div></div>'+
-    (g.commission||'')+medal+(g.serviced?'<div class="repair-result">整備入り '+g.serviced+'件　整備工場・部隊詳細で確認</div>':'');
+    (g.commission||'')+medal+
+    (g.unlocks?.length?'<div class="citations">搭乗解放　'+g.unlocks.join('・')+'</div>':'')+
+    (s.xp?'<div class="grant-line">'+g.grants.map((v,i)=>['空軍','海軍','陸軍'][i]+' ＋'+v).join('　')+'</div>':'')+(g.serviced?'<div class="repair-result">整備入り '+g.serviced+'件　整備工場・部隊詳細で確認</div>':'');
   const detail='<div class="report-stats">'+score('敵機撃墜',g.aircraftKills+'機')+score('敵艦撃沈',g.shipKills+'隻')+score('地上目標',g.kills-g.aircraftKills-g.shipKills)+score('味方の戦果',g.assists)+
     score('残存耐久',rate(g.player.hp,g.plane.hp))+score('味方生存率',rate(back,back+lost))+score('ミサイル迎撃',g.intercepts)+score('最大連撃',g.best)+'</div>'+
     '<div class="weapon-results">'+[1,0].map(i=>'<span>'+['機関銃','ミサイル'][i]+'　'+g.hits[i]+' / '+g.rounds[i]+' 命中　<b>'+rate(g.hits[i],g.rounds[i])+'</b></span>').join('')+'</div>';

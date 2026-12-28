@@ -803,7 +803,7 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   junior.xp=18200;
   assert.ok(issueOrder(junior,3,16,[2]));
   assert.ok(!command(junior,3,1).editable);
-  assert.ok(!command(junior,3,0).editable);
+  assert.ok(command(junior,3,0).editable);
   junior.xp=210;
   assert.ok(!issueOrder(junior,3,4,[3]));
   assert.ok(issueOrder(a,18,2,[32,20,20]));
@@ -811,9 +811,9 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.ok(!issueOrder(a,10,5,[1]));
   assert.ok(!issueOrder(a,9,4,[1]));
   assert.ok(!issueOrder(a,18,0,[5000,3000,3000]));
-  assert.ok(issueOrder(a,18,0,[2500,4500,3000]));
-  assert.equal(command(a,16,2).limit,50);
-  assert.ok(!issueOrder(a,16,2,[32,20,20]));
+  assert.ok(issueOrder(a,18,0,[25,45,30]));
+  assert.equal(command(a,16,2).limit,72);
+  assert.ok(!issueOrder(a,16,2,[33,20,20]));
   assert.ok(issueOrder(a,16,2,[20,15,15]));
   assert.ok(issueOrder(a,13,3,[6,8,6]));
   assert.ok(!issueOrder(a,10,4,[7]));
@@ -843,13 +843,17 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(command(a,10,3).ready.reduce((n,x)=>n+x),19);
   a.forces.repairs[4].until=Date.now()-1;
   assert.equal(formation(a,10).size,5);
-  assert.ok(issueOrder(a,18,0,[0,0,0]));
+  assert.ok(!issueOrder(a,18,0,[0,0,0]));
+  assert.ok(issueOrder(a,18,0,[0,100,0]));
+  assert.equal(command(a,10,4).amounts[0],5);
+  for(const id of [2,13,23])assert.ok(issueOrder(a,18,id,[0,0,0]));
   assert.equal(command(a,10,4).amounts[0],0);
   const empty=new Sortie(6);
   deploy(empty,a,10);
   assert.equal(empty.allies.filter(e=>e.type==='jet'||e.type==='sam').length,0);
   assert.deepEqual(empty.ships.filter(e=>e.ally),[empty.carrier]);
-  assert.ok(issueOrder(a,18,0,[4000,3500,2500]));
+  assert.ok(issueOrder(a,18,0,[40,35,25]));
+  assert.ok(issueOrder(a,18,2,[20,15,15]));
   assert.equal(command(a,10,4).amounts[0],5);
   assert.ok(issueOrder(a,10,4,[0]));
   assert.equal(formation(a,10).size,0);
@@ -881,16 +885,16 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
 }
 {
   const {expedite,repairPrice,finishDuty,interval}=require('./src/progression.js');
-  const a={cash:repairPrice-1,maintenance:{falcon:{uses:4}},forces:{},duty:{id:'falcon',dispatched:{11:1}}};
+  const a={maintenance:{falcon:{uses:4}},forces:{funds:{air:repairPrice-1}},duty:{id:'falcon',dispatched:{11:1}}};
   const battle={player:{hp:0},allies:[{unitId:11,losses:1}]};
   assert.equal(finishDuty(a,1000,battle),2);
   const item=a.maintenance.falcon;
   assert.equal(item.until,1000+interval+300000);
   assert.equal(a.forces.service[11][0].until,301000);
   assert.ok(!expedite(a,[item],1001));
-  a.cash++;
+  a.forces.funds.air++;
   assert.ok(expedite(a,[item],1001));
-  assert.equal(item.until,0);assert.equal(a.cash,0);
+  assert.equal(item.until,0);assert.equal(a.forces.funds.air,0);
   assert.ok(!expedite(a,[item],1002));
   const {strengthReport}=require('./src/report.js');
   const {reserveFlight,coordinate}=require('./src/battle.ts');
@@ -904,4 +908,26 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   jet.hp=5;jet.retreat=0;jet.endurance=0;g.objectives=[jet];
   assert.ok(!reserveFlight(g,jet,0,.01));
   console.log('Emergency repairs, wing cover, withdrawal and replacement accounting passed');
+}
+{
+  const {holdings,issueOrder,command}=require('./src/organization.js');
+  const {totalFunds,credit,spend,procure}=require('./src/treasury.js');
+  const {census}=require('./src/arsenal.js');
+  const a={cash:5000000000003,branch:'air',xp:18200};
+  holdings(a);holdings(a);
+  assert.equal(totalFunds(a),5000000000003);
+  assert.ok(issueOrder(a,18,0,[0,75,25]));
+  assert.deepEqual(credit(a,100),[0,75,25]);
+  assert.equal(totalFunds(a),5000000000103);
+  assert.ok(!procure(a,'sea',1,14));
+  assert.ok(procure(a,'air',3,18));
+  assert.equal(totalFunds(a),4970000000103);
+  assert.ok(spend(a,'air',a.forces.funds.air));
+  assert.ok(!procure(a,'air',1,18));
+  assert.equal(command(a,18,2).limit,75);
+  a.forces.service={11:[{uses:0,until:Date.now()+60000}]};
+  a.duty={dispatched:{11:3}};
+  assert.deepEqual(census(a,18,'air').counts,[68,3,1,3]);
+  assert.ok(!issueOrder(a,18,10,[0,10]));
+  console.log('Budget migration, branch purchases and exclusive readiness states passed');
 }

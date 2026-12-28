@@ -1,3 +1,4 @@
+import {spend} from './treasury.js';
 // Real-time timers survive closing the page. The next refill keeps its deadline
 // when another flight starts while the tank is already below capacity.
 export const interval=15*60*1000;
@@ -79,11 +80,10 @@ export function servicing(f,id,now=Date.now()){
   return (f.service?.[id]??[]).filter(o=>o.until>now);
 }
 export const repairPrice=100000000;
-export function expedite(a,items,now=Date.now()){
+export function expedite(a,items,now=Date.now(),branch='air'){
   const due=items.filter(o=>o?.until>now);
   const cost=due.length*repairPrice;
-  if(!cost||a.cash<cost)return false;
-  a.cash-=cost;
+  if(!spend(a,branch,cost))return false;
   for(const o of due)o.until=0;
   return true;
 }

@@ -409,3 +409,45 @@
 .usage i.ready{background:#119a86}
 #station #hangar #fast-repair:not([hidden]){display:inline-block;font-size:12px;background:#ffc25a;color:#192c40;border:none;padding:5px 10px;min-height:32px}
 #transmission{position:fixed;z-index:6;bottom:calc(8% + var(--bottom-safe));left:50%;transform:translateX(-50%);max-width:52%;pointer-events:none;color:white;font-size:clamp(11px,2.8vh,16px);background:#091e34c7;border-left:3px solid #86ddff;padding:.48em 1em}
+.ledger{--space:clamp(6px,1.55vh,16px);display:grid;gap:var(--space);color:#16334e;font-size:clamp(12px,1.54vw,18px);font-variant-numeric:tabular-nums}
+.ledger-head,.ledger-purchase,.ledger-links,.ledger-card>div{display:flex;align-items:center;gap:var(--space);justify-content:space-between}
+#station .ledger button{font-size:inherit;min-height:36px;padding:.4em .8em}
+.ledger-head b{font-size:1.35em}
+.ledger-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space)}
+#station button.ledger-card,.ledger-cards section{display:grid;gap:var(--space);text-align:left;padding:1em;color:#153857;border-radius:7px;background:linear-gradient(145deg,#fff,#edf6ffed);border:none;border-top:3px solid var(--stripe,#378fc5);box-shadow:0 3px 14px #20436615}
+.ledger-card.sea{--stripe:#27578b}.ledger-card.land{--stripe:#347964}
+.ledger-card svg{width:2.25em;height:2.25em;flex:none;color:var(--stripe,#378fc5)}
+.ledger-card b{font-size:1.2em}.ledger-card small{margin-left:auto;color:#48687e}
+.ledger-card strong{font-size:1.65em;white-space:nowrap}
+.ledger-card span{font-size:.95em;overflow-wrap:anywhere}
+.ledger .ledger-bar{display:flex;gap:0;height:6px;border-radius:3px;overflow:hidden;background:#e5edf3}
+.ledger-0{background:#237bb5}.ledger-1{background:#9eb5c7}.ledger-2{background:#e99a26}.ledger-3{background:#16957b}
+.ledger .ledger-counts{display:flex;justify-content:space-between;gap:3px}
+.ledger-counts span{display:flex;align-items:center;gap:4px;font-size:.92em}
+.ledger-counts i{width:.6em;height:.6em;border-radius:2px}
+#station .ledger-links button{flex:1;justify-content:space-between;background:#153957;color:white;min-height:42px}
+.ledger-links span{font-weight:500;color:#d2ebff}
+.ledger-purchase{background:#ffffffbf;padding:.5em;border-radius:5px;flex-wrap:wrap;justify-content:flex-start}
+.ledger-purchase output{margin-left:auto;color:#146852}
+.ledger-purchase select{min-height:36px;min-width:72px}
+.ledger-caption,.ledger-cards section small{color:#3c5a71}
+#station .ledger-cards section{gap:2px;padding:.4em;align-content:start}
+#station .ledger-cards section button{justify-content:space-between;background:transparent;box-shadow:none;border:none;border-bottom:1px solid #cedfea;padding:.4em}
+#station .ledger-cards section button:first-child{background:#deebf6}
+#station .ledger-cards section small{padding:.4em}
+.ledger-card .ledger-counts{display:grid;grid-template-columns:1fr 1fr;gap:.55em 1em}
+.ledger-card .ledger-counts b{margin-left:auto}
+.grant-line{color:#b9def8;margin:.4em 0}
+@media(max-height:470px){
+ #station button.ledger-card{padding:.6em}
+ #station .ledger-links button{min-height:36px}
+ .ledger-card .ledger-counts{gap:.25em .7em}
+ .ledger-head b{font-size:1.15em}
+ .ledger-card strong{font-size:1.4em}
+ #menu #wallet #money{font-size:clamp(10px,1.45vw,13px)}
+}
+.ledger-bar i{height:100%}
+#patrol-fit b{white-space:nowrap}
+#flight.commanding ~ #transmission,body:has(#operations:not([hidden])) #transmission{bottom:calc(90px + var(--bottom-safe))}
+#planner .doctrine{display:flex;align-items:center;gap:12px;margin:.5em 0}
+#planner .doctrine select{min-height:34px;min-width:105px}

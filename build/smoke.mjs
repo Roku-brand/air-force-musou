@@ -376,7 +376,7 @@ try{
   await page.click('#settings');
   await page.getByRole('button',{name:'チート解放'}).click();
   await page.check('#cheat');
-  await page.fill('#balance','320000000000');
+  await page.fill('#balance','800000000000');
   await page.selectOption('#grade','10');
   await page.click('#apply-preview');
   assert.equal(await page.textContent('#rank'),'大尉');
@@ -465,7 +465,7 @@ try{
   await page.click('#resupply');
   await page.click('[data-buy=missiles]');
   await page.click('[data-buy=bullets]');
-  assert.equal(await page.textContent('#money'),'195億9,900万円');
+  assert.equal(await page.textContent('#money'),'空軍予算 195億9,800万円');
   await page.click('#actions button');
   assert.equal(await page.textContent('#air-name'),'B-2');
   assert.equal(await page.inputValue('#paint'),'1');
@@ -512,6 +512,28 @@ try{
     });
     assert.deepEqual(data,Array(5).fill('glb'));
   }
+  await page.click('#settings');
+  await page.getByRole('button',{name:'チート解放'}).click();
+  await page.selectOption('#grade','18');
+  await page.click('#apply-preview');
+  await page.click('#page-back');
+  await page.click('#wallet');
+  await page.click('[data-corps="2"]');
+  await page.click('#procure');
+  assert.match(await page.textContent('.ledger-head'),/49基/);
+  await page.click('#page-back');
+  await page.click('#page-back');
+  await page.click('#staff');
+  await page.click('#patrol-command');
+  await page.click('#take-control');
+  await page.waitForSelector('#operations',{state:'hidden'});
+  await page.click('#pause');
+  await page.getByRole('button',{name:'指揮監督へ'}).click();
+  await page.waitForSelector('#operations');
+  await page.click('#take-control');
+  await page.click('#pause');
+  await page.click('#actions button:last-child');
+  console.log('Marshal procurement and live flight / command handover OK');
   await checkTouch(page.url());
   assert.deepEqual(errors,[]);
   console.log('Five models, missions, persistence and eight GLB downloads OK');

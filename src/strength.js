@@ -31,17 +31,16 @@ export function distribute(pool,limits){
   return rows;
 }
 export function inventory(f,branch,budgetLimit){
-  const stock=catalog[branch].map(([,n],i)=>n-(branch==='sea'&&i===0?1:0));
-  return fit(stock,budgetLimit);
+  const stock=catalog[branch].map(([,n])=>n);
+  const batches=Math.max(1,Math.ceil(budgetLimit/sum(stock)));
+  return fit(stock.map(n=>n*batches),budgetLimit);
 }
 export function inRepair(f,id){
   const repair=f.repairs?.[id];
   return repair?.until>Date.now()?repair.counts:[];
 }
 export function readiness(f,id,pool){
-  const down=inRepair(f,id);
-  const ready=pool.map((n,i)=>Math.max(0,n-(down[i]||0)));
-  return fit(ready,Math.max(0,sum(ready)-servicing(f,id).length));
+  return fit(pool,Math.max(0,sum(pool)-sum(inRepair(f,id))-servicing(f,id).length));
 }
 export function policy(f,id){
   const saved=f.tactics?.[id];
