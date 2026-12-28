@@ -150,8 +150,8 @@ function navigate(g:Sortie,e:Unit,i:number,dt:number){
     e.origin??=vec(e.x,e.y,e.z);
     const dir=e.ally?1:-1;
     const strait=g.level===6;
-    const mid=strait?1800:g.level===3?1880:e.origin.z;
-    const span=strait?825+(i%3)*120:g.level===3?700:300;
+    const mid=g.level===7?1680:strait?1800:g.level===3?1880:e.origin.z;
+    const span=g.level===7?620:strait?825+(i%3)*120:g.level===3?700:300;
     if(e.z>mid+span)e.course=-1;
     else if(e.z<mid-span)e.course=1;
     const sign=e.course??dir;
@@ -211,7 +211,7 @@ export function navalActions(g:Sortie,e:Unit,i:number,dt:number){
     navigate(g,e,i,dt);
     guard(g,e,i);
   }
-  if(!g.carrier||e.moored||(e.type==='ship'&&e.equipment===4))return;
+  if((!g.carrier&&g.level!==7)||e.moored||(e.type==='ship'&&e.equipment===4))return;
   e.salvo=(e.salvo??(coastal?13+i%4*4:4+i%4*1.6))-dt;
   if(e.salvo>0)return;
   const n=e.volley??0;

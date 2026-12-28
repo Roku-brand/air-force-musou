@@ -10,7 +10,7 @@ import {CombatAudio} from './combatAudio.ts';
 import {warmup,preparePreview} from './assets.ts';
 import {activePad,bindPointers,buttons} from './input.ts';
 import {min,max,PI,clamp} from './math.ts';
-import {missions,aircraft,powerLevel,Sortie,rules} from './sortie.ts';
+import {southern,missionAt,missions,aircraft,powerLevel,Sortie,rules} from './sortie.ts';
 import {measureHud,renderWorld,width,height,ctx,skyCtx,resize,setQuality,camera,instruments,scene,silhouette} from './view.js';
 import {FrameBudget} from './performance.ts';
 for(const event of ['selectstart','dragstart'])document.addEventListener(event,e=>e.preventDefault());
@@ -230,11 +230,13 @@ function endTrial(){
 $('trial-end').onclick=endTrial;
 function start(i,command=false,demo=null){
   unlock();
-  if(!demo)select(i);
+  const live=i===southern.level;
+  if(live){if(renderWorld)warmup(i,chosen)}
+  else if(!demo)select(i);
   combat?.stop();
   const base=demo?.plane||chosen;
   game=new Sortie(i,sound,base);game.base=base;game.trial=!!demo;
-  equip(game,demo?.mod);
+  if(!equip(game,demo?.mod,live)){returnToStaff();return}
   if(demo){game.allies.forEach(o=>o.hp=0);game.player.y=340;game.player.ammo=game.capacity}
   $('operations').classList.remove('watching');
   $('chart').onclick=e=>{
@@ -270,6 +272,9 @@ function start(i,command=false,demo=null){
   sound('launch');radio();clearance();
   setTimeout(()=>flight.classList.remove('departing'),750);
   if(game.target)sound('lock');
+}
+function returnToStaff(){
+  game=null;setQuality(1);pages.visit('staff');
 }
 function home(confirmed=false){
   uiCue(confirmed===true?'confirm':'back');
@@ -563,7 +568,7 @@ function pause(){
   transition('paused');
   if(game.trial){panel.classList.remove('promoted');show('TEST FLIGHT','試験飛行',game.plane.name+'　戦績には記録されません',[['飛行を再開',pause],['試験終了',endTrial]]);return}
   panel.classList.remove('promoted');
-  show('PAUSED','一時停止',missions[selected][1],[['飛行を再開',pause],['再出撃',()=>start(selected,game?.command)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['ホームへ',home]]);
+  show('PAUSED','一時停止',missionAt(game.level)[1],[['飛行を再開',pause],game.level===southern.level?['参謀本部へ',returnToStaff]:['再出撃',()=>start(selected,game?.command)],['音声を'+(muted?'オン':'オフ'),toggleAudio],...(renderWorld?[['機体を眺める　V',inspect]]:[]),['ホームへ',home]]);
   sensitivityControl();
 }
 function inspect(){
@@ -601,16 +606,16 @@ function toggleAudio(){
 }
 function report(){
   transition('result');
-  const win=game.result==='win',next=win&&selected<missions.length-1;
+  const win=game.result==='win',next=win&&game.level!==southern.level&&selected<missions.length-1;
   if(game.trial){show('TEST FLIGHT','試験終了','戦績・資金への影響はありません',[['戻る',endTrial]]);return}
   const payment=reward(game);
   try{localStorage.removeItem('sky.read')}catch{}
   panel.classList.toggle('promoted',payment.includes('昇進'));
   if(win)sound(payment.includes('昇進')?'promote':'win');
-  show(win?'MISSION COMPLETE':'MISSION FAILED',win?(selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
-    (game.commission||'')+row('獲得報酬',payment)+row('作戦',missions[selected][0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
+  show(win?'MISSION COMPLETE':'MISSION FAILED',win?(game.level===southern.level?'南部海岸を確保':selected===missions.length-1?'全作戦完了':'任務成功'):(game.reason||'機体喪失'),
+    (game.commission||'')+row('獲得報酬',payment)+row('作戦',missionAt(game.level)[0])+row('搭乗機',game.plane.name)+row('撃破数','自機 '+game.kills+'　味方 '+game.assists)+
     row('ミサイル迎撃',game.intercepts+' 発')+row('最大連撃',game.best)+row('作戦時間',game.time.toFixed(1)+' 秒'),
-    [...(next?[['次の練習へ',()=>start(selected+1)]]:[]),['再出撃',()=>start(selected,game?.command)],['ホームへ',home]]);
+    [...(next?[['次の練習へ',()=>start(selected+1)]]:[]),game.level===southern.level?['参謀本部へ',returnToStaff]:['再出撃',()=>start(selected,game?.command)],['ホームへ',home]]);
 }
 $('go').onclick=()=>start(selected);
 $('sound').onclick=toggleAudio;
@@ -636,7 +641,7 @@ window.addEventListener('keydown',e=>{
   if(mode==='inspect'&&['KeyV','KeyP','Escape'].includes(k)){pause();return}
   if(k==='KeyV'&&mode!=='menu'){inspect();return}
   if((mode==='play'||mode==='paused')&&k==='KeyP'){pause();return}
-  if(k==='KeyR'&&game&&!game.trial){start(selected,game?.command);return}
+  if(k==='KeyR'&&game&&!game.trial&&game.level!==southern.level){start(selected,game?.command);return}
   if(mode!=='play')return;
   if(k==='Escape'){pause();return}
   if(k==='KeyM'){mouse=!mouse;resetInput();return}

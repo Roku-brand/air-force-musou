@@ -1,4 +1,4 @@
-import {aircraft,missions,Sortie} from './sortie.ts';
+import {aircraft,missions,missionAt,Sortie} from './sortie.ts';
 const $=id=>document.getElementById(id);
 const percentage=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 export const defaults={difficulty:1,weather:0,hour:2,axisX:100,axisY:100,dead:10.5,invert:0,swap:0,stickSize:100,keySize:100,opacity:100,
@@ -35,7 +35,7 @@ export function logbook(a,ranks,rank){
   const grid=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>';
   return '<div class="columns log"><section><h3>飛行記録　／　'+ranks[rank]+'</h3>'+grid('飛行時間',Math.floor((s.time||0)/60)+'分 '+(s.time||0)%60+'秒')+grid('最大連続撃破',s.combo||0)+grid('機銃命中率',ratio(0))+grid('ミサイル命中率',ratio(1))+'<h3>機種別　撃墜 ／ 撃沈</h3>'+aircraft.map(p=>{
     const r=a.byPlane?.[p.id];return grid(p.name,(r?.jets||0)+' 機　／　'+(r?.ships||0)+' 隻');
-  }).join('')+'</section><section><h3>昇進履歴</h3>'+((a.promotions||[]).map(o=>grid(o.date,o.promotion)).join('')||'昇進記録なし')+'<h3>戦闘履歴　直近40件</h3>'+((a.log||[]).map(o=>grid(o.grade+'　'+missions[o.i][0],aircraft.find(p=>p.id===o.plane).name+' ／ '+o.kills+' 撃破 ／ '+o.time+'秒')).join('')||'出撃記録なし')+'</section></div>';
+  }).join('')+'</section><section><h3>昇進履歴</h3>'+((a.promotions||[]).map(o=>grid(o.date,o.promotion)).join('')||'昇進記録なし')+'<h3>戦闘履歴　直近40件</h3>'+((a.log||[]).map(o=>grid(o.grade+'　'+missionAt(o.i)[0],aircraft.find(p=>p.id===o.plane).name+' ／ '+o.kills+' 撃破 ／ '+o.time+'秒')).join('')||'出撃記録なし')+'</section></div>';
 }
 export function campaignPlan(i,plan,save){
   const g=new Sortie(i),p=plan.routes??={},r=p[i]??={points:[],priority:-1};

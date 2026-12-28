@@ -1,3 +1,4 @@
+import {southern} from './sortie.ts';
 import {sites} from './sites.js';
 import {arms,chartControls,citation,insignia} from './personnel.js';
 import {planning} from './planning.js';
@@ -280,7 +281,7 @@ export function issueOrder(a,grade,id,values){
 }
 export function formation(a,grade,level=0){
   const post=posting(a,grade).unit;
-  const id=post.branch==='air'&&!children(post.id).length?post.id:[4,8,6,5,9,11,12][level]??4;
+  const id=level===southern.level?southern.wing:post.branch==='air'&&!children(post.id).length?post.id:[4,8,6,5,9,11,12][level]??4;
   const c=command(a,grade,id);
   return {id,size:sum(c.available),auto:!a.forces.orders[id],squad:c.u.name,types:c.available,ready:c.ready};
 }
@@ -299,9 +300,11 @@ export function sortieRoster(a,grade){
   });
 }
 export function deploy(g,a,grade,live=false){
+  const patrol=g.level===southern.level;
   const wing=formation(a,grade,g.level);
+  if(patrol)live=true;
   if(live){
-    g.friendlyRoster=sortieRoster(a,grade);
+    g.friendlyRoster=sortieRoster(a,grade).filter(v=>!patrol||v.id===southern.wing||v.id===southern.fleet);
     Object.assign(wing,g.friendlyRoster.find(v=>v.id===wing.id),{auto:false});
   }
   const orders=wing.orders??policy(a.forces,wing.id);
@@ -326,9 +329,19 @@ export function deploy(g,a,grade,live=false){
     leader.name+='（隊長） '+['HAWK','IRIS','ATLAS','RAY'][a.team.pilot];
   }
   let airborne=0,reserve=0,escort=0,battery=0;
-  const fleet=[15,18,21,19,22,16],army=[33,30,32,29,25,26,27];
+  const fleet=patrol?[southern.fleet]:[15,18,21,19,22,16],army=patrol?[]:[33,30,32,29,25,26,27];
   const remaining={};
   for(const id of [...fleet,...army])remaining[id]=manifest(live?g.friendlyRoster.find(v=>v.id===id).types:command(a,grade,id).available);
+  if(patrol){
+    const first=g.allies.find(e=>e.type==='ship');
+    const n=remaining[southern.fleet].length;
+    // Two patrol columns, expanding across the bay for larger deployments.
+    for(let i=1;i<n;i++){
+      const col=i%6;
+      g.allies.push({...first,name:'哨戒艦 '+String(i+1).padStart(2,'0'),cd:4+i*1.1,
+        x:[-330,330,-650,650,-950,950][col],z:760-Math.floor(i/6)*280-Math.floor(col/2)*100});
+    }
+  }
   function useSlot(e,id){
     if(live&&!remaining[id].length){
       const alternate=(units[id].branch==='sea'?fleet:army).find(v=>remaining[v].length);
@@ -340,7 +353,7 @@ export function deploy(g,a,grade,live=false){
     const branch=units[id].branch;
     e.unitId=id;e.equipment=i;
     if(branch==='land')e.site=i===2||i===3?'battery':undefined;
-    e.name=units[id].name+' '+catalog[branch][i][0]+' '+e.name;
+    e.name=units[id].name+' '+(patrol?'':catalog[branch][i][0]+' ')+e.name;
     const scale=(branch==='sea'?[1.55,1.3,1,.95,.75]:[.9,1,1.2,1.05,.7])[i];
     e.hp=e.maxHp=Math.max(1,Math.round(e.maxHp*scale));
     return true;

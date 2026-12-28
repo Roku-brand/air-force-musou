@@ -24,8 +24,19 @@ function flyHome(g){
     flare:g.shots.some(s=>s.target===p&&len(sub(s.pos,p))<750)};
 }
 // Fly each route through the ordinary steering and weapon inputs.
-for(const plane of aircraft)for(let level=0;level<7;level++){
+for(const plane of aircraft)for(let level=0;level<8;level++){
   const g=new Sortie(level,undefined,plane);
+  if(level===7){
+    const {deploy}=require('./src/organization.js');
+    deploy(g,{branch:'land',xp:0,team:{pilot:0}},0,true);
+    assert.equal(g.objectives.length,3);
+    assert.ok(g.objectives.every(e=>e.type==='ship'&&e.required));
+    assert.equal(g.allies.filter(e=>e.unitId===22).length,4);
+    assert.equal(g.allies.filter(e=>e.unitId===11).length,10);
+    assert.equal(g.allies.length,14);
+    const cap=require('./src/base.js').capacity[plane.id];
+    g.limited=true;g.player.ammo=cap.ammo;g.gunAmmo=cap.bullets;
+  }
   let target;
   for(let frame=0;!g.result&&frame<30000;frame++){
     const p=g.player;
@@ -660,6 +671,18 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(live.gunAmmo,0);
   const unowned=new Sortie(0,undefined,aircraft[2]);
   assert.equal(base.issue(unowned),false);
+  const patrol=new Sortie(7);
+  assert.ok(base.equip(patrol,undefined,true));
+  assert.equal(patrol.player.ammo,20);
+  assert.equal(base.equip(new Sortie(7),undefined,true),false);
+  assert.ok(base.allocate('falcon','ammo',2));
+  const retry=new Sortie(7);
+  assert.ok(base.equip(retry,undefined,true));
+  assert.equal(retry.player.ammo,2);
+  assert.equal(base.loadout('falcon').ammo,0);
+  retry.result='win';
+  assert.match(base.reward(retry),/初回/);
+  assert.equal(base.firstBonus(7),0);
   console.log('Shared stock, purchase requirement, training and limited ammunition passed');
 }
 {
@@ -681,6 +704,14 @@ console.log('Tail chase, axial passes, banked release, accelerating alarm and im
   assert.equal(guard.selectedGrade,undefined);
   assert.ok(command(guard,13,25).editable);
   assert.ok(issueOrder(guard,13,25,[2]));
+  const patrolAccount={xp:9000,branch:'sea',team:{pilot:0}};
+  assert.ok(issueOrder(patrolAccount,18,22,[2]));
+  assert.ok(issueOrder(patrolAccount,18,11,[3]));
+  const coastal=new Sortie(7);
+  deploy(coastal,patrolAccount,18,true);
+  assert.equal(coastal.allies.filter(e=>e.type==='ship').length,2);
+  assert.equal(coastal.allies.filter(e=>e.type==='jet').length,3);
+  assert.deepEqual(coastal.friendlyRoster.map(o=>o.id),[11,22]);
   const lineup=sortieRoster(guard,13);
   assert.equal(lineup.length,20);
   assert.equal(lineup.find(v=>v.id===25).size,2);

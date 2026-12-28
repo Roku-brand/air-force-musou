@@ -1,6 +1,6 @@
 import {sortieRoster} from './organization.js';
 import {sum} from './strength.js';
-import {aircraft} from './sortie.ts';
+import {aircraft,southern} from './sortie.ts';
 const $=id=>document.getElementById(id);
 const prices=[0,15_000_000_000,300_000_000_000,600_000_000,24_000_000_000];
 const packs=[['missiles','ミサイル',4,400_000_000],['bullets','機関銃弾',200,1_000_000]];
@@ -15,7 +15,7 @@ export function yen(n){
     part(Math.floor(n/1e4)%10000,'万')+part(n%10000,'')||'0')+'円';
 }
 const price=yen;
-export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}){
+export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial,plane,start,staffLoadout}){
   function shop(){
     facility('ショップ','<div class="shop-index"><button id="fighters-link"><small>01</small><img alt="" src="art/f35.webp"><b>戦闘機　›</b><span>保有 '+a.owned.length+' / '+aircraft.length+' 機</span></button>'+
       '<button id="gear-link"><small>02</small><svg viewBox="0 0 200 104" aria-hidden="true"><g transform="rotate(-24 100 52)" fill="currentColor"><path d="M24 45H159L188 52 159 59H24Z M31 46L18 30H32L56 46M31 58L18 74H32L56 58M124 46L116 36H125L142 46 M124 58L116 68H125L142 58"/><path fill="#ff9534" d="M65 45h6v14h-6zM149 45h5v14h-5z"/></g></svg><b>追加装備　›</b><span>共通在庫 ・ 弾薬</span></button></div>');
@@ -87,8 +87,21 @@ export function baseServices({account:a,ranks,rank,refresh,facility,visit,trial}
       }).join('');
       return '<details class="'+branch+'"><summary>'+['空軍　僚機数','海軍　艦船数','陸軍　砲台数'][i]+'　'+sum(list.map(v=>v.size))+list[0].suffix+'　／　'+list.length+'部隊</summary>'+rows+'</details>';
     }).join('');
-    facility('参謀本部','<div class="orders-standby"><small>参謀本部　／　作戦指令</small><h2>本番出撃　準備中</h2></div>'+
-      '<div id="muster"><h3>本番の味方陣容</h3><p>各部隊が指定した戦力から整備中の装備を除いた数です。常設の母艦は別枠です。</p>'+panels+'</div>',[['練習へ',()=>visit('stages')]]);
+    const p=plane(),m=staffLoadout(p.id),owned=a.owned.includes(p.id),armed=m.ammo||m.bullets;
+    const record=a.records[southern.level];
+    const units=[southern.fleet,southern.wing].map(id=>{
+      const v=roster.find(o=>o.id===id);
+      return '<button data-request="'+id+'">'+v.squad+'　<b>'+v.size+v.suffix+'</b>　›</button>';
+    }).join('');
+    const load=owned?armed?(m.grant?'初回支給　':'搭載済み　')+'ミサイル '+m.ammo+'発　機銃弾 '+m.bullets+'発':'整備工場で弾薬を搭載してください':'整備工場で保有機を選択してください';
+    facility('参謀本部','<section id="patrol"><div class="dispatch-art"><small>作戦指令　01　／　'+(record?record.wins+'回達成　最短 '+record.best+'秒':'緊急出撃')+'</small>'+
+      '<h2>'+southern.title+'</h2><p>南部海岸にて領海侵犯発生。第四区艦隊、858航空隊に出撃を要請する。</p><strong>'+southern.objective+'</strong></div>'+
+      '<div class="dispatch-prep"><div>'+units+'</div><button id="patrol-fit"><b>'+p.name+'</b>　'+load+'　›</button>'+
+      '<button id="patrol-go" class="primary" '+(!owned||!armed?'disabled':'')+'>'+(owned&&armed?'本番出撃　›':'出撃準備が必要です')+'</button><small>出撃時に搭載弾薬を消費します。再出撃には再装填が必要です。</small></div></section>'+
+      '<div id="muster"><h3>全軍の出撃体制</h3>'+panels+'</div>');
+    $('patrol-fit').onclick=()=>visit('hangar');
+    $('patrol-go').onclick=()=>{if(!$('patrol-go').disabled)start(southern.level)};
+    document.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>visit('unit',+b.dataset.request));
     document.querySelectorAll('[data-dispatch]').forEach(b=>b.onclick=()=>visit('unit',+b.dataset.dispatch));
   }
   return {shop,fighters,product,gear,staff,cheats};

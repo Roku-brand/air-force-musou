@@ -332,3 +332,18 @@
 #station #planner #assign{min-width:35%;min-height:44px}
 #station #planner .single section{justify-items:center}
 .number-grid.single progress,.number-grid.single .number-pick{width:min(100%,360px)}
+#station[data-screen=staff] :is(.page-heading,#actions){display:none}
+#station[data-screen=staff] #bar-title{display:block;margin-left:12px}
+#patrol{display:grid;grid-template-columns:1.1fr 1fr;background:#f9fcffed;border-radius:10px;overflow:hidden;box-shadow:0 4px 20px #11365324;margin-bottom:1em}
+.dispatch-art,.dispatch-prep{padding:clamp(12px,2.5vw,36px);display:flex;flex-direction:column;justify-content:center;gap:clamp(7px,2vh,18px);min-width:0}
+.dispatch-art{color:white;background:linear-gradient(105deg,#041f37ee,#0826459c),url(art/fleet.jpg) center/cover}
+#station #patrol .dispatch-art small,#station #patrol strong{color:#ffda80;font-weight:700}
+#station #patrol h2{font-size:clamp(18px,2.7vw,40px);color:white;margin:0}
+#station #patrol p{color:#fff;line-height:1.65;margin:0}
+.dispatch-prep>div{display:flex;gap:6px}
+#station .dispatch-prep button{font-size:clamp(11px,1.42vw,17px);padding:8px 4px;min-height:40px;flex:1}
+#station .dispatch-prep #patrol-go{font-size:clamp(15px,1.9vw,22px);min-height:48px}
+#station .dispatch-prep small{font-size:clamp(10px,1.15vw,14px);color:#506378}
+#station .dispatch-prep #patrol-fit{white-space:normal;line-height:1.5}
+#station #patrol-go:disabled{background:#d3dfe7;color:#53697a}
+@media(max-height:470px){.dispatch-art,.dispatch-prep{padding:12px;gap:7px}}

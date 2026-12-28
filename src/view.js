@@ -3,7 +3,7 @@ import {fireball,streak,warning} from './combatFx.js';
 import {sin,cos,atan2,hypot,abs,min,max,PI,add,clamp,sub,vec,len,dot,aimAngle,wrap,forward} from './math.ts';
 import {rand,noise} from './terrain.ts';
 import {gradient,glow,polygon,palettes} from './landscape.js';
-import {missions,rules,powerLevel} from './sortie.ts';
+import {southern,missions,rules,powerLevel} from './sortie.ts';
 import {axes,worldPoint,initWorld} from './world.ts';
 import {falcon} from './aircraft.js';
 const canvas=document.querySelector('#sky'),ctx=canvas.getContext('2d');
@@ -567,8 +567,8 @@ function instruments(g,cam,touch,mouse){
     c.restore();
   }
   const left=portrait?hud.left+14:rx+radarR+13,top=portrait?ry+radarR+21:hud.top+27;
-  label(g.trial?'試験飛行':'0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
-  const goal=g.level===6?'撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'海峡確保'):g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
+  label(g.trial?'試験飛行':g.level===southern.level?'本番　'+southern.title:'0'+(g.level+1)+'   '+missions[g.level][0],left,top,gold,unit+2,'left');
+  const goal=g.level===southern.level?'侵犯艦撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'領海確保'):g.level===6?'撃沈 '+(3-remaining.length)+' / 3　'+(next?.name??'海峡確保'):g.level===5?'基地施設  '+(3-remaining.length)+' / 3　'+(next?.name??'制圧完了'):
     g.boss?missions[g.level][1]:'残り '+live.length+' 目標';
   if(home){
     label('目標達成　'+(g.carrier?'手動着艦':'帰還点')+' '+Math.round(homeRange)+' m',left,top+19,yellow,unit,'left');

@@ -18,6 +18,9 @@ export const missions = [
   ['海軍基地奇襲作戦','火薬庫・要塞・司令部を破壊'],
   ['海峡海戦','敵空母と指揮巡洋艦2隻を撃沈']
 ];
+// Staff orders have a separate entry point and never appear in practice.
+export const southern={level:7,title:'南部海岸・領海侵犯',objective:'侵犯艦3隻を撃沈し、黄色の帰還点へ',fleet:22,wing:11};
+export const missionAt=(level:number)=>level===southern.level?[southern.title,southern.objective]:missions[level];
 // Arcade flight envelopes, engine outlets and contact probes in game metres.
 export const aircraft:Aircraft[]=[
   {id:'falcon',name:'F-07',title:'ファルコン',role:'双発戦闘機',info:'安定した旋回と加速。初めての出撃に。',
@@ -88,7 +91,7 @@ export class Sortie {
   constructor(level:number,sound:SoundCue=()=>{},plane=aircraft[0]){
     this.plane=plane;
     this.level=level;
-    this.sky=[0,1,2,1,0,1,0][level];
+    this.sky=[0,1,2,1,0,1,0,1][level];
     this.sound=sound;
     this.player={...vec(0,205,0),yaw:0,pitch:0,roll:0,speed:plane.cruise,hp:plane.hp,ammo:rules.ammo};
     this.time=this.combo=this.best=this.kills=this.next=this.safe=this.refill=this.flash=0;
@@ -137,20 +140,28 @@ export class Sortie {
       straitFleet(enemy,false);
       this.player.y=405;
     }
+    if(level===southern.level){
+      this.player.y=295;
+      for(const [i,[x,z]] of [[-390,2360],[350,2520],[35,3010]].entries()){
+        const ship=enemy('ship',['侵犯艦 01','侵犯艦 02','指揮艦 暁星'][i],x,12,z,i===2?8:5);
+        ship.required=true;ship.commandShip=i===2;
+      }
+    }
     const formation=[
       [[-80,209,850],[170,245,1100],[-880,160,1510],[1025,220,1790]],
       [[-420,275,1130],[280,215,1020],[1260,250,1960],[420,200,2400]],
       [[-420,280,1050],[390,260,1140],[-950,320,2640],[-1920,315,3270]],
       [[-170,227,1340],[320,247,1460],[-610,288,2180],[640,235,2450],[250,300,2900]],
       [[-410,347,1280],[270,319,1670],[-920,340,2240],[920,277,2510]],
-      [[-480,204,1640],[620,285,1870],[-990,256,2900],[410,212,2890],[1600,300,2560],[-290,356,3850]],straitSky
+      [[-480,204,1640],[620,285,1870],[-990,256,2900],[410,212,2890],[1600,300,2560],[-290,356,3850]],straitSky,
+      [[-560,350,1550],[510,285,1630],[-1030,385,2200],[1090,260,2410],[-245,450,3170],[380,345,3540]]
     ][level];
     formation.forEach(([x,y,z],i)=>{
       const jet=enemy('jet','敵戦闘機 0'+(i+1),x,y,z,2);
       if(level>=5)jet.cd=5+i*1.36;
       this.entities.at(-1)!.yaw=PI+(i%2?.55:-.55);
     });
-    const sites=[[[-1240,1980],[1490,2390]],[[260,1540],[1300,1730]],[[-730,1610],[430,1720],[-1220,3030],[-2040,2800]],[],[[-407,2040,94],[286,2170,119],[239,3000,149]],raidSAM,[]][level];
+    const sites=[[[-1240,1980],[1490,2390]],[[260,1540],[1300,1730]],[[-730,1610],[430,1720],[-1220,3030],[-2040,2800]],[],[[-407,2040,94],[286,2170,119],[239,3000,149]],raidSAM,[],[]][level];
     sites.forEach(([x,z,y],i)=>enemy('sam','SAM 0'+(i+1),x,y??(level===2?48:level===5?12:16),z,level===4?2:1));
     this.terrain=landscape(level,this.entities);
     this.heightAt=this.terrain.heightAt;
@@ -185,6 +196,7 @@ export class Sortie {
         ally('jet','僚機 '+(i+4).toString().padStart(2,'0'),(i%4-1.5)*567,170+i*36,580+(i%3)*183+Math.floor(i/4)*511,2);
       }
     }
+    if(level===southern.level)ally('ship','哨戒艦 01',-330,12,760,6);
     if(this.carrier){
       this.enemyCarrier=this.entities.find(e=>e.type==='ship'&&e.primary);
       this.carrier.nextLaunch=6;
@@ -442,6 +454,10 @@ export class Sortie {
         target=assignedTarget(this,e,target,dist);
         dist=target&&'hp' in target?len(sub(target,e)):Infinity;
       }
+      if(this.level===southern.level&&e.ally&&e.type==='jet'&&(!target||((e.slot??0)%3===0&&dist>700))){
+        const vessel=this.objectives.find(o=>o.hp);
+        if(vessel){target=vessel;dist=len(sub(vessel,e))}
+      }
       if(e.ally&&e.type==='jet'&&this.carrier){
         if(this.airOrder==='母艦護衛'){
           const base=this.carrier;
@@ -468,7 +484,7 @@ export class Sortie {
         target.y=280;
       }
       if(e.type==='jet'){
-        const directed=e.ally&&((this.wingOrders?.mission==='対地攻撃'&&'type' in target&&target.type!=='jet')||this.waypoint||this.focus?.hp||
+        const directed=e.ally&&(((this.level===southern.level||this.wingOrders?.mission==='対地攻撃')&&'type' in target&&target.type!=='jet')||this.waypoint||this.focus?.hp||
           (this.airOrder==='母艦護衛'&&this.carrier)||(this.airOrder==='艦隊攻撃'&&'type' in target&&target.type==='ship'));
         const range=rangeFromCenter(e);
         if(directed||range<radius*.73)this.regrouping.delete(e);

@@ -167,17 +167,17 @@ function initWorld(el:HTMLCanvasElement){
   }
   const drawTerrain=seaAndLand(T,root);
 
-  let level=-1,activePlane:Aircraft|undefined,units:Actor[]=[],stage:T.Group,harbor:T.Group,airfield:T.Group;
+  let level=-1,activeSortie:Sortie|undefined,units:Actor[]=[],stage:T.Group,harbor:T.Group,airfield:T.Group;
   function prepare(g:Sortie){
-    if(level===g.level&&activePlane===g.plane)return;
-    activePlane=g.plane;
+    if(activeSortie===g)return;
+    activeSortie=g;
     if(stage)root.remove(stage);
     level=g.level;
     stage=new T.Group();root.add(stage);
     templates.jet??=model('enemy',()=>models.jet(true));
     if(g.ships.some(e=>e.primary))templates.carrier??=model('carrier',()=>models.vessel(true));
     if(g.ships.length)templates.ship??=model('ship',()=>models.vessel(false));
-    if(level===1||level===4){
+    if(level===1||level===4||level===7){
       const {x,z,scale}=portLayout(level);
       harbor??=models.harbor();
       harbor.position.set(x,0,z);harbor.scale.setScalar(scale);
@@ -188,7 +188,7 @@ function initWorld(el:HTMLCanvasElement){
       airfield??=models.airfield();stage.add(airfield);
     }
     if(level===2||level===4||level===5)templates.hq??=models.base(true);
-    if(level>=5){
+    if(level===5||level===6){
       if(!templates.district){
         const {district,facility}=models.raid();
         templates.district=district;

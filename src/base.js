@@ -7,7 +7,7 @@ import {decorateRank} from './deck.js';
 import {yen,baseServices} from './quartermaster.js';
 import {defaults,archive,logbook,recommendation} from './campaign.js';
 import {preferences} from './options.js';
-import {aircraft,missions,Sortie} from './sortie.ts';
+import {aircraft,missions,missionAt,southern,Sortie} from './sortie.ts';
 
 const $=id=>document.getElementById(id);
 const ranks='二等兵 一等兵 上等兵 兵長 伍長 軍曹 曹長 准尉 少尉 中尉 大尉 少佐 中佐 大佐 准将 少将 中将 大将 元帥'.split(' ');
@@ -66,10 +66,20 @@ if(!account.reserved){
   }
   account.reserved=true;
 }
+export function staffLoadout(id){
+  const m=loadout(id);
+  const grant=!account.patrolIssued&&!m.ammo&&!m.bullets;
+  return {...(grant?capacity[id]:m),grant};
+}
 export function issue(g){
   const id=g.plane.id;
   if(!owned(id)||g.limited)return false;
-  const m=loadout(id);
+  const patrol=g.level===southern.level;
+  const m=patrol?staffLoadout(id):loadout(id);
+  if(patrol){
+    if(!m.ammo&&!m.bullets)return false;
+    account.patrolIssued=true;
+  }
   kit(id).loaded=kit(id).bullets=0;
   g.limited=true;g.player.ammo=g.capacity=m.ammo;g.gunAmmo=m.bullets;
   refresh();return true;
@@ -132,7 +142,7 @@ export function reward(g){
       unlocked[0].title+' ほか '+(unlocked.length-1)+' 職'+(commands.length?'　／　指揮解放 '+commands.map(u=>u.name).join('・'):'')+'</span></div>';
   }
   try{localStorage.removeItem("sky.read")}catch{}
-  account.last=missions[g.level][0]+(win?'　帰還成功':'　作戦失敗')+'　+'+yen(pay);
+  account.last=missionAt(g.level)[0]+(win?'　帰還成功':'　作戦失敗')+'　+'+yen(pay);
   refresh();
   return '+'+yen(pay)+(bonus?'（初回 '+yen(bonus)+' 含む）':'')+'　+'+xp+' 評価'+(highest()>old?'　昇進 '+ranks[highest()]:'');
 }
@@ -143,7 +153,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
   const record=i=>account.records[i]?.wins?account.records[i].wins+'勝　最短 '+account.records[i].best+'秒':'未攻略';
   const line=(name,value)=>'<div class="row"><span>'+name+'</span><b>'+value+'</b></div>';
   const photo=i=>$('art').children[i].src;
-  const cleared=()=>Object.keys(account.records).length;
+  const cleared=()=>missions.filter((_,i)=>account.records[i]).length;
   const briefing=i=>()=>visit('briefing',i);
   const headline=(i,text)=>'<div class="intel-cover" style="background-image:linear-gradient(0deg,#041827ed,transparent),url('+photo(i)+')"><small>OPERATION　0'+(i+1)+'</small><strong>'+missions[i][0]+'</strong><span>'+text+'</span></div>';
   function fields(rows,target=$('info')){
@@ -174,7 +184,7 @@ export function setupBase({cue,show,home,select,current,plane,visit,orders,sensi
       target.append(row);
     }
   }
-  const services=baseServices({account,ranks,rank:highest,refresh,facility,visit,trial});
+  const services=baseServices({account,ranks,rank:highest,refresh,facility,visit,trial,plane,start,staffLoadout});
   function settings(){preferences(config,fields,refresh,apply,facility,sensitivityControl,services.cheats,()=>visit('help'))}
   function records(){
     const awards=[['初帰還',stats.returns,1],['エース',stats.jets,5],['海上撃破章',stats.ships,3],['全域制覇',cleared(),7]];

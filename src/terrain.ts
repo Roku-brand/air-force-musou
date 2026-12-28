@@ -92,14 +92,24 @@ export function landscape(level:number,entities:Unit[]):Terrain{
     tiles.push({x,z,w,width,depth,h,peak,steps,heights,seed,base,fort,at});
   }
   const high=level===2;
-  for(let i=0;i<(level===6?0:level>=3?15:28);i++){
+  for(let i=0;i<(level>=6?0:level>=3?15:28);i++){
     const side=i%2?1:-1,z=-2200+i*393+rng()*290;
     const axis=high?-.575*z:level===1?.59*z:0;
     const w=(high?480:145)+rng()*360;
     const x=axis+side*(w+(level>=3?2200:360)+rng()*1230);
     island(x,z,w,w*(.66+rng()),w*(high?.65:.115+rng()*.143),rng()*80);
   }
-  if(level===6){
+  if(level===7){
+    // Mainland behind the patrol, with a port at the mouth of the bay.
+    island(0,-3020,5800,1780,595,72);
+    island(-2480,20,1420,2270,475,96);
+    island(2110,-680,1190,1770,355,36);
+    island(-1730,1980,410,690,152,88);
+    island(1510,1610,395,510,132,119);
+    island(1990,2110,195,270,69,32);
+    island(2600,2970,800,910,304,35);
+    island(-2270,3700,780,620,266,64);
+  }else if(level===6){
     for(const side of [-1,1])island(side*2750,1800,1120,2880,540,922,true);
   }else if(level===4){
     island(0,2690,1680,1460,247,68,false,true);
@@ -132,6 +142,7 @@ export function landscape(level:number,entities:Unit[]):Terrain{
 export function portLayout(level:number){
   const rng=rand(332);
   const blocks=Array.from({length:26},(_,i)=>({x:i*110,z:3660+rng()*228,h:rng()*61+24}));
+  if(level===7)return {blocks,scale:.68,x:-850,z:-3930};
   return {blocks,scale:level===4?.46:1,x:level===4?600:0,z:level===4?1250:0};
 }
 export function scenery(level:number){
@@ -148,7 +159,7 @@ export function scenery(level:number){
       box(side*1770,z-375,263,84,94);
     }
   }
-  if(level===1||level===4){
+  if(level===1||level===4||level===7){
     const {blocks,scale:s,x,z}=portLayout(level);
     box(x+1250*s,z+3780*s,3150*s,560*s,8.5*s);
     blocks.forEach((b,i)=>{
